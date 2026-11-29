@@ -2,11 +2,13 @@
 
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   ArrowUp,
   Briefcase,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Copy,
   FileSearch,
@@ -17,9 +19,6 @@ import {
   Menu,
   MessageSquare,
   Mic,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Phone,
   Plus,
   RefreshCw,
   Scale,
@@ -43,6 +42,8 @@ import {
   SessionChat,
   TopicId,
 } from "@/lib/types";
+import { TOPIC_CHIPS_BY_LANG } from "@/lib/topic-chips";
+import { UI_STRINGS } from "@/lib/i18n";
 import {
   MAX_RECORDING_SECONDS,
   RecorderHandle,
@@ -59,17 +60,16 @@ import {
   hasEmergencySignal,
   sanitizeForWhatsAppShare,
 } from "@/lib/safety";
-import { renderFormattedText } from "@/lib/format";
 import CaseStatusPanel from "@/components/CaseStatusPanel";
 import HelpPanel from "@/components/HelpPanel";
+import PrivacyPanel from "@/components/PrivacyPanel";
 
-type AppTab = "voice" | "case" | "help";
+type AppTab = "voice" | "case" | "help" | "privacy";
 type VoiceState = "idle" | "listening" | "thinking" | "speaking";
 
 interface TopicConfig {
   id: TopicId;
   label: string;
-  chips: string[];
   contacts: Array<{ name: string; number: string }>;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }
@@ -86,11 +86,6 @@ const TOPICS: TopicConfig[] = [
   {
     id: "consumer",
     label: "Consumer rights",
-    chips: [
-      "A shop refuses to refund a defective product",
-      "I was charged more than the printed price",
-      "An online order never arrived",
-    ],
     contacts: [
       { name: "National consumer helpline", number: "1915" },
       { name: "NALSA free legal aid", number: "15100" },
@@ -100,22 +95,12 @@ const TOPICS: TopicConfig[] = [
   {
     id: "labour",
     label: "Labour and wages",
-    chips: [
-      "I have not been paid for 3 months",
-      "My employer fired me without notice",
-      "I am not getting minimum wages",
-    ],
     contacts: [{ name: "NALSA free legal aid", number: "15100" }],
     icon: Briefcase,
   },
   {
     id: "women_family",
     label: "Women and family",
-    chips: [
-      "My husband threatens me",
-      "I am facing harassment at work",
-      "How do I get free legal help?",
-    ],
     contacts: [
       { name: "Emergency and police", number: "112" },
       { name: "Women helpline", number: "181" },
@@ -127,11 +112,6 @@ const TOPICS: TopicConfig[] = [
   {
     id: "police_fir",
     label: "Police and FIR",
-    chips: [
-      "How do I file an FIR?",
-      "The police refused to register my complaint",
-      "What is a zero FIR?",
-    ],
     contacts: [
       { name: "Emergency and police", number: "112" },
       { name: "NALSA free legal aid", number: "15100" },
@@ -141,24 +121,12 @@ const TOPICS: TopicConfig[] = [
   {
     id: "property",
     label: "Property and land",
-    chips: [
-      "A neighbour is occupying my land",
-      "My landlord is not returning my deposit",
-      "How do I check land ownership?",
-    ],
     contacts: [{ name: "NALSA free legal aid", number: "15100" }],
     icon: Home,
   },
   {
     id: "general",
     label: "General questions",
-    chips: [
-      "I have not been paid for 3 months",
-      "A shop refuses to refund a defective product",
-      "How do I file an FIR?",
-      "My husband threatens me",
-      "A neighbour is occupying my land",
-    ],
     contacts: [
       { name: "NALSA free legal aid", number: "15100" },
       { name: "Emergency and police", number: "112" },
@@ -187,28 +155,6 @@ function formatAnswerSections(text: string): {
   };
 }
 
-function KyrMark() {
-  return (
-    <svg
-      width="28"
-      height="28"
-      viewBox="0 0 32 32"
-      fill="none"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      <rect width="32" height="32" rx="8" fill="#1F3A8A" />
-      <path
-        d="M16 7v18M10 25h12M9 12h14M9 12l-2.5 5.5a3 3 0 0 0 5 0L9 12Zm14 0-2.5 5.5a3 3 0 0 0 5 0L23 12Z"
-        stroke="#FFFFFF"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function KyrWorkspace() {
   const searchParams = useSearchParams();
 
@@ -216,7 +162,6 @@ function KyrWorkspace() {
   const [activeTopic, setActiveTopic] = useState<TopicId>("general");
   const [languageCode, setLanguageCode] = useState<LanguageCode>("hi-IN");
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
-  const [topicsOpen, setTopicsOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const [secondsElapsed, setSecondsElapsed] = useState(0);
@@ -255,6 +200,8 @@ function KyrWorkspace() {
 
   const currentTopic =
     TOPICS.find((t) => t.id === activeTopic) || TOPICS[TOPICS.length - 1];
+  const currentChips = TOPIC_CHIPS_BY_LANG[activeTopic][languageCode];
+  const ui = UI_STRINGS[languageCode];
   const isIndic = languageCode !== "en-IN";
 
   const showToast = (msg: string) => {
@@ -269,7 +216,12 @@ function KyrWorkspace() {
       setLanguageCode(langParam);
     }
     const tabParam = searchParams.get("tab") as AppTab | null;
-    if (tabParam === "voice" || tabParam === "case" || tabParam === "help") {
+    if (
+      tabParam === "voice" ||
+      tabParam === "case" ||
+      tabParam === "help" ||
+      tabParam === "privacy"
+    ) {
       setActiveTab(tabParam);
     }
   }, [searchParams]);
@@ -287,12 +239,11 @@ function KyrWorkspace() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, voiceState]);
 
-  // Auto-grow textarea between 2 and 8 lines
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    const maxPx = 224; // ~8 lines
+    const maxPx = 224;
     el.style.height = `${Math.min(el.scrollHeight, maxPx)}px`;
   }, [textInput]);
 
@@ -419,7 +370,6 @@ function KyrWorkspace() {
 
       const data = (await res.json()) as {
         reply?: string;
-        provider?: "groq" | "gemini" | "claude" | "demo";
         isDemo?: boolean;
         usedLawFallback?: boolean;
         emergency?: boolean;
@@ -444,7 +394,6 @@ function KyrWorkspace() {
         id: `${Date.now()}-a`,
         role: "assistant",
         text: data.reply,
-        provider: data.provider,
         isDemo: data.isDemo,
         usedLawFallback: data.usedLawFallback,
         emergency: Boolean(data.emergency || emergencyDetected),
@@ -638,55 +587,74 @@ function KyrWorkspace() {
 
   const pageTitle =
     activeTab === "case"
-      ? "Case status"
+      ? ui.caseStatus
       : activeTab === "help"
-      ? "Help"
-      : currentTopic.label;
+      ? ui.help
+      : activeTab === "privacy"
+      ? ui.privacyAbout
+      : ui.topics[activeTopic];
+
+  // Single active row key across the entire sidebar
+  const activeKey =
+    activeTab === "case"
+      ? "case_status"
+      : activeTab === "help"
+      ? "help"
+      : activeTab === "privacy"
+      ? "privacy"
+      : activeChatId
+      ? `recent:${activeChatId}`
+      : "new_chat";
 
   const renderSidebarContent = (isDrawer: boolean, collapsedRail: boolean) => {
     const rowBase =
-      "flex h-[36px] w-full items-center gap-[8px] rounded-[8px] px-[12px] text-left text-[15px] whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]";
+      "flex h-[36px] w-full items-center gap-2 rounded-[8px] px-3 text-left text-[15px] whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]";
     const rowActive =
       "border-l-[3px] border-l-[#1F3A8A] bg-[#E8EDF9] pl-[9px] font-semibold text-[#1F3A8A]";
     const rowIdle =
-      "font-medium text-[#1B1A17] hover:bg-[#E7E4DD]/60 active:bg-[#E7E4DD]";
+      "font-medium text-[#0F172A] hover:bg-[#E7E4DD]/50 active:bg-[#E7E4DD]";
 
     if (collapsedRail && !isDrawer) {
       return (
         <div className="flex h-full flex-col items-center justify-between py-2">
           <div className="flex flex-col items-center gap-1">
-            <div className="flex h-[56px] items-center justify-center">
+            <div className="flex h-[48px] items-center justify-center">
               <button
                 type="button"
                 onClick={() => setSidebarExpanded(true)}
                 aria-label="Expand sidebar"
                 title="Expand sidebar"
-                className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#6B6860] transition-colors duration-150 hover:bg-[#E7E4DD]/60 hover:text-[#1B1A17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+                className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#475569] transition-colors duration-150 hover:bg-[#E7E4DD]/50 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
               >
-                <PanelLeftOpen className="h-5 w-5" strokeWidth={1.75} />
+                <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
               </button>
             </div>
 
             <button
               type="button"
               onClick={() => startNewChat(activeTopic)}
-              aria-label="New chat"
-              title="New chat"
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#1B1A17] transition-colors duration-150 hover:bg-[#E7E4DD]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+              aria-label={ui.newChat}
+              title={ui.newChat}
+              aria-current={activeKey === "new_chat" ? "page" : undefined}
+              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                activeKey === "new_chat"
+                  ? "bg-[#E8EDF9] text-[#1F3A8A]"
+                  : "text-[#0F172A] hover:bg-[#E7E4DD]/50"
+              }`}
             >
               <Plus className="h-5 w-5" strokeWidth={1.75} />
             </button>
 
             <button
               type="button"
-              aria-label="Case status"
-              title="Case status"
-              aria-current={activeTab === "case" ? "page" : undefined}
+              aria-label={ui.caseStatus}
+              title={ui.caseStatus}
+              aria-current={activeKey === "case_status" ? "page" : undefined}
               onClick={() => setActiveTab("case")}
               className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
-                activeTab === "case"
+                activeKey === "case_status"
                   ? "bg-[#E8EDF9] text-[#1F3A8A]"
-                  : "text-[#6B6860] hover:bg-[#E7E4DD]/60 hover:text-[#1B1A17]"
+                  : "text-[#475569] hover:bg-[#E7E4DD]/50 hover:text-[#0F172A]"
               }`}
             >
               <FileSearch className="h-5 w-5" strokeWidth={1.75} />
@@ -694,43 +662,18 @@ function KyrWorkspace() {
 
             <button
               type="button"
-              aria-label="Help"
-              title="Help"
-              aria-current={activeTab === "help" ? "page" : undefined}
+              aria-label={ui.help}
+              title={ui.help}
+              aria-current={activeKey === "help" ? "page" : undefined}
               onClick={() => setActiveTab("help")}
               className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
-                activeTab === "help"
+                activeKey === "help"
                   ? "bg-[#E8EDF9] text-[#1F3A8A]"
-                  : "text-[#6B6860] hover:bg-[#E7E4DD]/60 hover:text-[#1B1A17]"
+                  : "text-[#475569] hover:bg-[#E7E4DD]/50 hover:text-[#0F172A]"
               }`}
             >
               <HelpCircle className="h-5 w-5" strokeWidth={1.75} />
             </button>
-
-            <div className="mt-2 flex flex-col items-center gap-1">
-              {TOPICS.map((topic) => {
-                const Icon = topic.icon;
-                const active =
-                  activeTab === "voice" && activeTopic === topic.id;
-                return (
-                  <button
-                    key={topic.id}
-                    type="button"
-                    aria-label={topic.label}
-                    title={topic.label}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => startNewChat(topic.id)}
-                    className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
-                      active
-                        ? "bg-[#E8EDF9] text-[#1F3A8A]"
-                        : "text-[#6B6860] hover:bg-[#E7E4DD]/60 hover:text-[#1B1A17]"
-                    }`}
-                  >
-                    <Icon className="h-5 w-5" strokeWidth={1.75} />
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
           <div className="flex w-full flex-col items-center gap-1 border-t border-[#E7E4DD] p-2">
@@ -740,28 +683,24 @@ function KyrWorkspace() {
                 setSidebarExpanded(true);
                 setConfirmClear(true);
               }}
-              aria-label="Clear my data"
-              title="Clear my data"
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#6B6860] transition-colors duration-150 hover:bg-[#E7E4DD]/60 hover:text-[#1B1A17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+              aria-label={ui.clearData}
+              title={ui.clearData}
+              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#475569] transition-colors duration-150 hover:bg-[#E7E4DD]/50 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
             >
               <Trash2 className="h-5 w-5" strokeWidth={1.75} />
             </button>
 
-            <a
-              href="tel:112"
-              aria-label="Emergency 112"
-              title="Emergency 112"
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#B42318] transition-colors duration-150 hover:bg-[#FDECEA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-            >
-              <Phone className="h-5 w-5" strokeWidth={1.75} />
-            </a>
-
             <button
               type="button"
-              onClick={() => setActiveTab("help")}
-              aria-label="Privacy and about"
-              title="Privacy and about"
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#6B6860] transition-colors duration-150 hover:bg-[#E7E4DD]/60 hover:text-[#1B1A17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+              aria-current={activeKey === "privacy" ? "page" : undefined}
+              onClick={() => setActiveTab("privacy")}
+              aria-label={ui.privacyAbout}
+              title={ui.privacyAbout}
+              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                activeKey === "privacy"
+                  ? "bg-[#E8EDF9] text-[#1F3A8A]"
+                  : "text-[#475569] hover:bg-[#E7E4DD]/50 hover:text-[#0F172A]"
+              }`}
             >
               <Info className="h-5 w-5" strokeWidth={1.75} />
             </button>
@@ -772,11 +711,13 @@ function KyrWorkspace() {
 
     return (
       <div className="flex h-full flex-col overflow-hidden">
-        {/* 1. Header (shrink-0, 56px) */}
-        <div className="flex h-[56px] shrink-0 items-center justify-between px-3">
-          <div className="flex items-center gap-2">
-            <KyrMark />
-            <span className="font-heading text-[18px] font-bold text-[#1B1A17]">
+        {/* 1. Header (52px) */}
+        <div className="flex h-[52px] shrink-0 items-center justify-between px-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#1F3A8A] text-white">
+              <Scale className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <span className="text-[18px] font-bold tracking-tight text-[#0F172A]">
               KYR
             </span>
           </div>
@@ -788,7 +729,7 @@ function KyrWorkspace() {
                 menuButtonRef.current?.focus();
               }}
               aria-label="Close menu"
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#6B6860] transition-colors duration-150 hover:bg-[#E7E4DD]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#475569] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
             >
               <X className="h-5 w-5" strokeWidth={1.75} />
             </button>
@@ -798,111 +739,74 @@ function KyrWorkspace() {
               onClick={() => setSidebarExpanded(false)}
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#6B6860] transition-colors duration-150 hover:bg-[#E7E4DD]/60 hover:text-[#1B1A17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#475569] transition-colors duration-150 hover:bg-[#E7E4DD]/50 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
             >
-              <PanelLeftClose className="h-5 w-5" strokeWidth={1.75} />
+              <ChevronLeft className="h-5 w-5" strokeWidth={1.75} />
             </button>
           )}
         </div>
 
-        {/* 2. Primary actions (shrink-0) */}
+        {/* 2. Primary Nav + 3. Scroll Region */}
         <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 space-y-0.5 px-2">
             <button
               type="button"
+              aria-current={activeKey === "new_chat" ? "page" : undefined}
               onClick={() => startNewChat(activeTopic)}
-              className={`${rowBase} ${rowIdle}`}
+              className={`${rowBase} ${
+                activeKey === "new_chat" ? rowActive : rowIdle
+              }`}
             >
-              <Plus className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-              <span>New chat</span>
+              <Plus className="h-5 w-5 shrink-0 text-[#1F3A8A]" strokeWidth={1.75} />
+              <span className="truncate">{ui.newChat}</span>
             </button>
 
             <button
               type="button"
-              aria-current={activeTab === "case" ? "page" : undefined}
+              aria-current={activeKey === "case_status" ? "page" : undefined}
               onClick={() => {
                 setActiveTab("case");
                 setDrawerOpen(false);
               }}
               className={`${rowBase} ${
-                activeTab === "case" ? rowActive : rowIdle
+                activeKey === "case_status" ? rowActive : rowIdle
               }`}
             >
               <FileSearch className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-              <span>Case status</span>
+              <span className="truncate">{ui.caseStatus}</span>
             </button>
 
             <button
               type="button"
-              aria-current={activeTab === "help" ? "page" : undefined}
+              aria-current={activeKey === "help" ? "page" : undefined}
               onClick={() => {
                 setActiveTab("help");
                 setDrawerOpen(false);
               }}
               className={`${rowBase} ${
-                activeTab === "help" ? rowActive : rowIdle
+                activeKey === "help" ? rowActive : rowIdle
               }`}
             >
               <HelpCircle className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-              <span>Help</span>
+              <span className="truncate">{ui.help}</span>
             </button>
           </div>
 
-          {/* 3. Scroll region (flex-1, min-h-0, overflow-y-auto) */}
+          {/* Scrollable Recent (6px subtle scrollbar) */}
           <div className="kyr-thin-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-            {/* Collapsible Topics */}
-            <div className="mt-4">
-              <button
-                type="button"
-                aria-expanded={topicsOpen}
-                onClick={() => setTopicsOpen((prev) => !prev)}
-                className="flex h-[28px] w-full items-center justify-between rounded-[8px] px-[12px] text-[13px] font-medium text-[#6B6860] transition-colors duration-150 hover:text-[#1B1A17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-              >
-                <span>Topics</span>
-                {topicsOpen ? (
-                  <ChevronDown className="h-4 w-4" strokeWidth={1.75} />
-                ) : (
-                  <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
-                )}
-              </button>
-
-              {topicsOpen && (
-                <div className="mt-0.5 space-y-0.5">
-                  {TOPICS.map((topic) => {
-                    const Icon = topic.icon;
-                    const active =
-                      activeTab === "voice" && activeTopic === topic.id;
-                    return (
-                      <button
-                        key={topic.id}
-                        type="button"
-                        aria-current={active ? "page" : undefined}
-                        onClick={() => startNewChat(topic.id)}
-                        className={`${rowBase} ${active ? rowActive : rowIdle}`}
-                      >
-                        <Icon className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-                        <span>{topic.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
             {/* Recent */}
-            <div className="mt-4">
-              <p className="px-[12px] text-[13px] font-medium text-[#6B6860]">
-                Recent
+            <div className="mt-6">
+              <p className="px-3 text-[13px] font-medium text-[#6B6860]">
+                {ui.recent}
               </p>
               {sessionChats.length === 0 ? (
-                <p className="mt-1 px-[12px] text-[13px] text-[#6B6860]">
-                  Your chats from this session appear here.
+                <p className="mt-1 px-3 text-[13px] text-[#6B6860]">
+                  {ui.recentEmpty}
                 </p>
               ) : (
                 <div className="mt-0.5 space-y-0.5">
                   {sessionChats.map((chat) => {
-                    const active =
-                      activeTab === "voice" && activeChatId === chat.id;
+                    const active = activeKey === `recent:${chat.id}`;
                     return (
                       <button
                         key={chat.id}
@@ -921,59 +825,57 @@ function KyrWorkspace() {
           </div>
         </nav>
 
-        {/* 4. Footer (shrink-0, border-top 1px, padding 8px) */}
-        <div className="shrink-0 space-y-0.5 border-t border-[#E7E4DD] p-2">
+        {/* 4. Pinned Footer */}
+        <div className="mt-auto shrink-0 space-y-0.5 border-t border-[#E7E4DD] p-2">
           {!confirmClear ? (
             <button
               type="button"
               onClick={() => setConfirmClear(true)}
               className={`${rowBase} ${rowIdle}`}
             >
-              <Trash2 className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-              <span>Clear my data</span>
+              <Trash2
+                className="h-5 w-5 shrink-0 text-[#475569]"
+                strokeWidth={1.75}
+              />
+              <span>{ui.clearData}</span>
             </button>
           ) : (
             <div className="rounded-[8px] border border-[#E7E4DD] bg-white p-2">
-              <p className="text-[13px] font-medium text-[#1B1A17]">
-                Clear this session?
+              <p className="text-[13px] font-medium text-[#0F172A]">
+                {ui.clearConfirm}
               </p>
               <div className="mt-1.5 flex gap-2">
                 <button
                   type="button"
                   onClick={executeClearData}
-                  className="flex-1 rounded-[8px] bg-[#B42318] py-1 text-[13px] font-semibold text-white transition-colors duration-150 hover:bg-[#911B12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+                  className="flex-1 rounded-[8px] bg-[#B42318] py-1 text-[13px] font-semibold text-white hover:bg-[#911B12]"
                 >
-                  Clear
+                  {ui.clear}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClear(false)}
-                  className="flex-1 rounded-[8px] border border-[#E7E4DD] bg-[#FBFAF7] py-1 text-[13px] font-medium text-[#1B1A17] hover:bg-[#E7E4DD]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+                  className="flex-1 rounded-[8px] border border-[#E7E4DD] bg-[#FAFAF9] py-1 text-[13px] font-medium text-[#0F172A] hover:bg-[#E7E4DD]/50"
                 >
-                  Cancel
+                  {ui.cancel}
                 </button>
               </div>
             </div>
           )}
 
-          <a
-            href="tel:112"
-            className={`${rowBase} font-semibold text-[#B42318] tabular-nums hover:bg-[#FDECEA]`}
-          >
-            <Phone className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-            <span>Emergency 112</span>
-          </a>
-
           <button
             type="button"
+            aria-current={activeKey === "privacy" ? "page" : undefined}
             onClick={() => {
-              setActiveTab("help");
+              setActiveTab("privacy");
               setDrawerOpen(false);
             }}
-            className={`${rowBase} text-[#6B6860] hover:bg-[#E7E4DD]/60 hover:text-[#1B1A17]`}
+            className={`${rowBase} ${
+              activeKey === "privacy" ? rowActive : rowIdle
+            }`}
           >
             <Info className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-            <span>Privacy and about</span>
+            <span className="truncate">{ui.privacyAbout}</span>
           </button>
         </div>
       </div>
@@ -984,7 +886,7 @@ function KyrWorkspace() {
     <div
       className={
         sticky
-          ? "sticky bottom-0 z-10 bg-[#FBFAF7] pt-2 pb-[max(8px,env(safe-area-inset-bottom))]"
+          ? "sticky bottom-0 z-10 bg-[#FAFAF9]/95 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-xs"
           : ""
       }
     >
@@ -993,12 +895,12 @@ function KyrWorkspace() {
           e.preventDefault();
           void askQuestion(textInput);
         }}
-        className="rounded-[20px] border border-[#E7E4DD] bg-white p-3.5 shadow-xs"
+        className="rounded-3xl bg-white p-4 shadow-[0_8px_30px_rgb(0,0,0,0.06)] ring-1 ring-slate-900/[0.06] transition-shadow duration-150 focus-within:shadow-[0_12px_36px_rgb(31,58,138,0.1)] focus-within:ring-[#1F3A8A]/25"
       >
         {voiceState !== "idle" && (
           <div
             aria-live="polite"
-            className="mb-2.5 flex items-center gap-3 rounded-[8px] bg-[#E8EDF9] px-3 py-2 text-[14px] font-semibold text-[#1F3A8A]"
+            className="mb-3 flex items-center gap-3 rounded-2xl bg-[#E8EDF9] px-3.5 py-2 text-[14px] font-semibold text-[#1F3A8A]"
           >
             {voiceState === "listening" && (
               <div className="flex h-5 items-center gap-1" aria-hidden="true">
@@ -1045,12 +947,14 @@ function KyrWorkspace() {
               void askQuestion(textInput);
             }
           }}
-          placeholder="Type or tap the mic to speak"
-          className="max-h-[224px] w-full resize-none overflow-y-auto bg-transparent text-[16px] text-[#1B1A17] placeholder:text-[#6B6860] focus:outline-none"
+          placeholder={ui.inputPlaceholder}
+          className={`max-h-[224px] w-full resize-none overflow-y-auto bg-transparent text-[16px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none ${
+            isIndic ? "indic-reading" : ""
+          }`}
         />
 
-        <div className="mt-2 flex flex-nowrap items-center justify-between gap-2 pt-1">
-          {/* Bottom-left language chip */}
+        <div className="mt-2.5 flex flex-nowrap items-center justify-between gap-2 pt-1">
+          {/* Only Language Selector (inside composer) */}
           <div className="relative inline-flex items-center">
             <label htmlFor="composer-language-select" className="sr-only">
               Language
@@ -1059,7 +963,7 @@ function KyrWorkspace() {
               id="composer-language-select"
               value={languageCode}
               onChange={(e) => setLanguageCode(e.target.value as LanguageCode)}
-              className="min-h-[36px] appearance-none rounded-full border border-[#E7E4DD] bg-[#FBFAF7] py-1 pr-7 pl-3 text-[14px] font-medium text-[#1B1A17] transition-colors duration-150 hover:border-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+              className="min-h-[36px] appearance-none rounded-full bg-[#FAFAF9] py-1 pr-7 pl-3.5 text-[14px] font-medium text-[#0F172A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
             >
               {LANGUAGES.map((lang) => (
                 <option key={lang.code} value={lang.code}>
@@ -1068,64 +972,90 @@ function KyrWorkspace() {
               ))}
             </select>
             <ChevronDown
-              className="pointer-events-none absolute right-2 h-4 w-4 text-[#6B6860]"
+              className="pointer-events-none absolute right-2 h-4 w-4 text-[#475569]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
           </div>
 
-          {/* Bottom-right round mic + round arrow-up send button */}
           <div className="flex shrink-0 flex-nowrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleMicToggle()}
-              disabled={voiceState === "thinking"}
-              aria-label={
-                voiceState === "listening"
-                  ? "Listening, tap to stop"
-                  : voiceState === "speaking"
-                  ? "Stop speaking"
-                  : "Start speaking"
-              }
-              title={
-                voiceState === "listening"
-                  ? "Listening, tap to stop"
-                  : "Tap to speak"
-              }
-              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-[#1F3A8A] text-white ring-4 ring-[#E8EDF9] transition-colors duration-150 hover:bg-[#172D6B] active:bg-[#132559] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:opacity-50"
-            >
-              {voiceState === "listening" ? (
-                <Square className="h-5 w-5 fill-current" strokeWidth={1.75} />
-              ) : voiceState === "thinking" ? (
-                <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.75} />
-              ) : voiceState === "speaking" ? (
-                <VolumeX className="h-5 w-5" strokeWidth={1.75} />
-              ) : (
-                <Mic className="h-5 w-5" strokeWidth={1.75} />
+            <div className="relative flex items-center justify-center">
+              {voiceState === "listening" && (
+                <motion.span
+                  aria-hidden="true"
+                  initial={{ scale: 1, opacity: 0.6 }}
+                  animate={{ scale: 1.45, opacity: 0 }}
+                  transition={{
+                    repeat: Infinity,
+                    duration: 1.2,
+                    ease: "easeOut",
+                  }}
+                  className="absolute inset-0 rounded-full bg-[#1F3A8A]/30"
+                />
               )}
-            </button>
+              <motion.button
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.95 }}
+                type="button"
+                onClick={() => void handleMicToggle()}
+                disabled={voiceState === "thinking"}
+                aria-label={
+                  voiceState === "listening"
+                    ? "Listening, tap to stop"
+                    : voiceState === "speaking"
+                    ? "Stop speaking"
+                    : "Start speaking"
+                }
+                title={
+                  voiceState === "listening"
+                    ? "Listening, tap to stop"
+                    : "Tap to speak"
+                }
+                className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:opacity-50 ${
+                  voiceState === "listening"
+                    ? "bg-[#B42318] hover:bg-[#911B12]"
+                    : "bg-[#1F3A8A] hover:bg-[#172D6B]"
+                }`}
+              >
+                {voiceState === "listening" ? (
+                  <Square className="h-4 w-4 fill-current" strokeWidth={1.75} />
+                ) : voiceState === "thinking" ? (
+                  <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.75} />
+                ) : voiceState === "speaking" ? (
+                  <VolumeX className="h-5 w-5" strokeWidth={1.75} />
+                ) : (
+                  <Mic className="h-5 w-5" strokeWidth={1.75} />
+                )}
+              </motion.button>
+            </div>
 
-            <button
+            <motion.button
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.95 }}
               type="submit"
               disabled={!textInput.trim() || voiceState === "thinking"}
               aria-label="Ask"
               title="Enter to send, Shift+Enter for new line"
-              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-[#1F3A8A] text-white transition-colors duration-150 hover:bg-[#172D6B] active:bg-[#132559] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:bg-[#D6D2C9] disabled:text-[#6B6860]"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1F3A8A] text-white shadow-sm transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
             >
-              <ArrowUp className="h-5 w-5" strokeWidth={1.75} />
-            </button>
+              <ArrowUp className="h-5 w-5" strokeWidth={2} />
+            </motion.button>
           </div>
         </div>
       </form>
 
-      {/* Always-visible centered muted disclaimer below composer */}
-      <p className="mt-2 line-clamp-2 text-center text-[14px] text-[#6B6860]">
-        KYR gives information only, not legal advice. Free legal aid:{" "}
+      <p
+        lang={languageCode}
+        className={`mt-2.5 line-clamp-2 text-center text-[13px] text-[#475569] ${
+          isIndic ? "tracking-normal" : ""
+        }`}
+      >
+        {ui.disclaimerPrefix}{" "}
         <a
           href="tel:15100"
-          className="font-semibold tabular-nums text-[#1F3A8A] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+          className="font-semibold tabular-nums text-[#1F3A8A] underline hover:text-[#172D6B]"
         >
-          NALSA 15100
+          {ui.freeLegalAid}
         </a>
         .
       </p>
@@ -1133,76 +1063,51 @@ function KyrWorkspace() {
   );
 
   return (
-    <div className="flex h-dvh overflow-x-hidden bg-[#FBFAF7] text-[#1B1A17]">
-      {/* Desktop Persistent Sidebar (260px expanded, 56px icon rail collapsed) */}
-      <aside
-        className={`hidden h-dvh shrink-0 border-r border-[#E7E4DD] bg-[#F3F1EB] transition-[width] duration-150 lg:block ${
-          sidebarExpanded ? "w-[260px]" : "w-[56px]"
-        }`}
-      >
-        {renderSidebarContent(false, !sidebarExpanded)}
-      </aside>
+    <MotionConfig reducedMotion="user">
+      <div className="flex h-dvh overflow-x-hidden bg-[#FAFAF9] text-[#0F172A]">
+        {/* Flush Full-Height Desktop Sidebar */}
+        <aside
+          className={`hidden h-dvh shrink-0 border-r border-[#E7E4DD] bg-[#F3F1EB] transition-[width] duration-150 lg:block ${
+            sidebarExpanded ? "w-[260px]" : "w-[56px]"
+          }`}
+        >
+          {renderSidebarContent(false, !sidebarExpanded)}
+        </aside>
 
-      {/* Tablet & Mobile Overlay Drawer (<1024px) */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-40 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-[#1B1A17]/35"
-            onClick={() => {
-              setDrawerOpen(false);
-              menuButtonRef.current?.focus();
-            }}
-          />
-          <aside className="relative z-50 h-dvh w-[85vw] max-w-[300px] bg-[#F3F1EB] shadow-md">
-            {renderSidebarContent(true, false)}
-          </aside>
-        </div>
-      )}
-
-      {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Transparent 48px Top Bar (no border, no yellow strip) */}
-        <header className="flex h-[48px] shrink-0 items-center justify-between gap-3 px-4">
-          <div className="flex min-w-0 items-center gap-2">
-            <button
-              ref={menuButtonRef}
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Open menu"
-              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[8px] text-[#1B1A17] transition-colors duration-150 hover:bg-[#F3F1EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] lg:hidden"
-            >
-              <Menu className="h-5 w-5" strokeWidth={1.75} />
-            </button>
-
-            <span className="truncate text-[14px] font-medium text-[#6B6860] md:block">
-              {pageTitle}
-            </span>
+        {/* Mobile/Tablet Overlay Drawer */}
+        {drawerOpen && (
+          <div className="fixed inset-0 z-40 flex lg:hidden">
+            <div
+              className="fixed inset-0 bg-slate-950/30"
+              onClick={() => {
+                setDrawerOpen(false);
+                menuButtonRef.current?.focus();
+              }}
+            />
+            <aside className="relative z-50 h-dvh w-[85vw] max-w-[280px] border-r border-[#E7E4DD] bg-[#F3F1EB]">
+              {renderSidebarContent(true, false)}
+            </aside>
           </div>
+        )}
 
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="relative hidden items-center md:inline-flex">
-              <label htmlFor="topbar-language-select" className="sr-only">
-                Language
-              </label>
-              <select
-                id="topbar-language-select"
-                value={languageCode}
-                onChange={(e) =>
-                  setLanguageCode(e.target.value as LanguageCode)
-                }
-                className="min-h-[36px] appearance-none rounded-full border border-[#E7E4DD] bg-white py-1 pr-7 pl-3 text-[14px] font-medium text-[#1B1A17] transition-colors duration-150 hover:border-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+        {/* Main Content */}
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Top Bar (topic name on left, no top-right language selector) */}
+          <header className="flex h-12 shrink-0 items-center justify-between gap-3 px-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                ref={menuButtonRef}
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Open menu"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] text-[#0F172A] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] lg:hidden"
               >
-                {LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.nativeLabel}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-2 h-4 w-4 text-[#6B6860]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
+                <Menu className="h-5 w-5" strokeWidth={1.75} />
+              </button>
+
+              <span className="truncate text-[14px] font-medium text-[#475569]">
+                {pageTitle}
+              </span>
             </div>
 
             {activeTab === "voice" && (
@@ -1211,469 +1116,540 @@ function KyrWorkspace() {
                 onClick={() => startNewChat(activeTopic)}
                 aria-label="New chat"
                 title="New chat"
-                className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[8px] text-[#1B1A17] transition-colors duration-150 hover:bg-[#F3F1EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:hidden"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] text-[#0F172A] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:hidden"
               >
                 <Plus className="h-5 w-5" strokeWidth={1.75} />
               </button>
             )}
-          </div>
-        </header>
+          </header>
 
-        {/* Scrollable Content Area */}
-        <div className="flex flex-1 flex-col overflow-y-auto px-4">
-          <main className="mx-auto flex w-full max-w-[720px] flex-1 flex-col">
-            {activeTab === "voice" && (
-              <>
-                {messages.length === 0 ? (
-                  /* Vertically centered slightly above middle */
-                  <div className="flex flex-1 flex-col justify-center pb-16">
-                    <div className="space-y-6">
-                      {loadedCase && (
-                        <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[#E7E4DD] bg-white px-4 py-2.5 text-[14px]">
-                          <div>
-                            <span className="font-semibold tabular-nums text-[#1F3A8A]">
-                              {loadedCase.cnr}
-                            </span>{" "}
-                            <span className="text-[#6B6860]">
-                              — {loadedCase.stage}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setLoadedCase(null)}
-                            aria-label="Remove loaded case"
-                            className="rounded-[8px] p-1 text-[#6B6860] hover:bg-[#FBFAF7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                          >
-                            <X className="h-5 w-5" strokeWidth={1.75} />
-                          </button>
-                        </div>
-                      )}
-
-                      {voiceFallbackNote && (
-                        <div
-                          role="status"
-                          className="rounded-[8px] border border-[#E7E4DD] bg-[#FFF4D6] px-4 py-2.5 text-[14px] font-medium text-[#7A5200]"
-                        >
-                          {voiceFallbackNote}
-                        </div>
-                      )}
-
-                      {errorMsg && (
-                        <div
-                          role="alert"
-                          className="flex items-center justify-between gap-3 rounded-[8px] border border-[#B42318]/30 bg-[#FDECEA] p-4 text-[14px] font-medium text-[#B42318]"
-                        >
-                          <span>{errorMsg}</span>
-                          {lastFailedQuestion && (
+          {/* Scrollable Workspace */}
+          <div className="flex flex-1 flex-col overflow-y-auto px-4">
+            <main className="mx-auto flex w-full max-w-[720px] flex-1 flex-col">
+              {activeTab === "voice" && (
+                <>
+                  {messages.length === 0 ? (
+                    <div className="flex flex-1 flex-col justify-center pb-12 pt-4">
+                      <div className="space-y-8">
+                        {loadedCase && (
+                          <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-[14px] shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+                            <div>
+                              <span className="font-semibold tabular-nums text-[#1F3A8A]">
+                                {loadedCase.cnr}
+                              </span>{" "}
+                              <span className="text-[#475569]">
+                                — {loadedCase.stage}
+                              </span>
+                            </div>
                             <button
                               type="button"
-                              onClick={() =>
-                                void askQuestion(lastFailedQuestion)
-                              }
-                              className="flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-[8px] border border-[#B42318] bg-white px-3 text-[14px] font-semibold text-[#B42318] hover:bg-[#FDECEA]"
+                              onClick={() => setLoadedCase(null)}
+                              aria-label="Remove loaded case"
+                              className="rounded-lg p-1 text-[#475569] hover:bg-slate-100"
                             >
-                              <RefreshCw
-                                className="h-5 w-5"
-                                strokeWidth={1.75}
-                              />
-                              <span>Retry</span>
+                              <X className="h-5 w-5" strokeWidth={1.75} />
                             </button>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-center gap-3 text-center">
-                        <Scale
-                          className="h-7 w-7 shrink-0 text-[#1F3A8A]"
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                        <h1
-                          lang={languageCode}
-                          className="font-heading text-[32px] font-semibold leading-tight text-[#1B1A17] md:text-[38px]"
-                        >
-                          {GREETINGS[languageCode]}
-                        </h1>
-                      </div>
-
-                      {renderComposerAndNotice(false)}
-
-                      {/* Single row of rounded suggestion chips */}
-                      <div
-                        className="flex gap-2 overflow-x-auto pb-1"
-                        aria-label="Suggested questions"
-                      >
-                        {currentTopic.chips.map((chip) => {
-                          const TopicIcon = currentTopic.icon;
-                          return (
-                            <button
-                              key={chip}
-                              type="button"
-                              onClick={() => void askQuestion(chip)}
-                              className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full border border-[#E7E4DD] bg-white px-3.5 py-1.5 text-[14px] font-medium text-[#1B1A17] transition-colors duration-150 hover:border-[#1F3A8A] hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                            >
-                              <TopicIcon
-                                className="h-4 w-4 shrink-0 text-[#6B6860]"
-                                strokeWidth={1.75}
-                              />
-                              <span>{chip}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  /* Active Conversation */
-                  <div className="flex flex-1 flex-col justify-between gap-4 pt-2">
-                    <div className="space-y-6">
-                      {loadedCase && (
-                        <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[#E7E4DD] bg-white px-4 py-2.5 text-[14px]">
-                          <div>
-                            <span className="font-semibold tabular-nums text-[#1F3A8A]">
-                              {loadedCase.cnr}
-                            </span>{" "}
-                            <span className="text-[#6B6860]">
-                              — {loadedCase.stage}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setLoadedCase(null)}
-                            aria-label="Remove loaded case"
-                            className="rounded-[8px] p-1 text-[#6B6860] hover:bg-[#FBFAF7]"
-                          >
-                            <X className="h-5 w-5" strokeWidth={1.75} />
-                          </button>
-                        </div>
-                      )}
-
-                      {voiceFallbackNote && (
-                        <div
-                          role="status"
-                          className="rounded-[8px] border border-[#E7E4DD] bg-[#FFF4D6] px-4 py-2.5 text-[14px] font-medium text-[#7A5200]"
-                        >
-                          {voiceFallbackNote}
-                        </div>
-                      )}
-
-                      {errorMsg && (
-                        <div
-                          role="alert"
-                          className="flex items-center justify-between gap-3 rounded-[8px] border border-[#B42318]/30 bg-[#FDECEA] p-4 text-[14px] font-medium text-[#B42318]"
-                        >
-                          <span>{errorMsg}</span>
-                          {lastFailedQuestion && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void askQuestion(lastFailedQuestion)
-                              }
-                              className="flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-[8px] border border-[#B42318] bg-white px-3 text-[14px] font-semibold text-[#B42318] hover:bg-[#FDECEA]"
-                            >
-                              <RefreshCw
-                                className="h-5 w-5"
-                                strokeWidth={1.75}
-                              />
-                              <span>Retry</span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-
-                      <section
-                        aria-live="polite"
-                        aria-label="Conversation"
-                        className="space-y-6"
-                      >
-                        {messages.map((msg) => {
-                          if (msg.role === "user") {
-                            return (
-                              <div key={msg.id} className="flex justify-end">
-                                <div
-                                  lang={languageCode}
-                                  className={`max-w-[85%] rounded-[12px] bg-[#F0EEE8] px-4 py-3 text-[17px] text-[#1B1A17] ${
-                                    isIndic ? "indic-reading" : ""
-                                  }`}
-                                >
-                                  {renderFormattedText(msg.text)}
-                                </div>
-                              </div>
-                            );
-                          }
-
-                          const { rights, steps } = formatAnswerSections(
-                            msg.text
-                          );
-
-                          return (
-                            <React.Fragment key={msg.id}>
-                              {msg.emergency && (
-                                <div
-                                  role="alert"
-                                  className="rounded-[12px] border border-[#B42318]/40 bg-[#FDECEA] p-4 text-[14px] font-semibold text-[#B42318]"
-                                >
-                                  <div className="flex items-start gap-2.5">
-                                    <ShieldAlert
-                                      className="mt-0.5 h-5 w-5 shrink-0"
-                                      strokeWidth={1.75}
-                                    />
-                                    <p className="tabular-nums">
-                                      If you are in danger call{" "}
-                                      <a href="tel:112" className="underline">
-                                        112
-                                      </a>
-                                      . Women helpline{" "}
-                                      <a href="tel:181" className="underline">
-                                        181
-                                      </a>
-                                      . Child helpline{" "}
-                                      <a href="tel:1098" className="underline">
-                                        1098
-                                      </a>
-                                      . Free legal aid{" "}
-                                      <a href="tel:15100" className="underline">
-                                        NALSA 15100
-                                      </a>
-                                      .
-                                    </p>
-                                  </div>
-                                </div>
-                              )}
-
-                              <article
-                                lang={languageCode}
-                                className={`space-y-4 text-[17px] text-[#1B1A17] ${
-                                  isIndic ? "indic-reading" : ""
-                                }`}
-                              >
-                                {msg.isDemo && (
-                                  <span className="inline-block rounded-full bg-[#FFF4D6] px-3 py-0.5 text-[14px] font-semibold text-[#7A5200]">
-                                    Demo mode
-                                  </span>
-                                )}
-
-                                <div>
-                                  <h2 className="text-[18px] font-semibold text-[#1B1A17]">
-                                    Your rights
-                                  </h2>
-                                  <p className="mt-1 whitespace-pre-line">
-                                    {renderFormattedText(rights)}
-                                  </p>
-                                </div>
-
-                                <div>
-                                  <h2 className="text-[18px] font-semibold text-[#1B1A17]">
-                                    What you can do
-                                  </h2>
-                                  <p className="mt-1 whitespace-pre-line">
-                                    {renderFormattedText(steps)}
-                                  </p>
-                                </div>
-
-                                <div>
-                                  <h2 className="text-[18px] font-semibold text-[#1B1A17]">
-                                    Where to get help
-                                  </h2>
-                                  <p className="mt-1 text-[14px] text-[#6B6860]">
-                                    Call free legal aid at{" "}
-                                    <a
-                                      href="tel:15100"
-                                      className="font-semibold tabular-nums text-[#1F3A8A] underline"
-                                    >
-                                      NALSA 15100
-                                    </a>{" "}
-                                    or consult a lawyer for advice on your
-                                    situation.
-                                  </p>
-                                </div>
-
-                                {/* Helpful contacts */}
-                                <div className="rounded-[12px] border border-[#E7E4DD] bg-white p-4">
-                                  <p className="text-[14px] font-semibold text-[#6B6860]">
-                                    Helpful contacts
-                                  </p>
-                                  <div className="mt-2 flex flex-wrap gap-2">
-                                    {currentTopic.contacts.map((c) => (
-                                      <a
-                                        key={c.number}
-                                        href={`tel:${c.number}`}
-                                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] border border-[#E7E4DD] bg-[#FBFAF7] px-3 text-[14px] font-semibold text-[#1B1A17] tabular-nums transition-colors duration-150 hover:border-[#1F3A8A] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                                      >
-                                        <span>{c.name}:</span>
-                                        <span className="text-[#1F3A8A]">
-                                          {c.number}
-                                        </span>
-                                      </a>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                {/* Collapsed Sources */}
-                                <details className="rounded-[8px] border border-[#E7E4DD] bg-white px-4 py-2.5 text-[14px] text-[#6B6860]">
-                                  <summary className="cursor-pointer font-semibold text-[#1B1A17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]">
-                                    Sources
-                                  </summary>
-                                  <ul className="mt-2 space-y-1">
-                                    {msg.sources && msg.sources.length > 0 ? (
-                                      msg.sources.map((src, idx) => (
-                                        <li key={idx}>
-                                          {src.url ? (
-                                            <a
-                                              href={src.url}
-                                              target="_blank"
-                                              rel="noopener noreferrer"
-                                              className="font-medium text-[#1F3A8A] underline"
-                                            >
-                                              {src.label}
-                                            </a>
-                                          ) : (
-                                            <span>{src.label}</span>
-                                          )}
-                                        </li>
-                                      ))
-                                    ) : (
-                                      <li>
-                                        {msg.usedLawFallback
-                                          ? "Local fallback legal summaries"
-                                          : "KYR legal knowledge base"}
-                                      </li>
-                                    )}
-                                  </ul>
-                                </details>
-
-                                {/* Quiet Icon Action Buttons */}
-                                <div className="flex items-center gap-2 pt-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => void handleSpeak(msg.text)}
-                                    aria-label="Listen"
-                                    title="Listen"
-                                    className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-[8px] border border-[#E7E4DD] bg-white text-[#6B6860] transition-colors duration-150 hover:bg-[#FBFAF7] hover:text-[#1B1A17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                                  >
-                                    <Volume2
-                                      className="h-5 w-5"
-                                      strokeWidth={1.75}
-                                    />
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void handleCopy(msg.id, msg.text)
-                                    }
-                                    aria-label="Copy"
-                                    title="Copy"
-                                    className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-[8px] border border-[#E7E4DD] bg-white text-[#6B6860] transition-colors duration-150 hover:bg-[#FBFAF7] hover:text-[#1B1A17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                                  >
-                                    {copiedId === msg.id ? (
-                                      <Check
-                                        className="h-5 w-5 text-[#1F3A8A]"
-                                        strokeWidth={1.75}
-                                      />
-                                    ) : (
-                                      <Copy
-                                        className="h-5 w-5"
-                                        strokeWidth={1.75}
-                                      />
-                                    )}
-                                  </button>
-
-                                  <a
-                                    href={`https://wa.me/?text=${encodeURIComponent(
-                                      sanitizeForWhatsAppShare(
-                                        msg.text,
-                                        loadedCase
-                                      )
-                                    )}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={() =>
-                                      showToast("Opening WhatsApp share")
-                                    }
-                                    aria-label="Share on WhatsApp"
-                                    title="Share on WhatsApp"
-                                    className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-[8px] border border-[#E7E4DD] bg-white text-[#6B6860] transition-colors duration-150 hover:bg-[#FBFAF7] hover:text-[#1B1A17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                                  >
-                                    <Share2
-                                      className="h-5 w-5"
-                                      strokeWidth={1.75}
-                                    />
-                                  </a>
-                                </div>
-                              </article>
-                            </React.Fragment>
-                          );
-                        })}
-
-                        {/* Three-dot pulse while waiting */}
-                        {voiceState === "thinking" && (
-                          <div
-                            aria-label="Thinking"
-                            className="flex items-center gap-1.5 py-2"
-                          >
-                            <span
-                              className="h-2 w-2 animate-pulse rounded-full bg-[#6B6860]"
-                              style={{ animationDelay: "0ms" }}
-                            />
-                            <span
-                              className="h-2 w-2 animate-pulse rounded-full bg-[#6B6860]"
-                              style={{ animationDelay: "200ms" }}
-                            />
-                            <span
-                              className="h-2 w-2 animate-pulse rounded-full bg-[#6B6860]"
-                              style={{ animationDelay: "400ms" }}
-                            />
                           </div>
                         )}
 
-                        <div ref={chatEndRef} />
-                      </section>
+                        {voiceFallbackNote && (
+                          <div
+                            role="status"
+                            className="rounded-2xl bg-[#FFFBEB] px-4 py-3 text-[14px] font-medium text-[#92400E] ring-1 ring-amber-900/10"
+                          >
+                            {voiceFallbackNote}
+                          </div>
+                        )}
+
+                        {errorMsg && (
+                          <div
+                            role="alert"
+                            className="flex items-center justify-between gap-3 rounded-2xl bg-[#FDECEA] p-4 text-[14px] font-medium text-[#B42318] ring-1 ring-red-900/10"
+                          >
+                            <span>{errorMsg}</span>
+                            {lastFailedQuestion && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void askQuestion(lastFailedQuestion)
+                                }
+                                className="flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-semibold text-[#B42318] shadow-xs ring-1 ring-red-900/15 hover:bg-red-50"
+                              >
+                                <RefreshCw
+                                  className="h-4 w-4"
+                                  strokeWidth={1.75}
+                                />
+                                <span>Retry</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Hero Greeting */}
+                        <motion.div
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.22 }}
+                          className="flex items-center justify-center gap-3 text-center"
+                        >
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8EDF9] text-[#1F3A8A]">
+                            <Scale className="h-6 w-6" strokeWidth={1.75} />
+                          </span>
+                          <h1
+                            lang={languageCode}
+                            className={`text-[26px] font-semibold leading-[1.4] tracking-normal text-[#0F172A] md:text-[32px]`}
+                          >
+                            {GREETINGS[languageCode]}
+                          </h1>
+                        </motion.div>
+
+                        {/* In-chat Topic Selector */}
+                        <div className="space-y-3">
+                          <p
+                            lang={languageCode}
+                            className={`text-center text-[13px] font-medium text-[#6B6860] ${
+                              isIndic ? "tracking-normal" : ""
+                            }`}
+                          >
+                            {ui.selectTopicPrompt}
+                          </p>
+                          <div
+                            role="group"
+                            aria-label={ui.selectTopicPrompt}
+                            className="flex flex-wrap items-center justify-center gap-2.5"
+                          >
+                            {TOPICS.map((topic) => {
+                              const TopicIcon = topic.icon;
+                              const selected = activeTopic === topic.id;
+                              return (
+                                <button
+                                  key={topic.id}
+                                  type="button"
+                                  lang={languageCode}
+                                  aria-pressed={selected}
+                                  onClick={() => setActiveTopic(topic.id)}
+                                  className={`inline-flex min-h-[36px] items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                                    isIndic ? "tracking-normal" : ""
+                                  } ${
+                                    selected
+                                      ? "bg-[#E8EDF9] font-semibold text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
+                                      : "bg-white font-medium text-[#475569] ring-1 ring-slate-900/[0.06] hover:bg-[#F3F1EB] hover:text-[#0F172A]"
+                                  }`}
+                                >
+                                  <TopicIcon
+                                    className={`h-4 w-4 shrink-0 ${
+                                      selected ? "text-[#1F3A8A]" : "text-[#6B6860]"
+                                    }`}
+                                    strokeWidth={1.75}
+                                  />
+                                  <span>{ui.topics[topic.id]}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {renderComposerAndNotice(false)}
+
+                        {/* Suggestion Chips: localized, wrap on desktop, horizontal scroll on mobile */}
+                        <div
+                          className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1 md:flex-wrap md:justify-center md:overflow-visible"
+                          aria-label="Suggested questions"
+                        >
+                          {currentChips.map((chip) => {
+                            const TopicIcon = currentTopic.icon;
+                            return (
+                              <motion.button
+                                whileHover={{ y: -1 }}
+                                whileTap={{ scale: 0.98 }}
+                                key={chip}
+                                type="button"
+                                lang={languageCode}
+                                onClick={() => void askQuestion(chip)}
+                                className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full bg-white px-4 py-1.5 text-[14px] font-medium text-[#0F172A] shadow-[0_2px_8px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.06] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] hover:ring-[#1F3A8A]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                                  isIndic ? "tracking-normal" : ""
+                                }`}
+                              >
+                                <TopicIcon
+                                  className="h-4 w-4 shrink-0 text-[#475569]"
+                                  strokeWidth={1.75}
+                                />
+                                <span>{chip}</span>
+                              </motion.button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
+                  ) : (
+                    /* Active Conversation */
+                    <div className="flex flex-1 flex-col justify-between gap-4 pt-2">
+                      <div className="space-y-6">
+                        {loadedCase && (
+                          <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-[14px] shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+                            <div>
+                              <span className="font-semibold tabular-nums text-[#1F3A8A]">
+                                {loadedCase.cnr}
+                              </span>{" "}
+                              <span className="text-[#475569]">
+                                — {loadedCase.stage}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setLoadedCase(null)}
+                              aria-label="Remove loaded case"
+                              className="rounded-lg p-1 text-[#475569] hover:bg-slate-100"
+                            >
+                              <X className="h-5 w-5" strokeWidth={1.75} />
+                            </button>
+                          </div>
+                        )}
 
-                    {renderComposerAndNotice(true)}
-                  </div>
-                )}
-              </>
-            )}
+                        {voiceFallbackNote && (
+                          <div
+                            role="status"
+                            className="rounded-2xl bg-[#FFFBEB] px-4 py-3 text-[14px] font-medium text-[#92400E] ring-1 ring-amber-900/10"
+                          >
+                            {voiceFallbackNote}
+                          </div>
+                        )}
 
-            {activeTab === "case" && (
-              <div className="py-4">
-                <CaseStatusPanel
-                  languageCode={languageCode}
-                  sarvamConfigured={health.sarvamConfigured}
-                  ecourtsConfigured={health.ecourtsConfigured}
-                  loadedCase={loadedCase}
-                  onCaseLoaded={(c) => setLoadedCase(c)}
-                  onSpeakText={handleSpeak}
-                  onAskAboutCase={() => setActiveTab("voice")}
-                />
-              </div>
-            )}
+                        {errorMsg && (
+                          <div
+                            role="alert"
+                            className="flex items-center justify-between gap-3 rounded-2xl bg-[#FDECEA] p-4 text-[14px] font-medium text-[#B42318] ring-1 ring-red-900/10"
+                          >
+                            <span>{errorMsg}</span>
+                            {lastFailedQuestion && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void askQuestion(lastFailedQuestion)
+                                }
+                                className="flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-semibold text-[#B42318] shadow-xs ring-1 ring-red-900/15 hover:bg-red-50"
+                              >
+                                <RefreshCw
+                                  className="h-4 w-4"
+                                  strokeWidth={1.75}
+                                />
+                                <span>Retry</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
 
-            {activeTab === "help" && (
-              <div className="py-4">
-                <HelpPanel
-                  onCopyNumber={(num) => showToast(`Copied ${num}`)}
-                />
-              </div>
-            )}
-          </main>
+                        <section
+                          aria-live="polite"
+                          aria-label="Conversation"
+                          className="space-y-6"
+                        >
+                          {messages.map((msg) => {
+                            if (msg.role === "user") {
+                              return (
+                                <motion.div
+                                  key={msg.id}
+                                  initial={{ opacity: 0, y: 6 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{ duration: 0.16 }}
+                                  className="flex justify-end"
+                                >
+                                  <div
+                                    lang={languageCode}
+                                    className={`max-w-[85%] rounded-2xl bg-[#E8EDF9] px-4 py-3 text-[16px] text-[#0F172A] shadow-2xs ${
+                                      isIndic ? "indic-reading" : ""
+                                    }`}
+                                  >
+                                    {msg.text}
+                                  </div>
+                                </motion.div>
+                              );
+                            }
+
+                            const { rights, steps } = formatAnswerSections(
+                              msg.text
+                            );
+
+                            return (
+                              <React.Fragment key={msg.id}>
+                                {msg.emergency && (
+                                  <div
+                                    role="alert"
+                                    className="rounded-2xl bg-[#FDECEA] p-4 text-[14px] font-semibold text-[#B42318] ring-1 ring-red-900/15"
+                                  >
+                                    <div className="flex items-start gap-2.5">
+                                      <ShieldAlert
+                                        className="mt-0.5 h-5 w-5 shrink-0"
+                                        strokeWidth={1.75}
+                                      />
+                                      <p className="tabular-nums">
+                                        If you are in danger call{" "}
+                                        <a href="tel:112" className="underline">
+                                          112
+                                        </a>
+                                        . Women helpline{" "}
+                                        <a href="tel:181" className="underline">
+                                          181
+                                        </a>
+                                        . Child helpline{" "}
+                                        <a href="tel:1098" className="underline">
+                                          1098
+                                        </a>
+                                        . Free legal aid{" "}
+                                        <a
+                                          href="tel:15100"
+                                          className="underline"
+                                        >
+                                          NALSA 15100
+                                        </a>
+                                        .
+                                      </p>
+                                    </div>
+                                  </div>
+                                )}
+
+                                <motion.article
+                                  initial={{ opacity: 0, y: 6 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{ duration: 0.18 }}
+                                  lang={languageCode}
+                                  className={`space-y-4 text-[17px] text-[#0F172A] ${
+                                    isIndic ? "indic-reading" : ""
+                                  }`}
+                                >
+                                  {msg.isDemo && (
+                                    <span className="inline-block rounded-full bg-[#FFFBEB] px-3 py-0.5 text-[13px] font-semibold text-[#92400E] ring-1 ring-amber-900/10">
+                                      Demo mode
+                                    </span>
+                                  )}
+
+                                  <div>
+                                    <h2 className="text-[18px] font-semibold text-[#0F172A]">
+                                      Your rights
+                                    </h2>
+                                    <p className="mt-1 whitespace-pre-line">
+                                      {rights}
+                                    </p>
+                                  </div>
+
+                                  <div>
+                                    <h2 className="text-[18px] font-semibold text-[#0F172A]">
+                                      What you can do
+                                    </h2>
+                                    <p className="mt-1 whitespace-pre-line">
+                                      {steps}
+                                    </p>
+                                  </div>
+
+                                  <div>
+                                    <h2 className="text-[18px] font-semibold text-[#0F172A]">
+                                      Where to get help
+                                    </h2>
+                                    <p className="mt-1 text-[14px] text-[#475569]">
+                                      Call free legal aid at{" "}
+                                      <a
+                                        href="tel:15100"
+                                        className="font-semibold tabular-nums text-[#1F3A8A] underline"
+                                      >
+                                        NALSA 15100
+                                      </a>{" "}
+                                      or consult a lawyer for advice on your
+                                      situation.
+                                    </p>
+                                  </div>
+
+                                  {/* Helpful contacts */}
+                                  <div className="rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+                                    <p className="text-[13px] font-semibold text-[#475569]">
+                                      Helpful contacts
+                                    </p>
+                                    <div className="mt-2 flex flex-wrap gap-2">
+                                      {currentTopic.contacts.map((c) => (
+                                        <a
+                                          key={c.number}
+                                          href={`tel:${c.number}`}
+                                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] tabular-nums ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
+                                        >
+                                          <span>{c.name}:</span>
+                                          <span className="text-[#1F3A8A]">
+                                            {c.number}
+                                          </span>
+                                        </a>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  {/* Collapsed Sources */}
+                                  <details className="rounded-2xl bg-white px-4 py-2.5 text-[14px] text-[#475569] shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+                                    <summary className="cursor-pointer font-semibold text-[#0F172A] focus-visible:outline-none">
+                                      Sources
+                                    </summary>
+                                    <ul className="mt-2 space-y-1">
+                                      {msg.sources && msg.sources.length > 0 ? (
+                                        msg.sources.map((src, idx) => (
+                                          <li key={idx}>
+                                            {src.url ? (
+                                              <a
+                                                href={src.url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="font-medium text-[#1F3A8A] underline"
+                                              >
+                                                {src.label}
+                                              </a>
+                                            ) : (
+                                              <span>{src.label}</span>
+                                            )}
+                                          </li>
+                                        ))
+                                      ) : (
+                                        <li>
+                                          {msg.usedLawFallback
+                                            ? "Local fallback legal summaries"
+                                            : "KYR legal knowledge base"}
+                                        </li>
+                                      )}
+                                    </ul>
+                                  </details>
+
+                                  {/* Action Buttons */}
+                                  <div className="flex items-center gap-2 pt-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleSpeak(msg.text)}
+                                      aria-label="Listen"
+                                      title="Listen"
+                                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#475569] shadow-2xs ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
+                                    >
+                                      <Volume2
+                                        className="h-5 w-5"
+                                        strokeWidth={1.75}
+                                      />
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleCopy(msg.id, msg.text)
+                                      }
+                                      aria-label="Copy"
+                                      title="Copy"
+                                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#475569] shadow-2xs ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
+                                    >
+                                      {copiedId === msg.id ? (
+                                        <Check
+                                          className="h-5 w-5 text-[#1F3A8A]"
+                                          strokeWidth={1.75}
+                                        />
+                                      ) : (
+                                        <Copy
+                                          className="h-5 w-5"
+                                          strokeWidth={1.75}
+                                        />
+                                      )}
+                                    </button>
+
+                                    <a
+                                      href={`https://wa.me/?text=${encodeURIComponent(
+                                        sanitizeForWhatsAppShare(
+                                          msg.text,
+                                          loadedCase
+                                        )
+                                      )}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={() =>
+                                        showToast("Opening WhatsApp share")
+                                      }
+                                      aria-label="Share on WhatsApp"
+                                      title="Share on WhatsApp"
+                                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#475569] shadow-2xs ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
+                                    >
+                                      <Share2
+                                        className="h-5 w-5"
+                                        strokeWidth={1.75}
+                                      />
+                                    </a>
+                                  </div>
+                                </motion.article>
+                              </React.Fragment>
+                            );
+                          })}
+
+                          {voiceState === "thinking" && (
+                            <div
+                              aria-label="Thinking"
+                              className="flex items-center gap-1.5 py-2"
+                            >
+                              <span
+                                className="h-2 w-2 animate-pulse rounded-full bg-[#1F3A8A]"
+                                style={{ animationDelay: "0ms" }}
+                              />
+                              <span
+                                className="h-2 w-2 animate-pulse rounded-full bg-[#1F3A8A]"
+                                style={{ animationDelay: "200ms" }}
+                              />
+                              <span
+                                className="h-2 w-2 animate-pulse rounded-full bg-[#1F3A8A]"
+                                style={{ animationDelay: "400ms" }}
+                              />
+                            </div>
+                          )}
+
+                          <div ref={chatEndRef} />
+                        </section>
+                      </div>
+
+                      {renderComposerAndNotice(true)}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {activeTab === "case" && (
+                <div className="py-4">
+                  <CaseStatusPanel
+                    languageCode={languageCode}
+                    sarvamConfigured={health.sarvamConfigured}
+                    ecourtsConfigured={health.ecourtsConfigured}
+                    loadedCase={loadedCase}
+                    onCaseLoaded={(c) => setLoadedCase(c)}
+                    onSpeakText={handleSpeak}
+                    onAskAboutCase={() => setActiveTab("voice")}
+                  />
+                </div>
+              )}
+
+              {activeTab === "help" && (
+                <div className="py-4">
+                  <HelpPanel
+                    onCopyNumber={(num) => showToast(`Copied ${num}`)}
+                  />
+                </div>
+              )}
+
+              {activeTab === "privacy" && (
+                <div className="py-4">
+                  <PrivacyPanel onClearSession={executeClearData} />
+                </div>
+              )}
+            </main>
+          </div>
+        </div>
+
+        {/* Toast */}
+        <div
+          aria-live="polite"
+          className="pointer-events-none fixed right-4 bottom-4 z-50"
+        >
+          {toastMsg && (
+            <div className="rounded-2xl bg-[#0F172A] px-4 py-2.5 text-[14px] font-medium text-white shadow-lg">
+              {toastMsg}
+            </div>
+          )}
         </div>
       </div>
-
-      {/* Toast (auto-dismiss 3s, aria-live polite) */}
-      <div
-        aria-live="polite"
-        className="pointer-events-none fixed right-4 bottom-4 z-50"
-      >
-        {toastMsg && (
-          <div className="rounded-[8px] border border-[#E7E4DD] bg-[#1B1A17] px-4 py-2.5 text-[14px] font-medium text-white shadow-sm">
-            {toastMsg}
-          </div>
-        )}
-      </div>
-    </div>
+    </MotionConfig>
   );
 }
 
@@ -1681,7 +1657,7 @@ export default function HomePage() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-dvh items-center justify-center bg-[#FBFAF7] text-[#6B6860]">
+        <div className="flex h-dvh items-center justify-center bg-[#FAFAF9] text-[#475569]">
           Loading KYR...
         </div>
       }

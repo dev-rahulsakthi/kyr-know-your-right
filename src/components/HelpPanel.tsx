@@ -48,22 +48,22 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[12px] border border-[#E7E4DD] bg-white p-6">
-        <h2 className="font-heading text-[24px] font-semibold leading-snug text-[#1B1A17]">
+      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+        <h2 className="text-[22px] font-bold tracking-tight text-[#0F172A]">
           Free legal aid contacts
         </h2>
 
-        <div className="mt-4 divide-y divide-[#E7E4DD]">
+        <div className="mt-4 divide-y divide-slate-100">
           {HELPLINES.map((item) => (
             <div
               key={item.number}
               className="flex flex-col gap-3 py-4 first:pt-2 last:pb-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
             >
               <div className="min-w-0 flex-1">
-                <h3 className="text-[16px] font-semibold text-[#1B1A17]">
+                <h3 className="text-[16px] font-semibold text-[#0F172A]">
                   {item.name}
                 </h3>
-                <p className="mt-0.5 text-[14px] text-[#6B6860]">
+                <p className="mt-0.5 text-[14px] text-[#475569]">
                   {item.purpose}
                 </p>
               </div>
@@ -71,10 +71,10 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
               <div className="flex shrink-0 items-center gap-2">
                 <a
                   href={`tel:${item.number}`}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[8px] bg-[#1F3A8A] px-4 text-[14px] font-semibold text-white tabular-nums transition-colors duration-150 hover:bg-[#172D6B] active:bg-[#132559] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 sm:flex-none"
+                  className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-full bg-[#1F3A8A] px-4 text-[14px] font-semibold text-white tabular-nums shadow-xs transition-colors duration-150 hover:bg-[#172D6B] sm:flex-none"
                 >
                   <Phone
-                    className="h-5 w-5 shrink-0"
+                    className="h-4 w-4 shrink-0"
                     strokeWidth={1.75}
                     aria-hidden="true"
                   />
@@ -85,9 +85,9 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
                   type="button"
                   onClick={() => void handleCopy(item.number)}
                   aria-label={`Copy ${item.name} number ${item.number}`}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[8px] border border-[#E7E4DD] bg-white px-3 text-[14px] font-semibold text-[#6B6860] transition-colors duration-150 hover:bg-[#FBFAF7] hover:text-[#1B1A17] active:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[14px] font-semibold text-[#475569] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
                 >
-                  <Copy className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+                  <Copy className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                   <span>Copy</span>
                 </button>
               </div>
@@ -95,12 +95,12 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
           ))}
         </div>
 
-        <p className="mt-4 border-t border-[#E7E4DD] pt-4 text-[14px] text-[#6B6860]">
+        <p className="mt-4 border-t border-slate-100 pt-4 text-[14px] text-[#475569]">
           For unpaid wages or workplace disputes, visit your District Labour
           Commissioner office.
         </p>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[14px] text-[#6B6860]">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[14px] text-[#475569]">
           <span className="tabular-nums">
             Numbers last checked: 29 November 2026
           </span>
@@ -108,11 +108,11 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
             href="https://nalsa.gov.in"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 font-semibold text-[#1F3A8A] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 rounded-[8px]"
+            className="inline-flex items-center gap-1.5 font-semibold text-[#1F3A8A] hover:underline"
           >
             <span>Official NALSA website</span>
             <ExternalLink
-              className="h-5 w-5 shrink-0"
+              className="h-4 w-4 shrink-0"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -120,20 +120,20 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
         </div>
       </section>
 
-      <section className="rounded-[12px] border border-[#E7E4DD] bg-white p-6">
-        <h2 className="font-heading text-[24px] font-semibold leading-snug text-[#1B1A17]">
+      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+        <h2 className="text-[22px] font-bold tracking-tight text-[#0F172A]">
           How to use KYR
         </h2>
-        <ol className="mt-4 space-y-4 text-[16px] text-[#1B1A17]">
+        <ol className="mt-4 space-y-4 text-[16px] text-[#0F172A]">
           <li className="flex gap-3">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E8EDF9] text-[14px] font-bold text-[#1F3A8A] tabular-nums">
               1
             </span>
             <div>
-              <strong className="block font-semibold text-[#1B1A17]">
+              <strong className="block font-semibold text-[#0F172A]">
                 Speak or type your problem
               </strong>
-              <span className="text-[14px] text-[#6B6860]">
+              <span className="text-[14px] text-[#475569]">
                 Choose your language, tap the microphone for up to 29 seconds,
                 or type your question.
               </span>
@@ -144,10 +144,10 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
               2
             </span>
             <div>
-              <strong className="block font-semibold text-[#1B1A17]">
+              <strong className="block font-semibold text-[#0F172A]">
                 Understand your rights
               </strong>
-              <span className="text-[14px] text-[#6B6860]">
+              <span className="text-[14px] text-[#475569]">
                 Read or listen to plain-language legal information, next steps,
                 and cited sources.
               </span>
@@ -158,33 +158,16 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
               3
             </span>
             <div>
-              <strong className="block font-semibold text-[#1B1A17]">
+              <strong className="block font-semibold text-[#0F172A]">
                 Check case status or call free legal aid
               </strong>
-              <span className="text-[14px] text-[#6B6860]">
+              <span className="text-[14px] text-[#475569]">
                 Look up a 16-character CNR in Case status, or call NALSA 15100
                 for a free lawyer.
               </span>
             </div>
           </li>
         </ol>
-      </section>
-
-      <section
-        id="about-and-privacy"
-        className="rounded-[12px] border border-[#E7E4DD] bg-white p-6"
-      >
-        <h2 className="font-heading text-[24px] font-semibold leading-snug text-[#1B1A17]">
-          About and privacy
-        </h2>
-        <div className="mt-3 space-y-2 text-[14px] text-[#6B6860]">
-          <p>
-            No audio, transcripts or CNR numbers are stored. Session data lives
-            in memory only and is aligned with the DPDP Act 2023.
-          </p>
-          <p className="font-medium text-[#1B1A17]">Built by Nellai Habitants.</p>
-          <p>Voice by Sarvam, answers by Gemini, case data by eCourtsIndia.</p>
-        </div>
       </section>
     </div>
   );
