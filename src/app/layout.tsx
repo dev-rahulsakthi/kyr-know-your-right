@@ -2,9 +2,20 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "KYR — Know your rights, in your own voice",
+  title: "KYR: Know Your Right",
   description:
-    "Speak your legal problem in Hindi, Marathi, Tamil, Bengali or English. Information only, not legal advice. Free legal aid: NALSA 15100.",
+    "Voice-first legal information assistant for India. Speak in Hindi, Marathi, Tamil, Bengali or English. Information only, not legal advice. Free legal aid: NALSA 15100.",
+  icons: {
+    icon: "/icon.svg",
+  },
+  openGraph: {
+    title: "KYR: Know Your Right",
+    description:
+      "Voice-first legal information assistant for India. Understand your rights and find free legal aid (NALSA 15100).",
+    type: "website",
+    locale: "en_IN",
+    siteName: "KYR: Know Your Right",
+  },
 };
 
 export const viewport: Viewport = {
