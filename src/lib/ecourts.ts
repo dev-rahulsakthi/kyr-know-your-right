@@ -3,6 +3,7 @@ import { CaseHearingEntry, CaseProvision, CaseRecord } from "./types";
 const ECOURTS_BASE_URL = "https://webapi.ecourtsindia.com";
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const CNR_REGEX = /^[A-Z]{4}[0-9]{12}$/;
+const INLINE_CNR_REGEX = /\b([A-Za-z]{4}[0-9]{12})\b/;
 
 // In-memory 10-minute cache for CNR lookups (never written to disk or logged)
 const caseCache = new Map<string, { data: CaseRecord; expiresAt: number }>();
@@ -13,6 +14,11 @@ export function normalizeCnr(raw: string): string {
 
 export function isValidCnr(cnr: string): boolean {
   return CNR_REGEX.test(cnr);
+}
+
+export function extractCnrFromText(text: string): string | null {
+  const match = text.match(INLINE_CNR_REGEX);
+  return match ? normalizeCnr(match[1]) : null;
 }
 
 export class EcourtsApiError extends Error {
@@ -410,6 +416,319 @@ export async function fetchLawSectionsForQuestion(
 
     const valid = fetched.filter((x): x is SectionResult => x !== null);
     return valid.length > 0 ? valid : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface CourtSearchMatch {
+  cnr?: string;
+  caseNumber?: string;
+  court?: string;
+  title?: string;
+  status?: string;
+  nextHearing?: string;
+  purpose?: string;
+  judge?: string;
+  filingDate?: string;
+}
+
+export interface CourtSearchResponse {
+  totalHits: number | null;
+  facetMode: string | null;
+  appliedFilters: {
+    q?: string;
+    district?: string;
+    filingDateStart?: string;
+    filingDateEnd?: string;
+  };
+  matches: CourtSearchMatch[];
+  isCauseList: boolean;
+}
+
+const COURT_QUERY_REGEX =
+  /\b(court|case|cases|hearing|judge|advocate|order|judgment|judgement|petition|bench|cause\s*list|causelist|tribunal|high\s*court|supreme\s*court|district\s*court|taluka|cnr|suit|appeal|writ|bail|theft|fir)\b|कोर्ट|अदालत|मुकदमा|सुनवाई|तारीख|न्यायालय|खटला|வழக்கு|நீதிமன்றம்|আদালত|মামলা/i;
+
+const NON_DISTRICT_WORDS = new Set([
+  "india",
+  "court",
+  "courts",
+  "police",
+  "station",
+  "this",
+  "last",
+  "next",
+  "the",
+  "a",
+  "an",
+  "month",
+  "year",
+  "week",
+  "day",
+  "days",
+  "case",
+  "cases",
+  "law",
+  "detail",
+  "details",
+]);
+
+function formatIsoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function parseCourtSearchFilters(question: string): {
+  q: string;
+  district?: string;
+  filingDateStart?: string;
+  filingDateEnd?: string;
+  isCountQuery: boolean;
+  isCauseList: boolean;
+} {
+  const now = new Date();
+  const lower = question.toLowerCase();
+  const isCountQuery = /\b(how\s+many|total|count|number\s+of)\b/i.test(question);
+  const isCauseList = /\b(cause\s*list|causelist|board|today'?s\s+hearing)\b/i.test(
+    question
+  );
+
+  let filingDateStart: string | undefined;
+  let filingDateEnd: string | undefined;
+
+  if (/\bthis\s+month\b/i.test(lower)) {
+    filingDateStart = formatIsoDate(
+      new Date(now.getFullYear(), now.getMonth(), 1)
+    );
+    filingDateEnd = formatIsoDate(now);
+  } else if (/\blast\s+month\b/i.test(lower)) {
+    const firstLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const endLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+    filingDateStart = formatIsoDate(firstLastMonth);
+    filingDateEnd = formatIsoDate(endLastMonth);
+  } else if (/\btoday\b/i.test(lower)) {
+    const today = formatIsoDate(now);
+    filingDateStart = today;
+    filingDateEnd = today;
+  } else if (/\b(this\s+week|last\s+7\s+days)\b/i.test(lower)) {
+    const start = new Date(now);
+    start.setDate(now.getDate() - 7);
+    filingDateStart = formatIsoDate(start);
+    filingDateEnd = formatIsoDate(now);
+  } else if (/\blast\s+30\s+days\b/i.test(lower)) {
+    const start = new Date(now);
+    start.setDate(now.getDate() - 30);
+    filingDateStart = formatIsoDate(start);
+    filingDateEnd = formatIsoDate(now);
+  } else if (/\bthis\s+year\b/i.test(lower)) {
+    filingDateStart = `${now.getFullYear()}-01-01`;
+    filingDateEnd = formatIsoDate(now);
+  } else {
+    const yearMatch = lower.match(/\b(?:in|year)\s+(20[0-2][0-9])\b/);
+    if (yearMatch) {
+      const yr = Number(yearMatch[1]);
+      filingDateStart = `${yr}-01-01`;
+      filingDateEnd =
+        yr === now.getFullYear() ? formatIsoDate(now) : `${yr}-12-31`;
+    }
+  }
+
+  let district: string | undefined;
+  const locMatch = question.match(
+    /\b(?:in|at|from)\s+([A-Za-z]+(?:\s+[A-Za-z]+)?)\b(?=\s*(?:court|district|$|\?|,|\.|for|this|last|on))/i
+  );
+  if (locMatch) {
+    const candidate = locMatch[1].trim();
+    const firstWord = candidate.split(/\s+/)[0].toLowerCase();
+    if (!NON_DISTRICT_WORDS.has(firstWord)) {
+      district = candidate
+        .split(/\s+/)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(" ");
+    }
+  }
+
+  // Strip conversational boilerplate so `q` is a focused search keyword
+  let cleaned = question
+    .replace(/\b(how\s+many|total|count|number\s+of|show\s+me|find|get|list|check)\b/gi, " ")
+    .replace(/\b(registered|filed|pending|disposed|cases|case|details|status)\b/gi, " ")
+    .replace(/\b(this\s+month|last\s+month|this\s+year|this\s+week|last\s+7\s+days|last\s+30\s+days|today)\b/gi, " ");
+
+  if (district) {
+    cleaned = cleaned.replace(
+      new RegExp(`\\b(?:in|at|from)\\s+${district}\\b`, "i"),
+      " "
+    );
+  }
+
+  cleaned = cleaned
+    .replace(/[?!.,]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 150);
+
+  return {
+    q: cleaned || question.trim().slice(0, 150),
+    district,
+    filingDateStart,
+    filingDateEnd,
+    isCountQuery,
+    isCauseList,
+  };
+}
+
+export function isCourtRelatedQuestion(question: string): boolean {
+  return COURT_QUERY_REGEX.test(question);
+}
+
+function normalizeSearchItems(items: Array<Record<string, unknown>>): CourtSearchMatch[] {
+  return items.slice(0, 3).map((item) => {
+    const ccd =
+      item.courtCaseData && typeof item.courtCaseData === "object"
+        ? (item.courtCaseData as Record<string, unknown>)
+        : item;
+    const petitioners = toStringArray(ccd.petitioners);
+    const respondents = toStringArray(ccd.respondents);
+    const partyTitle =
+      petitioners.length || respondents.length
+        ? `${petitioners[0] || "Petitioner"} vs ${respondents[0] || "Respondent"}`
+        : undefined;
+
+    return {
+      cnr: String(ccd.cnr || item.cnr || "").trim() || undefined,
+      caseNumber:
+        String(
+          ccd.caseNumber ||
+            ccd.registrationNumber ||
+            ccd.filingNumber ||
+            item.caseNumber ||
+            ""
+        ).trim() || undefined,
+      court:
+        String(
+          ccd.courtName || ccd.court || ccd.district || item.courtName || item.court || ""
+        ).trim() || undefined,
+      title:
+        String(ccd.caseTitle || item.title || partyTitle || "").trim() ||
+        undefined,
+      status:
+        String(ccd.caseStatus || ccd.status || item.status || "").trim() ||
+        undefined,
+      nextHearing:
+        String(
+          ccd.nextHearingDate || ccd.hearingDate || item.date || ""
+        ).trim() || undefined,
+      purpose:
+        String(
+          ccd.purpose || ccd.purposeOfHearing || item.purpose || ""
+        ).trim() || undefined,
+      judge: String(ccd.judge || ccd.judgeName || item.judge || "").trim() || undefined,
+      filingDate:
+        String(ccd.filingDate || item.filingDate || "").trim() || undefined,
+    };
+  });
+}
+
+/**
+ * Searches eCourtsIndia Case Search v2 or Cause List Search when the user asks
+ * court-related questions, extracting district, filing date range, and totalHits.
+ * Returns null if ECOURTS_API_KEY is missing or if the request fails.
+ */
+export async function fetchCourtSearchForQuestion(
+  question: string
+): Promise<CourtSearchResponse | null> {
+  const apiKey = process.env.ECOURTS_API_KEY?.trim();
+  if (!apiKey || !isCourtRelatedQuestion(question)) return null;
+
+  const trimmed = question.trim();
+  if (!trimmed) return null;
+
+  const filters = parseCourtSearchFilters(trimmed);
+  const params = new URLSearchParams();
+  if (filters.q) params.set("q", filters.q);
+
+  let endpoint: string;
+  if (filters.isCauseList) {
+    params.set("limit", "3");
+    if (filters.district) params.set("district", filters.district);
+    endpoint = `${ECOURTS_BASE_URL}/api/partner/causelist/search?${params.toString()}`;
+  } else {
+    params.set("pageSize", "3");
+    if (filters.district) params.set("district", filters.district);
+    if (filters.filingDateStart) {
+      params.set("filingDateStart", filters.filingDateStart);
+    }
+    if (filters.filingDateEnd) {
+      params.set("filingDateEnd", filters.filingDateEnd);
+    }
+    if (filters.isCountQuery || filters.filingDateStart) {
+      params.set("sortBy", "filingDate");
+      params.set("sortOrder", "desc");
+    }
+    endpoint = `${ECOURTS_BASE_URL}/api/partner/v2/search?${params.toString()}`;
+  }
+
+  try {
+    const res = await fetch(endpoint, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: "application/json",
+      },
+    });
+    if (!res.ok) return null;
+
+    const json = (await res.json()) as {
+      data?:
+        | Array<Record<string, unknown>>
+        | {
+            results?: Array<Record<string, unknown>>;
+            hits?: Array<Record<string, unknown>>;
+            totalHits?: number;
+            facetMode?: string;
+          };
+      results?: Array<Record<string, unknown>>;
+      hits?: Array<Record<string, unknown>>;
+      totalHits?: number;
+    };
+
+    const dataObj =
+      json.data && !Array.isArray(json.data) ? json.data : undefined;
+    const items = Array.isArray(json.data)
+      ? json.data
+      : dataObj?.results || dataObj?.hits || json.results || json.hits || [];
+
+    const totalHits =
+      typeof dataObj?.totalHits === "number"
+        ? dataObj.totalHits
+        : typeof json.totalHits === "number"
+        ? json.totalHits
+        : null;
+    const facetMode =
+      typeof dataObj?.facetMode === "string" ? dataObj.facetMode : null;
+
+    const matches = Array.isArray(items)
+      ? normalizeSearchItems(items).filter(
+          (m) => m.cnr || m.caseNumber || m.court || m.title || m.filingDate
+        )
+      : [];
+
+    if (matches.length === 0 && totalHits === null) return null;
+
+    return {
+      totalHits,
+      facetMode,
+      appliedFilters: {
+        q: filters.q,
+        district: filters.district,
+        filingDateStart: filters.filingDateStart,
+        filingDateEnd: filters.filingDateEnd,
+      },
+      matches,
+      isCauseList: filters.isCauseList,
+    };
   } catch {
     return null;
   }

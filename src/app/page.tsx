@@ -19,6 +19,7 @@ import {
   Menu,
   MessageSquare,
   Mic,
+  Pencil,
   Plus,
   RefreshCw,
   Scale,
@@ -179,6 +180,8 @@ function KyrWorkspace() {
   );
   const [forceBrowserVoice, setForceBrowserVoice] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState("");
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [health, setHealth] = useState<HealthStatus>({
@@ -330,7 +333,10 @@ function KyrWorkspace() {
     setVoiceState("idle");
   };
 
-  const askQuestion = async (questionText: string) => {
+  const askQuestion = async (
+    questionText: string,
+    baseMessages?: ChatMessage[]
+  ) => {
     const trimmed = questionText.trim();
     if (!trimmed) return;
 
@@ -341,6 +347,7 @@ function KyrWorkspace() {
     const chatId = activeChatId || `chat-${Date.now()}`;
     if (!activeChatId) setActiveChatId(chatId);
 
+    const priorMessages = baseMessages ?? messages;
     const emergencyDetected = hasEmergencySignal(trimmed);
     const userMsg: ChatMessage = {
       id: `${Date.now()}-u`,
@@ -350,7 +357,7 @@ function KyrWorkspace() {
       timestamp: Date.now(),
     };
 
-    const withUser = [...messages, userMsg];
+    const withUser = [...priorMessages, userMsg];
     setMessages(withUser);
     syncSessionChat(chatId, activeTopic, withUser, loadedCase);
     setVoiceState("thinking");
@@ -363,7 +370,7 @@ function KyrWorkspace() {
           message: trimmed,
           languageCode,
           topic: activeTopic,
-          history: messages.map((m) => ({ role: m.role, text: m.text })),
+          history: priorMessages.map((m) => ({ role: m.role, text: m.text })),
           caseContext: loadedCase,
         }),
       });
@@ -1344,16 +1351,105 @@ function KyrWorkspace() {
                           aria-label="Conversation"
                           className="space-y-6"
                         >
-                          {messages.map((msg) => {
+                          {messages.map((msg, msgIndex) => {
                             if (msg.role === "user") {
+                              const isEditing = editingMessageId === msg.id;
+
+                              if (isEditing) {
+                                const submitEdit = () => {
+                                  const nextText = editingText.trim();
+                                  if (!nextText || voiceState === "thinking") {
+                                    return;
+                                  }
+                                  const prior = messages.slice(0, msgIndex);
+                                  setEditingMessageId(null);
+                                  setEditingText("");
+                                  void askQuestion(nextText, prior);
+                                };
+
+                                return (
+                                  <div
+                                    key={msg.id}
+                                    className="flex justify-end"
+                                  >
+                                    <div className="w-full max-w-[85%] rounded-2xl bg-white p-3 shadow-[0_4px_16px_rgb(0,0,0,0.06)] ring-1 ring-[#1F3A8A]/25">
+                                      <textarea
+                                        autoFocus
+                                        rows={2}
+                                        lang={languageCode}
+                                        value={editingText}
+                                        onChange={(e) =>
+                                          setEditingText(e.target.value)
+                                        }
+                                        onKeyDown={(e) => {
+                                          if (
+                                            e.key === "Enter" &&
+                                            !e.shiftKey
+                                          ) {
+                                            e.preventDefault();
+                                            submitEdit();
+                                          } else if (e.key === "Escape") {
+                                            setEditingMessageId(null);
+                                            setEditingText("");
+                                          }
+                                        }}
+                                        aria-label="Edit message"
+                                        className={`w-full resize-none bg-transparent text-[16px] text-[#0F172A] focus:outline-none ${
+                                          isIndic ? "indic-reading" : ""
+                                        }`}
+                                      />
+                                      <div className="mt-2 flex items-center justify-end gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setEditingMessageId(null);
+                                            setEditingText("");
+                                          }}
+                                          className="rounded-full px-3 py-1.5 text-[13px] font-medium text-[#475569] transition-colors hover:bg-[#F3F1EB] hover:text-[#0F172A]"
+                                        >
+                                          {ui.cancel}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={
+                                            !editingText.trim() ||
+                                            voiceState === "thinking"
+                                          }
+                                          onClick={submitEdit}
+                                          className="rounded-full bg-[#1F3A8A] px-3.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#172D6B] disabled:bg-slate-200 disabled:text-slate-400"
+                                        >
+                                          Save
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              }
+
                               return (
                                 <motion.div
                                   key={msg.id}
                                   initial={{ opacity: 0, y: 6 }}
                                   animate={{ opacity: 1, y: 0 }}
                                   transition={{ duration: 0.16 }}
-                                  className="flex justify-end"
+                                  className="group flex items-center justify-end gap-2"
                                 >
+                                  <button
+                                    type="button"
+                                    disabled={voiceState === "thinking"}
+                                    onClick={() => {
+                                      setEditingMessageId(msg.id);
+                                      setEditingText(msg.text);
+                                    }}
+                                    aria-label="Edit message"
+                                    title="Edit message"
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#64748B] opacity-70 transition-all duration-150 hover:bg-[#E7E4DD]/60 hover:text-[#0F172A] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-30 md:opacity-0 md:group-hover:opacity-100"
+                                  >
+                                    <Pencil
+                                      className="h-4 w-4"
+                                      strokeWidth={1.75}
+                                    />
+                                  </button>
                                   <div
                                     lang={languageCode}
                                     className={`max-w-[85%] rounded-2xl bg-[#E8EDF9] px-4 py-3 text-[16px] text-[#0F172A] shadow-2xs ${

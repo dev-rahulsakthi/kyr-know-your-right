@@ -3,7 +3,12 @@ import {
   loadLawsContextFallback,
   loadNalsaProcessContext,
 } from "@/lib/laws";
-import { fetchLawSectionsForQuestion } from "@/lib/ecourts";
+import {
+  extractCnrFromText,
+  fetchCaseByCnr,
+  fetchCourtSearchForQuestion,
+  fetchLawSectionsForQuestion,
+} from "@/lib/ecourts";
 import {
   generateAnswer,
   LlmConfigError,
@@ -86,14 +91,34 @@ export async function POST(req: NextRequest) {
     let usedLawFallback = false;
     let contextBlock = "";
     const sources: AnswerSource[] = [];
+    let resolvedCaseContext: CaseRecord | null = caseContext;
+
+    if (!resolvedCaseContext && process.env.ECOURTS_API_KEY?.trim()) {
+      const inlineCnr = extractCnrFromText(message);
+      if (inlineCnr) {
+        try {
+          resolvedCaseContext = await fetchCaseByCnr(inlineCnr);
+          sources.push({
+            label: `eCourtsIndia Case Lookup (CNR ${resolvedCaseContext.cnr})`,
+          });
+        } catch {
+          // If CNR lookup fails or is not found, continue gracefully with law/search context
+        }
+      }
+    } else if (resolvedCaseContext) {
+      sources.push({
+        label: `Loaded Case Details (CNR ${resolvedCaseContext.cnr})`,
+      });
+    }
 
     if (hasLiveLlm) {
       const nalsaContext = loadNalsaProcessContext();
-      const liveSections = await fetchLawSectionsForQuestion(
-        message,
-        caseContext,
-        topic
-      );
+      const [liveSections, courtSearch] = await Promise.all([
+        fetchLawSectionsForQuestion(message, resolvedCaseContext, topic),
+        !resolvedCaseContext
+          ? fetchCourtSearchForQuestion(message)
+          : Promise.resolve(null),
+      ]);
 
       let lawContext = "";
       if (liveSections && liveSections.length > 0) {
@@ -120,12 +145,72 @@ export async function POST(req: NextRequest) {
         lawContext = `=== LOCAL LAW SUMMARY FALLBACK ===\n${loadLawsContextFallback()}`;
       }
 
+      let courtSearchContext = "";
+      if (courtSearch) {
+        sources.push({ label: "eCourtsIndia Court & Case Search" });
+        const filterSummary = [
+          courtSearch.appliedFilters.q
+            ? `query="${courtSearch.appliedFilters.q}"`
+            : "",
+          courtSearch.appliedFilters.district
+            ? `district="${courtSearch.appliedFilters.district}"`
+            : "",
+          courtSearch.appliedFilters.filingDateStart
+            ? `from=${courtSearch.appliedFilters.filingDateStart}`
+            : "",
+          courtSearch.appliedFilters.filingDateEnd
+            ? `to=${courtSearch.appliedFilters.filingDateEnd}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(", ");
+
+        const countLine =
+          courtSearch.totalHits !== null
+            ? `Total matching court cases: ${courtSearch.totalHits}${
+                courtSearch.facetMode === "full"
+                  ? " (lower-bound estimate; narrow filters for exact count)"
+                  : ""
+              }`
+            : "";
+
+        const sampleLines = courtSearch.matches
+          .map((m, idx) =>
+            [
+              `Sample ${idx + 1}:`,
+              m.cnr ? `CNR: ${m.cnr}` : "",
+              m.caseNumber ? `Case No: ${m.caseNumber}` : "",
+              m.title ? `Title: ${m.title}` : "",
+              m.court ? `Court: ${m.court}` : "",
+              m.filingDate ? `Filing Date: ${m.filingDate}` : "",
+              m.status ? `Status: ${m.status}` : "",
+              m.nextHearing ? `Next Hearing: ${m.nextHearing}` : "",
+              m.purpose ? `Purpose: ${m.purpose}` : "",
+              m.judge ? `Judge: ${m.judge}` : "",
+            ]
+              .filter(Boolean)
+              .join(" | ")
+          )
+          .join("\n");
+
+        courtSearchContext = [
+          "=== ECOURTSINDIA COURT & CASE SEARCH RESULTS ===",
+          filterSummary ? `Applied Filters: ${filterSummary}` : "",
+          countLine,
+          "Note: eCourtsIndia counts court cases filed in courts, not police station FIR registrations.",
+          sampleLines,
+        ]
+          .filter(Boolean)
+          .join("\n");
+      }
+
       contextBlock = [
         topic ? `Selected topic area: ${topic}` : "",
         lawContext,
-        caseContext
+        courtSearchContext,
+        resolvedCaseContext
           ? `=== LOADED CASE DETAILS (NORMALIZED) ===\n${formatNormalizedCaseForLlm(
-              caseContext
+              resolvedCaseContext
             )}`
           : "=== LOADED CASE DETAILS ===\nNone",
       ]
@@ -144,7 +229,7 @@ export async function POST(req: NextRequest) {
       question: message,
       lang: languageCode,
       history,
-      caseContext,
+      caseContext: resolvedCaseContext,
     });
 
     return NextResponse.json({
