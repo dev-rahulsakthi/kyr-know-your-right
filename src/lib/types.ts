@@ -100,6 +100,7 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  provider?: "groq" | "gemini" | "claude" | "demo";
   isDemo?: boolean;
   usedLawFallback?: boolean;
   emergency?: boolean;
@@ -109,9 +110,10 @@ export interface ChatMessage {
 
 export interface HealthStatus {
   sarvamConfigured: boolean;
+  groqConfigured: boolean;
   geminiConfigured: boolean;
   anthropicConfigured: boolean;
   ecourtsConfigured: boolean;
   demoMode: boolean;
-  activeLlm: "gemini" | "claude" | "demo";
+  activeLlm: "groq" | "gemini" | "claude" | "demo";
 }

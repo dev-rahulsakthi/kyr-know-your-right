@@ -182,7 +182,7 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
             No audio, transcripts or CNR numbers are stored. Session data lives
             in memory only and is aligned with the DPDP Act 2023.
           </p>
-          <p className="font-medium text-[#1B1A17]">Built by Kural Labs.</p>
+          <p className="font-medium text-[#1B1A17]">Built by Nellai Habitants.</p>
           <p>Voice by Sarvam, answers by Gemini, case data by eCourtsIndia.</p>
         </div>
       </section>

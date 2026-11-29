@@ -59,6 +59,7 @@ import {
   hasEmergencySignal,
   sanitizeForWhatsAppShare,
 } from "@/lib/safety";
+import { renderFormattedText } from "@/lib/format";
 import CaseStatusPanel from "@/components/CaseStatusPanel";
 import HelpPanel from "@/components/HelpPanel";
 
@@ -237,6 +238,7 @@ function KyrWorkspace() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [health, setHealth] = useState<HealthStatus>({
     sarvamConfigured: false,
+    groqConfigured: false,
     geminiConfigured: false,
     anthropicConfigured: false,
     ecourtsConfigured: false,
@@ -417,6 +419,7 @@ function KyrWorkspace() {
 
       const data = (await res.json()) as {
         reply?: string;
+        provider?: "groq" | "gemini" | "claude" | "demo";
         isDemo?: boolean;
         usedLawFallback?: boolean;
         emergency?: boolean;
@@ -441,6 +444,7 @@ function KyrWorkspace() {
         id: `${Date.now()}-a`,
         role: "assistant",
         text: data.reply,
+        provider: data.provider,
         isDemo: data.isDemo,
         usedLawFallback: data.usedLawFallback,
         emergency: Boolean(data.emergency || emergencyDetected),
@@ -1392,7 +1396,7 @@ function KyrWorkspace() {
                                     isIndic ? "indic-reading" : ""
                                   }`}
                                 >
-                                  {msg.text}
+                                  {renderFormattedText(msg.text)}
                                 </div>
                               </div>
                             );
@@ -1454,7 +1458,7 @@ function KyrWorkspace() {
                                     Your rights
                                   </h2>
                                   <p className="mt-1 whitespace-pre-line">
-                                    {rights}
+                                    {renderFormattedText(rights)}
                                   </p>
                                 </div>
 
@@ -1463,7 +1467,7 @@ function KyrWorkspace() {
                                     What you can do
                                   </h2>
                                   <p className="mt-1 whitespace-pre-line">
-                                    {steps}
+                                    {renderFormattedText(steps)}
                                   </p>
                                 </div>
 

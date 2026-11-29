@@ -5,7 +5,10 @@ const SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech";
 const MAX_CHARS = 2500;
 
 function splitBySentence(text: string): string[] {
-  const cleaned = text.replace(/^\[DEMO MODE\]\s*/i, "").trim();
+  const cleaned = text
+    .replace(/^\[DEMO MODE\]\s*/i, "")
+    .replace(/\*\*/g, "")
+    .trim();
   if (cleaned.length <= MAX_CHARS) {
     return cleaned ? [cleaned] : [];
   }

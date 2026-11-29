@@ -78,7 +78,8 @@ export async function POST(req: NextRequest) {
 
     const emergency = hasEmergencySignal(message);
     const hasLiveLlm = Boolean(
-      process.env.GEMINI_API_KEY?.trim() ||
+      process.env.GROQ_API_KEY?.trim() ||
+        process.env.GEMINI_API_KEY?.trim() ||
         process.env.ANTHROPIC_API_KEY?.trim()
     );
 

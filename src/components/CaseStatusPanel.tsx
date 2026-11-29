@@ -15,6 +15,7 @@ import {
   isWebSpeechSupported,
   startBrowserSpeechRecognition,
 } from "@/lib/speech-client";
+import { renderFormattedText } from "@/lib/format";
 
 interface CaseStatusPanelProps {
   languageCode: LanguageCode;
@@ -464,11 +465,13 @@ export default function CaseStatusPanel({
             <h4 className="text-[16px] font-semibold text-[#1B1A17]">
               What to expect at this stage
             </h4>
-            <p className="mt-1 text-[14px] text-[#1B1A17]">
+            <p className="mt-1 text-[14px] text-[#1B1A17] whitespace-pre-line">
               {loadingPrep
                 ? "Preparing stage summary..."
-                : hearingPrep ||
-                  `Current stage: ${loadedCase.stage}. Select "Ask about this case" below for more details.`}
+                : renderFormattedText(
+                    hearingPrep ||
+                      `Current stage: ${loadedCase.stage}. Select "Ask about this case" below for more details.`
+                  )}
             </p>
           </div>
 

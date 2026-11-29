@@ -72,7 +72,10 @@ export function speakWithBrowser(
       }
     }
 
-    const cleaned = text.replace(/^\[DEMO MODE\]\s*/i, "").trim();
+    const cleaned = text
+      .replace(/^\[DEMO MODE\]\s*/i, "")
+      .replace(/\*\*/g, "")
+      .trim();
     const utterance = new SpeechSynthesisUtterance(cleaned);
     utterance.lang = languageCode;
     utterance.rate = 0.95;

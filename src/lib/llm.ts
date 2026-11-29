@@ -40,7 +40,7 @@ export interface GenerateAnswerParams {
 
 export interface GenerateAnswerResult {
   text: string;
-  provider: "gemini" | "claude" | "demo";
+  provider: "groq" | "gemini" | "claude" | "demo";
   isDemo: boolean;
 }
 
@@ -81,13 +81,101 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 }
 
 function logAttempt(
-  provider: "gemini" | "claude",
+  provider: "groq" | "gemini" | "claude",
   model: string,
   status: number,
   attempt: number
 ): void {
   // Log only provider, model, status code, and attempt number (never keys, prompts, or user text)
   console.warn(JSON.stringify({ provider, model, status, attempt }));
+}
+
+async function callGroqWithRetries(
+  apiKey: string,
+  model: string,
+  messages: Array<{ role: string; content: string }>
+): Promise<string> {
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt++) {
+    try {
+      const res = await withTimeout(
+        fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            messages,
+            max_tokens: 600,
+            temperature: 0.2,
+          }),
+        }),
+        ATTEMPT_TIMEOUT_MS
+      );
+
+      if (!res.ok) {
+        const status = res.status;
+        logAttempt("groq", model, status, attempt);
+        let errorData: { error?: { message?: string } } | null = null;
+        try {
+          errorData = (await res.json()) as { error?: { message?: string } };
+        } catch {
+          // ignore
+        }
+
+        const msg =
+          errorData?.error?.message || `Groq API responded with status ${status}`;
+        if (
+          status === 404 ||
+          msg.includes("does not exist") ||
+          msg.includes("do not have access to it")
+        ) {
+          throw new LlmConfigError(
+            `The Groq model "${model}" is invalid or not available. Please check GROQ_MODEL in your .env file.`,
+            400
+          );
+        }
+
+        const err = new Error(msg) as Error & { status?: number };
+        err.status = status;
+
+        if (NON_RETRYABLE_STATUSES.has(status) || !RETRYABLE_STATUSES.has(status) || attempt > MAX_RETRIES) {
+          throw err;
+        }
+
+        const baseMs = 1000 * Math.pow(2, attempt - 1);
+        const jitterMs = Math.floor(Math.random() * 250);
+        await sleep(baseMs + jitterMs);
+        continue;
+      }
+
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const text = data.choices?.[0]?.message?.content || "";
+      return text.trim();
+    } catch (err) {
+      lastError = err;
+      if (err instanceof LlmConfigError) {
+        throw err;
+      }
+      const status = extractStatusCode(err);
+      logAttempt("groq", model, status, attempt);
+
+      if (NON_RETRYABLE_STATUSES.has(status) || !RETRYABLE_STATUSES.has(status) || attempt > MAX_RETRIES) {
+        throw err;
+      }
+
+      const baseMs = 1000 * Math.pow(2, attempt - 1);
+      const jitterMs = Math.floor(Math.random() * 250);
+      await sleep(baseMs + jitterMs);
+    }
+  }
+
+  throw lastError;
 }
 
 async function callGeminiWithRetries(
@@ -144,10 +232,45 @@ export async function generateAnswer({
   caseContext = null,
   geminiCallerOverride,
 }: GenerateAnswerParams): Promise<GenerateAnswerResult> {
+  const groqKey = process.env.GROQ_API_KEY?.trim();
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
 
-  // 1. Free-first: Gemini Interactions API (stateless store: false, no previous_interaction_id)
+  // 1. High-speed LLM: Groq (if GROQ_API_KEY is configured)
+  if (groqKey) {
+    const model = process.env.GROQ_MODEL?.trim() || "qwen/qwen3.8-27b";
+    const recentHistory = history.slice(-8).map((turn) => ({
+      role: turn.role,
+      content: turn.text,
+    }));
+    const userContent = `Requested reply language code: ${lang}\n\n${context}\n\nUser question: ${question}`;
+
+    const messages = [
+      { role: "system", content: system },
+      ...recentHistory,
+      { role: "user", content: userContent },
+    ];
+
+    try {
+      const text = await callGroqWithRetries(groqKey, model, messages);
+      return {
+        text:
+          text ||
+          "I am not sure. Please call NALSA free legal aid at 15100.",
+        provider: "groq",
+        isDemo: false,
+      };
+    } catch (err) {
+      if (err instanceof LlmConfigError && !geminiKey && !anthropicKey) {
+        throw err;
+      }
+      if (!geminiKey && !anthropicKey && !geminiCallerOverride) {
+        throw new LlmUnavailableError();
+      }
+    }
+  }
+
+  // 2. Free-first: Gemini Interactions API (stateless store: false, no previous_interaction_id)
   if (geminiKey || geminiCallerOverride) {
     const primaryModel = process.env.GEMINI_MODEL?.trim() || "";
     const fallbackModels = (process.env.GEMINI_FALLBACK_MODELS || "")
@@ -263,12 +386,12 @@ export async function generateAnswer({
     }
   }
 
-  // If Gemini was configured (or overridden) and failed all models/providers
-  if (geminiKey || geminiCallerOverride) {
+  // If Groq or Gemini was configured (or overridden) and failed all models/providers
+  if (groqKey || geminiKey || geminiCallerOverride) {
     throw new LlmUnavailableError();
   }
 
-  // 3. Demo Mode when neither AI key is set
+  // 4. Demo Mode when no AI key is set
   return {
     text: getDemoResponse(question, lang, caseContext),
     provider: "demo",
