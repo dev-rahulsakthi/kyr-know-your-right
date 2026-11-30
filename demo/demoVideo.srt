@@ -1,0 +1,43 @@
+1
+00:00:00,000 --> 00:00:19,580
+Across India, millions of citizens face unpaid wages, tenant disputes, or court notices—yet laws and portals are locked behind English and legalese.
+
+2
+00:00:20,180 --> 00:00:32,400
+Meet KYR — Know Your Right: a voice-first, privacy-first legal information assistant built for everyday Indian citizens.
+
+3
+00:00:33,000 --> 00:00:48,240
+KYR supports five Indian languages: English, Hindi, Marathi, Tamil, and Bengali—with zero login and zero permanent data storage.
+
+4
+00:00:48,840 --> 00:00:59,210
+Choose your language, optionally pick a legal topic, and simply tap the central microphone to speak your problem.
+
+5
+00:00:59,810 --> 00:01:17,230
+KYR captures 16-kilohertz audio, transcribes it with Sarvam AI, and explains your rights and next steps in plain language—both on screen and aloud.
+
+6
+00:01:17,830 --> 00:01:32,280
+Every reply includes official portals and document checklists, and you can edit or copy any previous question in one click.
+
+7
+00:01:32,880 --> 00:01:45,290
+Received a legal notice or court summons? Upload a PDF, image, or text file up to 5 MB.
+
+8
+00:01:45,890 --> 00:01:56,400
+KYR reads the document and highlights the key parties, statutory acts, and deadlines in simple terms.
+
+9
+00:01:57,000 --> 00:02:10,130
+In Case Status, type or speak a 16-character CNR number to fetch live court details and hearing prep via eCourtsIndia—stored only in your browser tab.
+
+10
+00:02:10,730 --> 00:02:32,430
+Free legal aid via NALSA 15100 and national helplines are one tap away, and 'Clear my data' wipes your entire session under DPDP Act 2023 principles.
+
+11
+00:02:33,030 --> 00:02:51,390
+With automatic voice and AI fallbacks, KYR is ready to scale via legal aid clinics and Common Service Centres. KYR — Know Your Right.
