@@ -849,9 +849,12 @@ function KyrWorkspace() {
         {/* 1. Header (52px) */}
         <div className="flex h-[52px] shrink-0 items-center justify-between px-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#1F3A8A] text-white">
-              <Scale className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            </span>
+            <img
+              src="/kyr-logo.png"
+              alt="KYR logo"
+              style={{ width: 34, height: 34 }}
+              className="shrink-0 rounded-[8px] bg-white object-contain p-0.5 ring-1 ring-slate-900/10"
+            />
             <span className="text-[18px] font-bold tracking-tight text-[#0F172A]">
               KYR
             </span>
