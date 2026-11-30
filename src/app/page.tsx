@@ -14,6 +14,7 @@ import {
   ExternalLink,
   FileSearch,
   FileText,
+  Headphones,
   HelpCircle,
   Home,
   Info,
@@ -26,8 +27,10 @@ import {
   Plus,
   RefreshCw,
   Scale,
+  Send,
   Share2,
   ShieldAlert,
+  ShieldCheck,
   ShoppingBag,
   Siren,
   Square,
@@ -35,6 +38,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  Zap,
 } from "lucide-react";
 import {
   AnswerSource,
@@ -1013,14 +1017,176 @@ function KyrWorkspace() {
     );
   };
 
-  const renderComposerAndNotice = (sticky: boolean) => (
-    <div
-      className={
-        sticky
-          ? "sticky bottom-0 z-10 bg-[#FAFAF9]/95 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-xs"
-          : ""
-      }
-    >
+  const renderComposerAndNotice = (sticky: boolean) => {
+    if (!sticky) {
+      return (
+        <div className="w-full pt-2">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void askQuestion(textInput);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingFile(true);
+            }}
+            onDragLeave={() => setIsDraggingFile(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDraggingFile(false);
+              const dropped = e.dataTransfer.files?.[0] || null;
+              handleFileSelected(dropped);
+            }}
+            className={`rounded-2xl border bg-white px-3 py-2.5 shadow-[0_4px_24px_rgb(15,23,42,0.06)] transition-shadow duration-150 focus-within:border-[#1F3A8A]/40 focus-within:shadow-[0_8px_30px_rgb(31,58,138,0.1)] ${
+              isDraggingFile ? "border-[#1F3A8A] ring-2 ring-[#1F3A8A]/20" : "border-slate-200/80"
+            }`}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,application/pdf,text/plain"
+              className="hidden"
+              onChange={(e) => {
+                handleFileSelected(e.target.files?.[0] || null);
+                e.target.value = "";
+              }}
+            />
+
+            {attachedFile && (
+              <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-[#F3F1EB] px-3 py-2 text-[13px] text-[#0F172A]">
+                <div className="flex min-w-0 items-center gap-2">
+                  <FileText
+                    className="h-5 w-5 shrink-0 text-[#1F3A8A]"
+                    strokeWidth={1.75}
+                  />
+                  <span className="truncate font-medium">
+                    {attachedFile.name}
+                  </span>
+                  <span className="shrink-0 text-[#6B6860] tabular-nums">
+                    ({Math.max(1, Math.round(attachedFile.size / 1024))} KB)
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAttachedFile(null)}
+                  aria-label="Remove attached file"
+                  className="rounded-full p-1 text-[#475569] hover:bg-white hover:text-[#0F172A]"
+                >
+                  <X className="h-4 w-4" strokeWidth={1.75} />
+                </button>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                disabled={voiceState === "thinking"}
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Upload notice, PDF, or photo"
+                title="Upload notice, PDF, or photo"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F8FAFC] text-[#475569] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-50"
+              >
+                <Paperclip className="h-5 w-5" strokeWidth={1.75} />
+              </button>
+
+              <div className="relative inline-flex shrink-0 items-center">
+                <label htmlFor="composer-language-select" className="sr-only">
+                  Language
+                </label>
+                <select
+                  id="composer-language-select"
+                  value={languageCode}
+                  onChange={(e) =>
+                    setLanguageCode(e.target.value as LanguageCode)
+                  }
+                  className="h-9 appearance-none rounded-full border border-slate-200 bg-[#F8FAFC] py-1 pr-7 pl-3 text-[13px] font-medium text-[#0F172A] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+                >
+                  {LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.nativeLabel}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[#475569]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </div>
+
+              <label htmlFor="kyr-composer" className="sr-only">
+                {ui.orTypeQuestion}
+              </label>
+              <input
+                id="kyr-composer"
+                type="text"
+                value={textInput}
+                onChange={(e) => setTextInput(e.target.value)}
+                onPaste={(e) => {
+                  const files = e.clipboardData?.files;
+                  if (files && files.length > 0) {
+                    e.preventDefault();
+                    handleFileSelected(files[0]);
+                    return;
+                  }
+                  const items = e.clipboardData?.items;
+                  if (items) {
+                    for (let i = 0; i < items.length; i++) {
+                      if (items[i].kind === "file") {
+                        const pasted = items[i].getAsFile();
+                        if (pasted) {
+                          e.preventDefault();
+                          handleFileSelected(pasted);
+                          return;
+                        }
+                      }
+                    }
+                  }
+                }}
+                placeholder={ui.orTypeQuestion}
+                className={`min-w-0 flex-1 bg-transparent py-1.5 text-[15px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none ${
+                  isIndic ? "indic-reading" : ""
+                }`}
+              />
+
+              <motion.button
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.95 }}
+                type="submit"
+                disabled={
+                  (!textInput.trim() && !attachedFile) ||
+                  voiceState === "thinking"
+                }
+                aria-label="Ask"
+                title="Enter to send"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1F3A8A] text-white shadow-xs transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:bg-[#E8EDF9] disabled:text-[#1F3A8A]/60 disabled:shadow-none"
+              >
+                <Send className="h-4 w-4" strokeWidth={2} />
+              </motion.button>
+            </div>
+          </form>
+
+          <p
+            lang={languageCode}
+            className={`mt-2.5 line-clamp-2 text-center text-[12px] text-[#64748B] ${
+              isIndic ? "tracking-normal" : ""
+            }`}
+          >
+            {ui.disclaimerPrefix}{" "}
+            <a
+              href="tel:15100"
+              className="font-semibold tabular-nums text-[#1F3A8A] underline hover:text-[#172D6B]"
+            >
+              {ui.freeLegalAid}
+            </a>
+            .
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="sticky bottom-0 z-10 bg-[#FAFAF9]/95 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-xs">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -1117,7 +1283,7 @@ function KyrWorkspace() {
         <textarea
           ref={textareaRef}
           id="kyr-composer"
-          rows={2}
+          rows={sticky ? 2 : 1}
           value={textInput}
           onChange={(e) => setTextInput(e.target.value)}
           onPaste={(e) => {
@@ -1147,7 +1313,7 @@ function KyrWorkspace() {
               void askQuestion(textInput);
             }
           }}
-          placeholder={ui.inputPlaceholder}
+          placeholder={sticky ? ui.inputPlaceholder : ui.orTypeQuestion}
           className={`max-h-[224px] w-full resize-none overflow-y-auto bg-transparent text-[16px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none ${
             isIndic ? "indic-reading" : ""
           }`}
@@ -1192,55 +1358,57 @@ function KyrWorkspace() {
           </div>
 
           <div className="flex shrink-0 flex-nowrap items-center gap-2">
-            <div className="relative flex items-center justify-center">
-              {voiceState === "listening" && (
-                <motion.span
-                  aria-hidden="true"
-                  initial={{ scale: 1, opacity: 0.6 }}
-                  animate={{ scale: 1.45, opacity: 0 }}
-                  transition={{
-                    repeat: Infinity,
-                    duration: 1.2,
-                    ease: "easeOut",
-                  }}
-                  className="absolute inset-0 rounded-full bg-[#1F3A8A]/30"
-                />
-              )}
-              <motion.button
-                whileHover={{ scale: 1.04 }}
-                whileTap={{ scale: 0.95 }}
-                type="button"
-                onClick={() => void handleMicToggle()}
-                disabled={voiceState === "thinking"}
-                aria-label={
-                  voiceState === "listening"
-                    ? "Listening, tap to stop"
-                    : voiceState === "speaking"
-                    ? "Stop speaking"
-                    : "Start speaking"
-                }
-                title={
-                  voiceState === "listening"
-                    ? "Listening, tap to stop"
-                    : "Tap to speak"
-                }
-                className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:opacity-50 ${
-                  voiceState === "listening"
-                    ? "bg-[#B42318] hover:bg-[#911B12]"
-                    : "bg-[#1F3A8A] hover:bg-[#172D6B]"
-                }`}
-              >
-                {voiceState === "listening" ? (
-                  <Square className="h-4 w-4 fill-current" strokeWidth={1.75} />
-                ) : voiceState === "thinking" ? (
-                  <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.75} />
-                ) : voiceState === "speaking" ? (
-                  <VolumeX className="h-5 w-5" strokeWidth={1.75} />
-                ) : (
-                  <Mic className="h-5 w-5" strokeWidth={1.75} />
+            {sticky && (
+              <div className="relative flex items-center justify-center">
+                {voiceState === "listening" && (
+                  <motion.span
+                    aria-hidden="true"
+                    initial={{ scale: 1, opacity: 0.6 }}
+                    animate={{ scale: 1.45, opacity: 0 }}
+                    transition={{
+                      repeat: Infinity,
+                      duration: 1.2,
+                      ease: "easeOut",
+                    }}
+                    className="absolute inset-0 rounded-full bg-[#1F3A8A]/30"
+                  />
                 )}
-              </motion.button>
-            </div>
+                <motion.button
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.95 }}
+                  type="button"
+                  onClick={() => void handleMicToggle()}
+                  disabled={voiceState === "thinking"}
+                  aria-label={
+                    voiceState === "listening"
+                      ? "Listening, tap to stop"
+                      : voiceState === "speaking"
+                      ? "Stop speaking"
+                      : "Start speaking"
+                  }
+                  title={
+                    voiceState === "listening"
+                      ? "Listening, tap to stop"
+                      : "Tap to speak"
+                  }
+                  className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:opacity-50 ${
+                    voiceState === "listening"
+                      ? "bg-[#B42318] hover:bg-[#911B12]"
+                      : "bg-[#1F3A8A] hover:bg-[#172D6B]"
+                  }`}
+                >
+                  {voiceState === "listening" ? (
+                    <Square className="h-4 w-4 fill-current" strokeWidth={1.75} />
+                  ) : voiceState === "thinking" ? (
+                    <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.75} />
+                  ) : voiceState === "speaking" ? (
+                    <VolumeX className="h-5 w-5" strokeWidth={1.75} />
+                  ) : (
+                    <Mic className="h-5 w-5" strokeWidth={1.75} />
+                  )}
+                </motion.button>
+              </div>
+            )}
 
             <motion.button
               whileHover={{ scale: 1.04 }}
@@ -1252,9 +1420,9 @@ function KyrWorkspace() {
               }
               aria-label="Ask"
               title="Enter to send, Shift+Enter for new line"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1F3A8A] text-white shadow-sm transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1F3A8A] text-white shadow-sm transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:bg-[#E8EDF9] disabled:text-[#1F3A8A]/50 disabled:shadow-none"
             >
-              <ArrowUp className="h-5 w-5" strokeWidth={2} />
+              <Send className="h-4 w-4" strokeWidth={2} />
             </motion.button>
           </div>
         </div>
@@ -1276,7 +1444,8 @@ function KyrWorkspace() {
         .
       </p>
     </div>
-  );
+    );
+  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1321,9 +1490,37 @@ function KyrWorkspace() {
                 <Menu className="h-5 w-5" strokeWidth={1.75} />
               </button>
 
-              <span className="truncate text-[14px] font-medium text-[#475569]">
-                {pageTitle}
-              </span>
+              {activeTab === "voice" ? (
+                <div className="relative inline-flex items-center">
+                  <label htmlFor="topbar-topic-select" className="sr-only">
+                    Select legal topic
+                  </label>
+                  <select
+                    id="topbar-topic-select"
+                    value={activeTopic}
+                    onChange={(e) => setActiveTopic(e.target.value as TopicId)}
+                    lang={languageCode}
+                    className={`appearance-none rounded-lg bg-transparent py-1 pr-6 pl-1.5 text-[14px] font-medium text-[#0F172A] transition-colors hover:bg-[#F3F1EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                      isIndic ? "tracking-normal" : ""
+                    }`}
+                  >
+                    {TOPICS.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {ui.topics[t.id]}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-1 h-4 w-4 text-[#475569]"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </div>
+              ) : (
+                <span className="truncate text-[14px] font-medium text-[#475569]">
+                  {pageTitle}
+                </span>
+              )}
             </div>
 
             {activeTab === "voice" && (
@@ -1368,8 +1565,8 @@ function KyrWorkspace() {
               {activeTab === "voice" && (
                 <>
                   {messages.length === 0 ? (
-                    <div className="flex flex-1 flex-col justify-center pb-12 pt-4">
-                      <div className="space-y-8">
+                    <div className="flex flex-1 flex-col justify-between pb-6 pt-2">
+                      <div className="space-y-4">
                         {loadedCase && (
                           <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-[14px] shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
                             <div>
@@ -1423,102 +1620,226 @@ function KyrWorkspace() {
                             )}
                           </div>
                         )}
+                      </div>
 
-                        {/* Hero Greeting */}
-                        <motion.div
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.22 }}
-                          className="flex items-center justify-center gap-3 text-center"
+                      {/* Center Voice-First Hero */}
+                      <motion.div
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.22 }}
+                        className="my-auto flex flex-col items-center py-4 text-center"
+                      >
+                        <h1
+                          lang={languageCode}
+                          className="text-[26px] font-semibold leading-[1.35] tracking-normal text-[#0F172A] md:text-[30px]"
                         >
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8EDF9] text-[#1F3A8A]">
-                            <Scale className="h-6 w-6" strokeWidth={1.75} />
-                          </span>
-                          <h1
-                            lang={languageCode}
-                            className={`text-[26px] font-semibold leading-[1.4] tracking-normal text-[#0F172A] md:text-[32px]`}
-                          >
-                            {GREETINGS[languageCode]}
-                          </h1>
-                        </motion.div>
+                          {ui.heroTitle}
+                        </h1>
+                        <p
+                          lang={languageCode}
+                          className={`mt-1.5 text-[14px] text-[#6B6860] ${
+                            isIndic ? "tracking-normal" : ""
+                          }`}
+                        >
+                          {ui.heroSubtitle}
+                        </p>
 
-                        {/* In-chat Topic Selector */}
-                        <div className="space-y-3">
-                          <p
-                            lang={languageCode}
-                            className={`text-center text-[13px] font-medium text-[#6B6860] ${
-                              isIndic ? "tracking-normal" : ""
-                            }`}
-                          >
-                            {ui.selectTopicPrompt}
-                          </p>
+                        {/* Central Mic + Symmetrical Waveform Bars */}
+                        <div className="mt-7 flex items-center justify-center gap-6 sm:gap-8">
                           <div
-                            role="group"
-                            aria-label={ui.selectTopicPrompt}
-                            className="flex flex-wrap items-center justify-center gap-2.5"
+                            className="hidden items-center gap-1.5 sm:flex"
+                            aria-hidden="true"
                           >
-                            {TOPICS.map((topic) => {
-                              const TopicIcon = topic.icon;
-                              const selected = activeTopic === topic.id;
-                              return (
-                                <button
-                                  key={topic.id}
-                                  type="button"
-                                  lang={languageCode}
-                                  aria-pressed={selected}
-                                  onClick={() => setActiveTopic(topic.id)}
-                                  className={`inline-flex min-h-[36px] items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
-                                    isIndic ? "tracking-normal" : ""
-                                  } ${
-                                    selected
-                                      ? "bg-[#E8EDF9] font-semibold text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
-                                      : "bg-white font-medium text-[#475569] ring-1 ring-slate-900/[0.06] hover:bg-[#F3F1EB] hover:text-[#0F172A]"
+                            {[12, 18, 28, 16, 36, 46, 26, 18, 32, 20, 14].map(
+                              (h, i) => (
+                                <span
+                                  key={`wl-${i}`}
+                                  style={{
+                                    width: 4,
+                                    height: `${h}px`,
+                                    animationDelay: `${i * 90}ms`,
+                                    backgroundColor:
+                                      voiceState === "listening" ||
+                                      voiceState === "speaking"
+                                        ? "#1F3A8A"
+                                        : "#B9C9F0",
+                                  }}
+                                  className={`rounded-full transition-colors duration-200 ${
+                                    voiceState === "listening" ||
+                                    voiceState === "speaking"
+                                      ? "kyr-wave-bar"
+                                      : ""
                                   }`}
-                                >
-                                  <TopicIcon
-                                    className={`h-4 w-4 shrink-0 ${
-                                      selected ? "text-[#1F3A8A]" : "text-[#6B6860]"
-                                    }`}
-                                    strokeWidth={1.75}
-                                  />
-                                  <span>{ui.topics[topic.id]}</span>
-                                </button>
-                              );
-                            })}
+                                />
+                              )
+                            )}
+                          </div>
+
+                          <div className="relative flex items-center justify-center">
+                            {voiceState === "listening" && (
+                              <motion.span
+                                aria-hidden="true"
+                                initial={{ scale: 1, opacity: 0.55 }}
+                                animate={{ scale: 1.45, opacity: 0 }}
+                                transition={{
+                                  repeat: Infinity,
+                                  duration: 1.25,
+                                  ease: "easeOut",
+                                }}
+                                className="absolute inset-0 rounded-full bg-[#1F3A8A]/25"
+                              />
+                            )}
+                            <motion.button
+                              whileHover={{ scale: 1.04 }}
+                              whileTap={{ scale: 0.96 }}
+                              type="button"
+                              onClick={() => void handleMicToggle()}
+                              disabled={voiceState === "thinking"}
+                              aria-label={
+                                voiceState === "listening"
+                                  ? "Listening, tap to stop"
+                                  : voiceState === "speaking"
+                                  ? "Stop speaking"
+                                  : ui.tapToSpeak
+                              }
+                              style={{
+                                width: 96,
+                                height: 96,
+                                boxShadow:
+                                  voiceState === "listening"
+                                    ? "0 0 0 12px #FEE2E2, 0 12px 30px rgba(180,35,24,0.28)"
+                                    : "0 0 0 12px #E8EDF9, 0 12px 30px rgba(31,58,138,0.28)",
+                              }}
+                              className={`relative flex items-center justify-center rounded-full text-white transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1F3A8A] disabled:opacity-60 ${
+                                voiceState === "listening"
+                                  ? "bg-[#B42318] hover:bg-[#911B12]"
+                                  : "bg-[#1F3A8A] hover:bg-[#172D6B]"
+                              }`}
+                            >
+                              {voiceState === "listening" ? (
+                                <Square
+                                  className="h-8 w-8 fill-current"
+                                  strokeWidth={1.75}
+                                />
+                              ) : voiceState === "thinking" ? (
+                                <Loader2
+                                  className="h-9 w-9 animate-spin"
+                                  strokeWidth={1.75}
+                                />
+                              ) : voiceState === "speaking" ? (
+                                <VolumeX className="h-9 w-9" strokeWidth={1.75} />
+                              ) : (
+                                <Mic className="h-9 w-9" strokeWidth={1.75} />
+                              )}
+                            </motion.button>
+                          </div>
+
+                          <div
+                            className="hidden items-center gap-1.5 sm:flex"
+                            aria-hidden="true"
+                          >
+                            {[14, 20, 32, 18, 26, 46, 36, 16, 28, 18, 12].map(
+                              (h, i) => (
+                                <span
+                                  key={`wr-${i}`}
+                                  style={{
+                                    width: 4,
+                                    height: `${h}px`,
+                                    animationDelay: `${i * 90}ms`,
+                                    backgroundColor:
+                                      voiceState === "listening" ||
+                                      voiceState === "speaking"
+                                        ? "#1F3A8A"
+                                        : "#B9C9F0",
+                                  }}
+                                  className={`rounded-full transition-colors duration-200 ${
+                                    voiceState === "listening" ||
+                                    voiceState === "speaking"
+                                      ? "kyr-wave-bar"
+                                      : ""
+                                  }`}
+                                />
+                              )
+                            )}
                           </div>
                         </div>
 
-                        {renderComposerAndNotice(false)}
-
-                        {/* Suggestion Chips: localized, wrap on desktop, horizontal scroll on mobile */}
+                        {/* Status Pill */}
                         <div
-                          className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1 md:flex-wrap md:justify-center md:overflow-visible"
-                          aria-label="Suggested questions"
+                          lang={languageCode}
+                          className={`mt-6 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] ${
+                            isIndic ? "tracking-normal" : ""
+                          }`}
                         >
-                          {currentChips.map((chip) => {
-                            const TopicIcon = currentTopic.icon;
-                            return (
-                              <motion.button
-                                whileHover={{ y: -1 }}
-                                whileTap={{ scale: 0.98 }}
-                                key={chip}
-                                type="button"
-                                lang={languageCode}
-                                onClick={() => void askQuestion(chip)}
-                                className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full bg-white px-4 py-1.5 text-[14px] font-medium text-[#0F172A] shadow-[0_2px_8px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.06] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] hover:ring-[#1F3A8A]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
-                                  isIndic ? "tracking-normal" : ""
-                                }`}
-                              >
-                                <TopicIcon
-                                  className="h-4 w-4 shrink-0 text-[#475569]"
-                                  strokeWidth={1.75}
-                                />
-                                <span>{chip}</span>
-                              </motion.button>
-                            );
-                          })}
+                          <span
+                            className={`h-2 w-2 rounded-full ${
+                              voiceState === "listening"
+                                ? "animate-pulse bg-[#B42318]"
+                                : voiceState === "thinking"
+                                ? "animate-pulse bg-[#1F3A8A]"
+                                : "bg-[#2563EB]"
+                            }`}
+                          />
+                          {voiceState === "idle" ? (
+                            <span className="font-semibold">
+                              {ui.tapToSpeak}
+                            </span>
+                          ) : (
+                            <span>{voiceStatusLabel()}</span>
+                          )}
                         </div>
-                      </div>
+
+                        {/* 3 Feature / Trust Pills */}
+                        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                          <button
+                            type="button"
+                            aria-pressed={autoSpeak}
+                            onClick={() => setAutoSpeak((prev) => !prev)}
+                            lang={languageCode}
+                            className={`inline-flex min-h-[36px] items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                              isIndic ? "tracking-normal" : ""
+                            } ${
+                              autoSpeak
+                                ? "bg-[#E8EDF9] text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
+                                : "bg-white text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] hover:bg-[#F3F1EB]"
+                            }`}
+                          >
+                            <Headphones
+                              className="h-4 w-4 text-[#1F3A8A]"
+                              strokeWidth={1.75}
+                            />
+                            <span>{ui.featureVoice}</span>
+                          </button>
+
+                          <span
+                            lang={languageCode}
+                            className={`inline-flex min-h-[36px] items-center gap-2 rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] ${
+                              isIndic ? "tracking-normal" : ""
+                            }`}
+                          >
+                            <Zap
+                              className="h-4 w-4 text-[#1F3A8A]"
+                              strokeWidth={1.75}
+                            />
+                            <span>{ui.featureFast}</span>
+                          </span>
+
+                          <span
+                            lang={languageCode}
+                            className={`inline-flex min-h-[36px] items-center gap-2 rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] ${
+                              isIndic ? "tracking-normal" : ""
+                            }`}
+                          >
+                            <ShieldCheck
+                              className="h-4 w-4 text-[#1F3A8A]"
+                              strokeWidth={1.75}
+                            />
+                            <span>{ui.featureReliable}</span>
+                          </span>
+                        </div>
+                      </motion.div>
+
+                      {renderComposerAndNotice(false)}
                     </div>
                   ) : (
                     /* Active Conversation */
