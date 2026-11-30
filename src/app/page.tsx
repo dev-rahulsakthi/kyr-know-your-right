@@ -1664,42 +1664,68 @@ function KyrWorkspace() {
                                   initial={{ opacity: 0, y: 6 }}
                                   animate={{ opacity: 1, y: 0 }}
                                   transition={{ duration: 0.16 }}
-                                  className="group flex items-center justify-end gap-2"
+                                  className="flex w-full justify-end"
                                 >
-                                  <button
-                                    type="button"
-                                    disabled={voiceState === "thinking"}
-                                    onClick={() => {
-                                      setEditingMessageId(msg.id);
-                                      setEditingText(msg.text);
-                                    }}
-                                    aria-label="Edit message"
-                                    title="Edit message"
-                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#64748B] opacity-70 transition-all duration-150 hover:bg-[#E7E4DD]/60 hover:text-[#0F172A] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-30 md:opacity-0 md:group-hover:opacity-100"
-                                  >
-                                    <Pencil
-                                      className="h-4 w-4"
-                                      strokeWidth={1.75}
-                                    />
-                                  </button>
-                                  <div
-                                    lang={languageCode}
-                                    className={`max-w-[85%] rounded-2xl bg-[#E8EDF9] px-4 py-3 text-[16px] text-[#0F172A] shadow-2xs ${
-                                      isIndic ? "indic-reading" : ""
-                                    }`}
-                                  >
-                                    {msg.attachment && (
-                                      <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[12px] font-medium text-[#1F3A8A]">
-                                        <FileText
-                                          className="h-3.5 w-3.5 shrink-0"
+                                  <div className="group ml-auto flex max-w-[85%] flex-col items-end gap-1">
+                                    <div
+                                      lang={languageCode}
+                                      className={`w-full rounded-2xl bg-[#E8EDF9] px-4 py-3 text-[16px] text-[#0F172A] shadow-2xs ${
+                                        isIndic ? "indic-reading" : ""
+                                      }`}
+                                    >
+                                      {msg.attachment && (
+                                        <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[12px] font-medium text-[#1F3A8A]">
+                                          <FileText
+                                            className="h-3.5 w-3.5 shrink-0"
+                                            strokeWidth={1.75}
+                                          />
+                                          <span className="truncate max-w-[220px]">
+                                            {msg.attachment.name}
+                                          </span>
+                                        </div>
+                                      )}
+                                      <div>{msg.text}</div>
+                                    </div>
+
+                                    <div className="flex items-center justify-end gap-1 opacity-80 transition-opacity duration-150 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          void handleCopy(msg.id, msg.text)
+                                        }
+                                        aria-label="Copy message"
+                                        title="Copy"
+                                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#E7E4DD]/60 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+                                      >
+                                        {copiedId === msg.id ? (
+                                          <Check
+                                            className="h-3.5 w-3.5 text-[#1F3A8A]"
+                                            strokeWidth={1.75}
+                                          />
+                                        ) : (
+                                          <Copy
+                                            className="h-3.5 w-3.5"
+                                            strokeWidth={1.75}
+                                          />
+                                        )}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={voiceState === "thinking"}
+                                        onClick={() => {
+                                          setEditingMessageId(msg.id);
+                                          setEditingText(msg.text);
+                                        }}
+                                        aria-label="Edit message"
+                                        title="Edit"
+                                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#E7E4DD]/60 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-30"
+                                      >
+                                        <Pencil
+                                          className="h-3.5 w-3.5"
                                           strokeWidth={1.75}
                                         />
-                                        <span className="truncate max-w-[220px]">
-                                          {msg.attachment.name}
-                                        </span>
-                                      </div>
-                                    )}
-                                    <div>{msg.text}</div>
+                                      </button>
+                                    </div>
                                   </div>
                                 </motion.div>
                               );
