@@ -21,8 +21,8 @@ yarn-debug.log*
 yarn-error.log*
 
 # env files (never commit .env)
-# .env
-# .env*.local
+.env
+.env*.local
 
 # typescript
 *.tsbuildinfo
