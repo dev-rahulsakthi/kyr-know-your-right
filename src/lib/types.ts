@@ -96,10 +96,17 @@ export interface SessionChat {
   loadedCase: CaseRecord | null;
 }
 
+export interface ChatAttachmentMeta {
+  name: string;
+  mimeType: string;
+  size: number;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  attachment?: ChatAttachmentMeta;
   provider?: "groq" | "gemini" | "claude" | "demo";
   isDemo?: boolean;
   usedLawFallback?: boolean;

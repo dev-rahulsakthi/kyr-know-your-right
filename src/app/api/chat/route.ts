@@ -10,6 +10,7 @@ import {
   fetchLawSectionsForQuestion,
 } from "@/lib/ecourts";
 import {
+  ChatAttachmentPayload,
   generateAnswer,
   LlmConfigError,
   LlmUnavailableError,
@@ -20,12 +21,22 @@ import { AnswerSource, CaseRecord, LanguageCode } from "@/lib/types";
 const SYSTEM_PROMPT =
   "You are KYR (Know Your Right), a legal INFORMATION assistant for India. Use very simple language and reply in the language code requested. Keep answers short because they are spoken aloud. Use only the provided law context and case details. Do not give legal advice, do not predict outcomes, do not draft or file documents. If the context does not answer the question, say you are not sure. Always suggest NALSA free legal aid (helpline 15100) or a lawyer for decisions. Ask for no personal data beyond what is needed.";
 
+const ALLOWED_ATTACHMENT_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "application/pdf",
+  "text/plain",
+]);
+const MAX_ATTACHMENT_BASE64_LEN = 7_500_000; // ~5 MB binary
+
 interface ChatRequestBody {
   message?: string;
   languageCode?: LanguageCode;
   topic?: string;
   history?: Array<{ role: "user" | "assistant"; text: string }>;
   caseContext?: CaseRecord | null;
+  attachment?: ChatAttachmentPayload | null;
 }
 
 function formatNormalizedCaseForLlm(c: CaseRecord): string {
@@ -58,15 +69,53 @@ function formatNormalizedCaseForLlm(c: CaseRecord): string {
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as ChatRequestBody;
-    const message = body.message?.trim();
+    const rawMessage = body.message?.trim() || "";
     const languageCode: LanguageCode = body.languageCode || "en-IN";
     const topic = typeof body.topic === "string" ? body.topic.trim() : "";
     const history = Array.isArray(body.history) ? body.history : [];
     const caseContext = body.caseContext ?? null;
+    const rawAttachment = body.attachment ?? null;
+
+    let attachment: ChatAttachmentPayload | null = null;
+    if (rawAttachment) {
+      if (
+        !rawAttachment.name ||
+        !rawAttachment.mimeType ||
+        !rawAttachment.dataBase64 ||
+        !ALLOWED_ATTACHMENT_TYPES.has(rawAttachment.mimeType)
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Unsupported file type. Please upload a PNG, JPG, WebP image, PDF, or TXT file.",
+          },
+          { status: 400 }
+        );
+      }
+      if (rawAttachment.dataBase64.length > MAX_ATTACHMENT_BASE64_LEN) {
+        return NextResponse.json(
+          {
+            error: "File is too large. Please keep uploaded files under 5 MB.",
+          },
+          { status: 400 }
+        );
+      }
+      attachment = {
+        name: rawAttachment.name.slice(0, 120),
+        mimeType: rawAttachment.mimeType,
+        dataBase64: rawAttachment.dataBase64,
+      };
+    }
+
+    const message =
+      rawMessage ||
+      (attachment
+        ? `Explain this uploaded document (${attachment.name}) in simple language: what it is, any deadlines or court dates, and what next steps to take.`
+        : "");
 
     if (!message) {
       return NextResponse.json(
-        { error: "Please enter or speak a question." },
+        { error: "Please enter a question or upload a document." },
         { status: 400 }
       );
     }
@@ -223,6 +272,12 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (attachment) {
+      sources.push({
+        label: `Uploaded document: ${attachment.name} (processed in memory only)`,
+      });
+    }
+
     const result = await generateAnswer({
       system: SYSTEM_PROMPT,
       context: contextBlock,
@@ -230,6 +285,7 @@ export async function POST(req: NextRequest) {
       lang: languageCode,
       history,
       caseContext: resolvedCaseContext,
+      attachment,
     });
 
     return NextResponse.json({

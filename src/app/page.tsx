@@ -11,7 +11,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  ExternalLink,
   FileSearch,
+  FileText,
   HelpCircle,
   Home,
   Info,
@@ -19,6 +21,7 @@ import {
   Menu,
   MessageSquare,
   Mic,
+  Paperclip,
   Pencil,
   Plus,
   RefreshCw,
@@ -45,6 +48,7 @@ import {
 } from "@/lib/types";
 import { TOPIC_CHIPS_BY_LANG } from "@/lib/topic-chips";
 import { UI_STRINGS } from "@/lib/i18n";
+import { renderFormattedText } from "@/lib/format";
 import {
   MAX_RECORDING_SECONDS,
   RecorderHandle,
@@ -136,6 +140,45 @@ const TOPICS: TopicConfig[] = [
   },
 ];
 
+interface TopicActionGuide {
+  portalLabel: string;
+  portalUrl: string;
+  documents: string;
+}
+
+const TOPIC_ACTION_GUIDES: Record<TopicId, TopicActionGuide> = {
+  consumer: {
+    portalLabel: "National Consumer Helpline",
+    portalUrl: "https://consumerhelpline.gov.in",
+    documents: "Bills/invoices, payment proof, warranty card, and chat screenshots.",
+  },
+  labour: {
+    portalLabel: "SAMADHAN Labour Portal",
+    portalUrl: "https://samadhan.labour.gov.in",
+    documents: "Offer letter, salary slips, bank statements, and attendance/messages.",
+  },
+  women_family: {
+    portalLabel: "National Commission for Women",
+    portalUrl: "https://ncw.nic.in",
+    documents: "ID proof, medical/injury records, marriage proof, and complaint copies.",
+  },
+  police_fir: {
+    portalLabel: "Cybercrime / Citizen Portal",
+    portalUrl: "https://cybercrime.gov.in",
+    documents: "ID proof, incident dates/times, transaction IDs, and FIR/NCR copy.",
+  },
+  property: {
+    portalLabel: "eCourts Services",
+    portalUrl: "https://services.ecourts.gov.in",
+    documents: "Sale deed/lease, 7/12 or mutation extract, tax receipts, and notices.",
+  },
+  general: {
+    portalLabel: "NALSA Free Legal Aid",
+    portalUrl: "https://nalsa.gov.in",
+    documents: "ID proof, written notices/messages, dates, and any court CNR number.",
+  },
+};
+
 function formatAnswerSections(text: string): {
   rights: string;
   steps: string;
@@ -182,6 +225,14 @@ function KyrWorkspace() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
+  const [attachedFile, setAttachedFile] = useState<{
+    name: string;
+    mimeType: string;
+    size: number;
+    dataBase64: string;
+  } | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [health, setHealth] = useState<HealthStatus>({
@@ -199,6 +250,7 @@ function KyrWorkspace() {
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentTopic =
@@ -211,6 +263,58 @@ function KyrWorkspace() {
     setToastMsg(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToastMsg(null), 3000);
+  };
+
+  const handleFileSelected = (file: File | null) => {
+    if (!file) return;
+    let mimeType = file.type;
+    if (!mimeType) {
+      const lowerName = file.name.toLowerCase();
+      if (lowerName.endsWith(".pdf")) mimeType = "application/pdf";
+      else if (lowerName.endsWith(".txt")) mimeType = "text/plain";
+      else if (lowerName.endsWith(".png")) mimeType = "image/png";
+      else if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg"))
+        mimeType = "image/jpeg";
+      else if (lowerName.endsWith(".webp")) mimeType = "image/webp";
+    }
+    const allowed = new Set([
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+      "application/pdf",
+      "text/plain",
+    ]);
+    if (!allowed.has(mimeType)) {
+      setErrorMsg(
+        "Unsupported file type. Please upload a PNG, JPG, WebP image, PDF, or TXT file."
+      );
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMsg("File is too large. Please keep uploaded files under 5 MB.");
+      return;
+    }
+    setErrorMsg(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const commaIdx = result.indexOf(",");
+      const dataBase64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : "";
+      if (!dataBase64) {
+        setErrorMsg("Could not read the selected file. Please try another.");
+        return;
+      }
+      setAttachedFile({
+        name: file.name || `pasted-file-${Date.now()}`,
+        mimeType,
+        size: file.size,
+        dataBase64,
+      });
+    };
+    reader.onerror = () => {
+      setErrorMsg("Could not read the selected file. Please try another.");
+    };
+    reader.readAsDataURL(file);
   };
 
   useEffect(() => {
@@ -338,7 +442,11 @@ function KyrWorkspace() {
     baseMessages?: ChatMessage[]
   ) => {
     const trimmed = questionText.trim();
-    if (!trimmed) return;
+    const pendingAttachment = baseMessages ? null : attachedFile;
+    if (!trimmed && !pendingAttachment) return;
+
+    const displayQuestion =
+      trimmed || `Explain this document: ${pendingAttachment!.name}`;
 
     setErrorMsg(null);
     setLastFailedQuestion(null);
@@ -348,14 +456,25 @@ function KyrWorkspace() {
     if (!activeChatId) setActiveChatId(chatId);
 
     const priorMessages = baseMessages ?? messages;
-    const emergencyDetected = hasEmergencySignal(trimmed);
+    const emergencyDetected = hasEmergencySignal(displayQuestion);
     const userMsg: ChatMessage = {
       id: `${Date.now()}-u`,
       role: "user",
-      text: trimmed,
+      text: displayQuestion,
+      attachment: pendingAttachment
+        ? {
+            name: pendingAttachment.name,
+            mimeType: pendingAttachment.mimeType,
+            size: pendingAttachment.size,
+          }
+        : undefined,
       emergency: emergencyDetected,
       timestamp: Date.now(),
     };
+
+    if (pendingAttachment) {
+      setAttachedFile(null);
+    }
 
     const withUser = [...priorMessages, userMsg];
     setMessages(withUser);
@@ -372,6 +491,7 @@ function KyrWorkspace() {
           topic: activeTopic,
           history: priorMessages.map((m) => ({ role: m.role, text: m.text })),
           caseContext: loadedCase,
+          attachment: pendingAttachment,
         }),
       });
 
@@ -389,7 +509,7 @@ function KyrWorkspace() {
           data.error ||
             "The AI service is busy right now. Try again in a moment."
         );
-        setLastFailedQuestion(trimmed);
+        setLastFailedQuestion(displayQuestion);
         setTextInput(trimmed);
         setVoiceState("idle");
         return;
@@ -411,10 +531,14 @@ function KyrWorkspace() {
       const withAssistant = [...withUser, assistantMsg];
       setMessages(withAssistant);
       syncSessionChat(chatId, activeTopic, withAssistant, loadedCase);
-      setVoiceState("idle");
+      if (autoSpeak) {
+        await handleSpeak(data.reply);
+      } else {
+        setVoiceState("idle");
+      }
     } catch {
       setErrorMsg("Network error. Check your connection and try again.");
-      setLastFailedQuestion(trimmed);
+      setLastFailedQuestion(displayQuestion);
       setVoiceState("idle");
     }
   };
@@ -902,8 +1026,56 @@ function KyrWorkspace() {
           e.preventDefault();
           void askQuestion(textInput);
         }}
-        className="rounded-3xl bg-white p-4 shadow-[0_8px_30px_rgb(0,0,0,0.06)] ring-1 ring-slate-900/[0.06] transition-shadow duration-150 focus-within:shadow-[0_12px_36px_rgb(31,58,138,0.1)] focus-within:ring-[#1F3A8A]/25"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDraggingFile(true);
+        }}
+        onDragLeave={() => setIsDraggingFile(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDraggingFile(false);
+          const dropped = e.dataTransfer.files?.[0] || null;
+          handleFileSelected(dropped);
+        }}
+        className={`rounded-3xl bg-white p-4 shadow-[0_8px_30px_rgb(0,0,0,0.06)] transition-shadow duration-150 focus-within:shadow-[0_12px_36px_rgb(31,58,138,0.1)] focus-within:ring-[#1F3A8A]/25 ${
+          isDraggingFile
+            ? "ring-2 ring-[#1F3A8A]"
+            : "ring-1 ring-slate-900/[0.06]"
+        }`}
       >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,application/pdf,text/plain"
+          className="hidden"
+          onChange={(e) => {
+            handleFileSelected(e.target.files?.[0] || null);
+            e.target.value = "";
+          }}
+        />
+
+        {attachedFile && (
+          <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-[#F3F1EB] px-3.5 py-2.5 text-[13px] text-[#0F172A]">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <FileText
+                className="h-5 w-5 shrink-0 text-[#1F3A8A]"
+                strokeWidth={1.75}
+              />
+              <span className="truncate font-medium">{attachedFile.name}</span>
+              <span className="shrink-0 text-[#6B6860] tabular-nums">
+                ({Math.max(1, Math.round(attachedFile.size / 1024))} KB)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAttachedFile(null)}
+              aria-label="Remove attached file"
+              className="rounded-full p-1 text-[#475569] hover:bg-white hover:text-[#0F172A]"
+            >
+              <X className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          </div>
+        )}
         {voiceState !== "idle" && (
           <div
             aria-live="polite"
@@ -948,6 +1120,27 @@ function KyrWorkspace() {
           rows={2}
           value={textInput}
           onChange={(e) => setTextInput(e.target.value)}
+          onPaste={(e) => {
+            const files = e.clipboardData?.files;
+            if (files && files.length > 0) {
+              e.preventDefault();
+              handleFileSelected(files[0]);
+              return;
+            }
+            const items = e.clipboardData?.items;
+            if (items) {
+              for (let i = 0; i < items.length; i++) {
+                if (items[i].kind === "file") {
+                  const pasted = items[i].getAsFile();
+                  if (pasted) {
+                    e.preventDefault();
+                    handleFileSelected(pasted);
+                    return;
+                  }
+                }
+              }
+            }
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
@@ -961,28 +1154,41 @@ function KyrWorkspace() {
         />
 
         <div className="mt-2.5 flex flex-nowrap items-center justify-between gap-2 pt-1">
-          {/* Only Language Selector (inside composer) */}
-          <div className="relative inline-flex items-center">
-            <label htmlFor="composer-language-select" className="sr-only">
-              Language
-            </label>
-            <select
-              id="composer-language-select"
-              value={languageCode}
-              onChange={(e) => setLanguageCode(e.target.value as LanguageCode)}
-              className="min-h-[36px] appearance-none rounded-full bg-[#FAFAF9] py-1 pr-7 pl-3.5 text-[14px] font-medium text-[#0F172A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+          {/* Attach file + Language Selector (inside composer) */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={voiceState === "thinking"}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Upload notice, PDF, or photo"
+              title="Upload notice, PDF, or photo"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FAFAF9] text-[#475569] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-50"
             >
-              {LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {lang.nativeLabel}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              className="pointer-events-none absolute right-2 h-4 w-4 text-[#475569]"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
+              <Paperclip className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+
+            <div className="relative inline-flex items-center">
+              <label htmlFor="composer-language-select" className="sr-only">
+                Language
+              </label>
+              <select
+                id="composer-language-select"
+                value={languageCode}
+                onChange={(e) => setLanguageCode(e.target.value as LanguageCode)}
+                className="min-h-[36px] appearance-none rounded-full bg-[#FAFAF9] py-1 pr-7 pl-3.5 text-[14px] font-medium text-[#0F172A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+              >
+                {LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.nativeLabel}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-2 h-4 w-4 text-[#475569]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </div>
           </div>
 
           <div className="flex shrink-0 flex-nowrap items-center gap-2">
@@ -1040,7 +1246,10 @@ function KyrWorkspace() {
               whileHover={{ scale: 1.04 }}
               whileTap={{ scale: 0.95 }}
               type="submit"
-              disabled={!textInput.trim() || voiceState === "thinking"}
+              disabled={
+                (!textInput.trim() && !attachedFile) ||
+                voiceState === "thinking"
+              }
               aria-label="Ask"
               title="Enter to send, Shift+Enter for new line"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1F3A8A] text-white shadow-sm transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
@@ -1118,15 +1327,38 @@ function KyrWorkspace() {
             </div>
 
             {activeTab === "voice" && (
-              <button
-                type="button"
-                onClick={() => startNewChat(activeTopic)}
-                aria-label="New chat"
-                title="New chat"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] text-[#0F172A] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:hidden"
-              >
-                <Plus className="h-5 w-5" strokeWidth={1.75} />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={autoSpeak}
+                  onClick={() => setAutoSpeak((prev) => !prev)}
+                  title="Automatically read replies aloud"
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                    autoSpeak
+                      ? "bg-[#E8EDF9] text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
+                      : "bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] hover:text-[#0F172A]"
+                  }`}
+                >
+                  {autoSpeak ? (
+                    <Volume2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  )}
+                  <span className="hidden sm:inline">
+                    {autoSpeak ? "Voice replies: On" : "Voice replies: Off"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => startNewChat(activeTopic)}
+                  aria-label="New chat"
+                  title="New chat"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] text-[#0F172A] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:hidden"
+                >
+                  <Plus className="h-5 w-5" strokeWidth={1.75} />
+                </button>
+              </div>
             )}
           </header>
 
@@ -1456,7 +1688,18 @@ function KyrWorkspace() {
                                       isIndic ? "indic-reading" : ""
                                     }`}
                                   >
-                                    {msg.text}
+                                    {msg.attachment && (
+                                      <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[12px] font-medium text-[#1F3A8A]">
+                                        <FileText
+                                          className="h-3.5 w-3.5 shrink-0"
+                                          strokeWidth={1.75}
+                                        />
+                                        <span className="truncate max-w-[220px]">
+                                          {msg.attachment.name}
+                                        </span>
+                                      </div>
+                                    )}
+                                    <div>{msg.text}</div>
                                   </div>
                                 </motion.div>
                               );
@@ -1524,7 +1767,7 @@ function KyrWorkspace() {
                                       Your rights
                                     </h2>
                                     <p className="mt-1 whitespace-pre-line">
-                                      {rights}
+                                      {renderFormattedText(rights)}
                                     </p>
                                   </div>
 
@@ -1533,7 +1776,7 @@ function KyrWorkspace() {
                                       What you can do
                                     </h2>
                                     <p className="mt-1 whitespace-pre-line">
-                                      {steps}
+                                      {renderFormattedText(steps)}
                                     </p>
                                   </div>
 
@@ -1550,7 +1793,36 @@ function KyrWorkspace() {
                                         NALSA 15100
                                       </a>{" "}
                                       or consult a lawyer for advice on your
-                                      situation.
+                                      situation.{" "}
+                                      <a
+                                        href={
+                                          TOPIC_ACTION_GUIDES[activeTopic]
+                                            .portalUrl
+                                        }
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 font-semibold text-[#1F3A8A] underline"
+                                      >
+                                        <span>
+                                          {
+                                            TOPIC_ACTION_GUIDES[activeTopic]
+                                              .portalLabel
+                                          }
+                                        </span>
+                                        <ExternalLink
+                                          className="h-3.5 w-3.5"
+                                          strokeWidth={1.75}
+                                        />
+                                      </a>
+                                    </p>
+                                    <p className="mt-1 text-[13px] text-[#6B6860]">
+                                      <span className="font-medium text-[#475569]">
+                                        Keep ready:
+                                      </span>{" "}
+                                      {
+                                        TOPIC_ACTION_GUIDES[activeTopic]
+                                          .documents
+                                      }
                                     </p>
                                   </div>
 

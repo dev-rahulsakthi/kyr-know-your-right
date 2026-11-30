@@ -27,6 +27,12 @@ export class LlmUnavailableError extends Error {
   }
 }
 
+export interface ChatAttachmentPayload {
+  name: string;
+  mimeType: string;
+  dataBase64: string;
+}
+
 export interface GenerateAnswerParams {
   system: string;
   context: string;
@@ -34,6 +40,7 @@ export interface GenerateAnswerParams {
   lang: LanguageCode;
   history?: Array<{ role: "user" | "assistant"; text: string }>;
   caseContext?: CaseRecord | null;
+  attachment?: ChatAttachmentPayload | null;
   /** Optional override for testing retry/fallback behavior without network calls. */
   geminiCallerOverride?: (model: string) => Promise<string>;
 }
@@ -230,20 +237,45 @@ export async function generateAnswer({
   lang,
   history = [],
   caseContext = null,
+  attachment = null,
   geminiCallerOverride,
 }: GenerateAnswerParams): Promise<GenerateAnswerResult> {
   const groqKey = process.env.GROQ_API_KEY?.trim();
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
 
-  // 1. High-speed LLM: Groq (if GROQ_API_KEY is configured)
-  if (groqKey) {
+  const isBinaryAttachment = Boolean(
+    attachment && attachment.mimeType !== "text/plain"
+  );
+
+  let effectiveContext = context;
+  if (attachment && attachment.mimeType === "text/plain") {
+    try {
+      const decodedText = Buffer.from(attachment.dataBase64, "base64")
+        .toString("utf-8")
+        .slice(0, 12_000)
+        .trim();
+      if (decodedText) {
+        effectiveContext = [
+          effectiveContext,
+          `=== UPLOADED DOCUMENT (${attachment.name}) ===\n${decodedText}`,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+      }
+    } catch {
+      // ignore text decode errors
+    }
+  }
+
+  // 1. High-speed LLM: Groq (skip for binary image/PDF attachments so Gemini/Claude can inspect them)
+  if (groqKey && !isBinaryAttachment) {
     const model = process.env.GROQ_MODEL?.trim() || "qwen/qwen3.8-27b";
     const recentHistory = history.slice(-8).map((turn) => ({
       role: turn.role,
       content: turn.text,
     }));
-    const userContent = `Requested reply language code: ${lang}\n\n${context}\n\nUser question: ${question}`;
+    const userContent = `Requested reply language code: ${lang}\n\n${effectiveContext}\n\nUser question: ${question}`;
 
     const messages = [
       { role: "system", content: system },
@@ -270,7 +302,7 @@ export async function generateAnswer({
     }
   }
 
-  // 2. Free-first: Gemini Interactions API (stateless store: false, no previous_interaction_id)
+  // 2. Free-first: Gemini Interactions API (stateless store: false) or generateContent for multimodal attachments
   if (geminiKey || geminiCallerOverride) {
     const primaryModel = process.env.GEMINI_MODEL?.trim() || "";
     const fallbackModels = (process.env.GEMINI_FALLBACK_MODELS || "")
@@ -297,7 +329,7 @@ export async function generateAnswer({
 
     const inputPrompt = [
       `Requested reply language code: ${lang}`,
-      context,
+      effectiveContext,
       historyText ? `=== RECENT CONVERSATION ===\n${historyText}` : "",
       `User question: ${question}`,
     ]
@@ -311,6 +343,31 @@ export async function generateAnswer({
         const text = await callGeminiWithRetries(model, async () => {
           if (geminiCallerOverride) {
             return await geminiCallerOverride(model);
+          }
+          if (isBinaryAttachment && attachment) {
+            const response = await ai!.models.generateContent({
+              model,
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    { text: inputPrompt },
+                    {
+                      inlineData: {
+                        mimeType: attachment.mimeType,
+                        data: attachment.dataBase64,
+                      },
+                    },
+                  ],
+                },
+              ],
+              config: {
+                systemInstruction: system,
+                maxOutputTokens: 700,
+                temperature: 0.2,
+              },
+            });
+            return (response.text || "").trim();
           }
           const interaction = await ai!.interactions.create({
             model,
@@ -342,7 +399,7 @@ export async function generateAnswer({
     }
   }
 
-  // 2. Provider fallback: Anthropic Claude if ANTHROPIC_API_KEY is set
+  // 3. Provider fallback: Anthropic Claude if ANTHROPIC_API_KEY is set
   if (anthropicKey) {
     const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-5-5";
     try {
@@ -351,12 +408,45 @@ export async function generateAnswer({
         role: turn.role,
         content: turn.text,
       }));
-      const userContent = `Requested reply language code: ${lang}\n\n${context}\n\nUser question: ${question}`;
+      const userText = `Requested reply language code: ${lang}\n\n${effectiveContext}\n\nUser question: ${question}`;
+
+      let userContent: Anthropic.MessageParam["content"] = userText;
+      if (isBinaryAttachment && attachment) {
+        if (attachment.mimeType === "application/pdf") {
+          userContent = [
+            {
+              type: "document",
+              source: {
+                type: "base64",
+                media_type: "application/pdf",
+                data: attachment.dataBase64,
+              },
+            },
+            { type: "text", text: userText },
+          ];
+        } else if (
+          attachment.mimeType === "image/png" ||
+          attachment.mimeType === "image/jpeg" ||
+          attachment.mimeType === "image/webp"
+        ) {
+          userContent = [
+            {
+              type: "image",
+              source: {
+                type: "base64",
+                media_type: attachment.mimeType,
+                data: attachment.dataBase64,
+              },
+            },
+            { type: "text", text: userText },
+          ];
+        }
+      }
 
       const response = await withTimeout(
         client.messages.create({
           model,
-          max_tokens: 600,
+          max_tokens: 650,
           system,
           messages: [
             ...recentHistory,
@@ -386,12 +476,21 @@ export async function generateAnswer({
     }
   }
 
-  // If Groq or Gemini was configured (or overridden) and failed all models/providers
-  if (groqKey || geminiKey || geminiCallerOverride) {
+  // If Groq (without binary attachment) or Gemini was configured and failed
+  if ((groqKey && !isBinaryAttachment) || geminiKey || geminiCallerOverride) {
     throw new LlmUnavailableError();
   }
 
-  // 4. Demo Mode when no AI key is set
+  // 4. Demo / text-only fallback for uploaded binary files when no multimodal key is active
+  if (isBinaryAttachment && attachment) {
+    return {
+      text: `I received "${attachment.name}". To read scanned notices, court summons, or PDFs directly, configure GEMINI_API_KEY or ANTHROPIC_API_KEY on the server. Meanwhile, check the document for: (1) the court or sender name, (2) any 16-character CNR number to look up in Case status, and (3) any hearing or reply deadline. For free legal help, call NALSA 15100.`,
+      provider: "demo",
+      isDemo: true,
+    };
+  }
+
+  // 5. Demo Mode when no AI key is set
   return {
     text: getDemoResponse(question, lang, caseContext),
     provider: "demo",

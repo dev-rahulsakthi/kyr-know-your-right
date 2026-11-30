@@ -14,7 +14,7 @@ export function renderFormattedText(text: string): React.ReactNode {
     if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
       const boldText = part.slice(2, -2);
       return (
-        <strong key={index} className="font-bold text-[#1B1A17]">
+        <strong key={index} className="font-semibold text-[#0F172A]">
           {boldText}
         </strong>
       );
