@@ -69,7 +69,7 @@ test.describe("App shell layout & Check my records", () => {
         body: JSON.stringify({
           reply:
             "What this case is\nA regular first appeal.\n\nWhere it stands now\nArguments stage.\n\nWhat usually happens at this stage\nLawyers present points.\n\nDates to keep in mind\nNext hearing on 20 Dec 2026.\n\nWhere to get help\nCall NALSA 15100.",
-          isDemo: true,
+          isFallback: true,
         }),
       });
     });

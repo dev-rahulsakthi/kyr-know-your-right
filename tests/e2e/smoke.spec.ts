@@ -19,7 +19,7 @@ test.describe("KYR cross-browser smoke suite", () => {
         body: JSON.stringify({
           reply:
             "Under the Payment of Wages Act, wages must be paid on time. Call NALSA 15100 for free legal aid.",
-          isDemo: true,
+          isFallback: true,
           sources: [],
         }),
       });

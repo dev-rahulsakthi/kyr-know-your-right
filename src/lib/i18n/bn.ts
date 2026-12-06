@@ -105,7 +105,7 @@ export const bnCatalog: TranslationCatalog = {
       "এই ব্রাউজারে হ্যান্ডস-ফ্রি উপলব্ধ নয়। বলতে মাইকে ট্যাপ করুন।",
     voiceRepliesOn: "কণ্ঠে উত্তর: চালু",
     voiceRepliesOff: "কণ্ঠে উত্তর: বন্ধ",
-    demoMode: "ডেমো মোড",
+    generalInfoFallback: "সাধারণ তথ্য, এআই দ্বারা তৈরি নয়",
     yourRightsHeading: "আপনার অধিকার",
     whatYouCanDoHeading: "আপনি কী করতে পারেন",
     whereToGetHelpHeading: "কোথায় সাহায্য পাবেন",
@@ -419,6 +419,9 @@ export const bnCatalog: TranslationCatalog = {
     askAboutCaseBtn: "চ্যাটে এই মামলাটি ব্যাখ্যা করুন",
     addToCalendar: "পরবর্তী শুনানি ক্যালেন্ডারে যোগ করুন",
     includeCaseIdEnding: "মামলা আইডির শেষ ৪টি সংখ্যা যোগ করুন",
+    calendarGoogle: "গুগল ক্যালেন্ডার",
+    calendarOutlook: "আউটলুক ক্যালেন্ডার",
+    calendarDownloadIcs: ".ics ফাইল ডাউনলোড করুন (অ্যাপল / ফোন)",
   },
   ics: {
     title: "আদালতের শুনানি",

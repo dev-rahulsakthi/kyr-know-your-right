@@ -193,7 +193,6 @@ export async function speakWithBrowser(
       return;
     }
     const cleaned = text
-      .replace(/^\[DEMO MODE\]\s*/i, "")
       .replace(/\*\*/g, "")
       .trim();
     const utterance = new SpeechSynthesisUtterance(cleaned);
@@ -246,7 +245,6 @@ const ABBREVIATIONS = new Set([
 
 function cleanTtsText(text: string): string {
   return text
-    .replace(/^\[DEMO MODE\]\s*/i, "")
     .replace(/\*\*/g, "")
     .trim();
 }

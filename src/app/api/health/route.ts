@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     ? "gemini"
     : anthropicConfigured
     ? "claude"
-    : "demo";
+    : "none";
 
   const isDeep = req?.nextUrl?.searchParams?.get("deep") === "1";
   if (!isDeep) {
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
       geminiConfigured,
       anthropicConfigured,
       ecourtsConfigured,
-      demoMode: activeLlm === "demo",
+      aiAvailable: activeLlm !== "none",
       activeLlm,
       countersEnabled: isCountersEnabled(),
     });

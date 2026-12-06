@@ -105,7 +105,7 @@ export const hiCatalog: TranslationCatalog = {
       "इस ब्राउज़र में हैंड्स-फ्री उपलब्ध नहीं है। बोलने के लिए माइक दबाएं।",
     voiceRepliesOn: "आवाज़ में जवाब: चालू",
     voiceRepliesOff: "आवाज़ में जवाब: बंद",
-    demoMode: "डेमो मोड",
+    generalInfoFallback: "सामान्य जानकारी, एआई द्वारा निर्मित नहीं",
     yourRightsHeading: "आपके अधिकार",
     whatYouCanDoHeading: "आप क्या कर सकते हैं",
     whereToGetHelpHeading: "मदद कहाँ से लें",
@@ -419,6 +419,9 @@ export const hiCatalog: TranslationCatalog = {
     askAboutCaseBtn: "चैट में यह केस समझाएं",
     addToCalendar: "अगली सुनवाई कैलेंडर में जोड़ें",
     includeCaseIdEnding: "केस आईडी के अंतिम 4 अंक शामिल करें",
+    calendarGoogle: "गूगल कैलेंडर",
+    calendarOutlook: "आउटलुक कैलेंडर",
+    calendarDownloadIcs: ".ics फ़ाइल डाउनलोड करें (एप्पल / फ़ोन)",
   },
   ics: {
     title: "अदालती सुनवाई",

@@ -105,7 +105,7 @@ export const mrCatalog: TranslationCatalog = {
       "या ब्राउझरमध्ये हँड्स-फ्री उपलब्ध नाही. बोलण्यासाठी माइक दाबा.",
     voiceRepliesOn: "आवाजात उत्तरे: चालू",
     voiceRepliesOff: "आवाजात उत्तरे: बंद",
-    demoMode: "डेमो मोड",
+    generalInfoFallback: "सामान्य माहिती, एआयद्वारे तयार केलेली नाही",
     yourRightsHeading: "तुमचे हक्क",
     whatYouCanDoHeading: "तुम्ही काय करू शकता",
     whereToGetHelpHeading: "मदत कुठे मिळेल",
@@ -419,6 +419,9 @@ export const mrCatalog: TranslationCatalog = {
     askAboutCaseBtn: "चॅटमध्ये हा खटला समजावून सांगा",
     addToCalendar: "पुढील सुनावणी कॅलेंडरमध्ये जोडा",
     includeCaseIdEnding: "खटला क्रमांकाचे शेवटचे ४ अंक जोडा",
+    calendarGoogle: "गूगल कॅलेंडर",
+    calendarOutlook: "आउटलुक कॅलेंडर",
+    calendarDownloadIcs: ".ics फाइल डाउनलोड करा (अॅपल / फोन)",
   },
   ics: {
     title: "न्यायालयीन सुनावणी",

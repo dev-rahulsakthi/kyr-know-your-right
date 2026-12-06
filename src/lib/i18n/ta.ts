@@ -105,7 +105,7 @@ export const taCatalog: TranslationCatalog = {
       "இந்த உலாவியில் ஹேண்ட்ஸ்-ஃப்ரீ இல்லை. பேச மைக்கைத் தட்டவும்.",
     voiceRepliesOn: "குரல் பதில்கள்: இயக்கம்",
     voiceRepliesOff: "குரல் பதில்கள்: நிறுத்தம்",
-    demoMode: "டெமோ முறை",
+    generalInfoFallback: "பொதுவான தகவல், AI உருவாக்கியதல்ல",
     yourRightsHeading: "உங்கள் உரிமைகள்",
     whatYouCanDoHeading: "நீங்கள் என்ன செய்யலாம்",
     whereToGetHelpHeading: "உதவி எங்கே பெறுவது",
@@ -419,6 +419,9 @@ export const taCatalog: TranslationCatalog = {
     askAboutCaseBtn: "உரையாடலில் இந்த வழக்கை விளக்கு",
     addToCalendar: "அடுத்த விசாரணையை நாட்காட்டியில் சேர்",
     includeCaseIdEnding: "வழக்கு எண்ணின் கடைசி 4 இலக்கங்களைச் சேர்",
+    calendarGoogle: "கூகுள் நாட்காட்டி",
+    calendarOutlook: "அவுட்லுக் நாட்காட்டி",
+    calendarDownloadIcs: ".ics கோப்பை பதிவிறக்குக (ஆப்பிள் / தொலைபேசி)",
   },
   ics: {
     title: "நீதிமன்ற விசாரணை",

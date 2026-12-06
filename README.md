@@ -17,8 +17,8 @@ Users can also look up a real **CNR (Case Number Record)** or search public Dist
 ## Features
 
 - **Voice-First Multilingual Interface**: Tap-to-speak and tap-to-stop with 16 kHz mono WAV recording (auto-stops at 29 seconds) powered by **Sarvam Speech-to-Text (`saaras:v3`)** and **Sarvam Text-to-Speech (`bulbul:v3`)**, with automatic fallback to the browser **Web Speech API** when `SARVAM_API_KEY` is not set.
-- **Plain-Language Legal Information**: Powered by **Groq** (`qwen/qwen3.8-27b`) → **Google Gemini** (`@google/genai`) → **Anthropic Claude** (`@anthropic-ai/sdk`) → **Demo Mode**, grounded in statutory sections fetched from the **eCourtsIndia Acts & Sections API** and NALSA/legal-aid process summaries (`data/laws/*.txt`, also used as a clearly labelled fallback if the Law API is unavailable).
-- **Demo Mode**: Works out-of-the-box without LLM API keys using clearly labelled pre-written responses for common scenarios (unpaid wages, consumer refund, FIR process, domestic violence help, free legal aid).
+- **Plain-Language Legal Information**: Powered by **Groq** (`qwen/qwen3.8-27b`) → **Google Gemini** (`@google/genai`) → **Anthropic Claude** (`@anthropic-ai/sdk`) → **Local Law Fallback**, grounded in statutory sections fetched from the **eCourtsIndia Acts & Sections API** and NALSA/legal-aid process summaries (`data/laws/*.txt`, also used as a clearly labelled non-AI fallback when no AI key or Law API is available).
+- **Non-AI Local Fallback**: Works without LLM API keys using verbatim plain-language law summaries from `data/laws/*.txt` (with verified helplines NALSA 15100 and 112), or an explicit unavailable notice when no local summary matches.
 - **Live Case Status & Case-Aware Chat**: Look up public court records by 16-character CNR via **eCourtsIndia** (`webapi.ecourtsindia.com`), hear the plain-language summary read aloud, and ask case-specific follow-up questions. Results are cached in server memory for 10 minutes.
 - **Check my records (eCourtsIndia v2)**: Single-purpose in-app search for possible matching District & High Court cases by name, optional state/district, role, status, and exact/fuzzy match mode via `webapi.ecourtsindia.com/api/partner/v2/search` (with free Facet Catalog `/v2/facets/full` cached by ETag), client-side tabs/filters/sorting, optional CSV export (with confirmation), and in-chat case details & plain-language explanations.
   - **Safeguards & privacy**: Users must confirm whether they are searching their own name or someone else's name with permission (which automatically enables **Hide names**, disables CSV/Copy summary, and limits displayed party names). Server-side rate limiting caps searches to 5 per 10 minutes and 3 distinct names per 30 minutes per client. No party names, advocate names, judge names, or CNRs are ever sent to AI providers.
@@ -50,7 +50,7 @@ KYR can be installed as a Progressive Web App (`public/manifest.webmanifest` + `
 
 ## Opt-in Aggregate Usage Counters
 
-By default, KYR records zero analytics. For pilot deployments, operators can opt in by setting `KYR_COUNTERS=on` and a bearer token `KYR_STATS_TOKEN` (plus optional `KYR_COUNTERS_DIR`). Only anonymous daily event totals (`chat_turn`, `chat_demo`, `chat_emergency`, `stt_request`, `tts_request`, `case_lookup`, `records_search`, `local_law_hit`, `ai_fallback`, `error_5xx`) are counted in memory and flushed at most once per minute — no IPs, User-Agents, cookies, questions, names, or CNRs are ever stored. `GET /api/stats` requires `Authorization: Bearer <KYR_STATS_TOKEN>` (returning `404` when `KYR_STATS_TOKEN` is unset) and suppresses buckets under 5 when the day's total is under 20.
+By default, KYR records zero analytics. For pilot deployments, operators can opt in by setting `KYR_COUNTERS=on` and a bearer token `KYR_STATS_TOKEN` (plus optional `KYR_COUNTERS_DIR`). Only anonymous daily event totals (`chat_turn`, `chat_fallback`, `chat_emergency`, `stt_request`, `tts_request`, `case_lookup`, `records_search`, `local_law_hit`, `ai_fallback`, `error_5xx`) are counted in memory and flushed at most once per minute — no IPs, User-Agents, cookies, questions, names, or CNRs are ever stored. `GET /api/stats` requires `Authorization: Bearer <KYR_STATS_TOKEN>` (returning `404` when `KYR_STATS_TOKEN` is unset) and suppresses buckets under 5 when the day's total is under 20.
 
 ## Responsive & Accessibility Tests
 
@@ -62,7 +62,7 @@ Run `npm run test:responsive` locally (outside a restricted sandbox) to verify v
 - **Backend**: Next.js API routes only (all API keys remain strictly server-side):
   - `POST /api/stt` — Proxies audio to Sarvam Speech-to-Text (`saaras:v3`).
   - `POST /api/tts` — Splits text into <=2500-char sentence chunks and calls Sarvam Text-to-Speech (`bulbul:v3`).
-  - `POST /api/chat` — Fetches relevant statutory sections from eCourtsIndia Acts & Sections API (with local `data/laws/*.txt` for fallback), injects anonymized case context if loaded, and queries AI providers in order: **Groq → Gemini → Anthropic → Demo Mode**.
+  - `POST /api/chat` — Fetches relevant statutory sections from eCourtsIndia Acts & Sections API (with local `data/laws/*.txt` for fallback), injects anonymized case context if loaded, and queries AI providers in order: **Groq → Gemini → Anthropic → Local Law Fallback**.
   - `GET /api/case?cnr=...` — Validates 16-char CNR (`/^[A-Z]{4}[0-9]{12}$/`), checks 10-minute in-memory cache, and queries `GET https://webapi.ecourtsindia.com/api/partner/case/{cnr}`.
   - `POST /api/records/search`, `GET /api/records/facets`, `GET /api/records/detail`, `POST /api/records/refresh` — eCourtsIndia v2 search, facets, case details, and refresh with server-side rate limiting.
   - `GET /api/health` — Reports configuration status without exposing keys.
@@ -71,7 +71,7 @@ Run `npm run test:responsive` locally (outside a restricted sandbox) to verify v
 
 ## Environment Variables
 
-**The app works with any supported LLM key (`GROQ_API_KEY`, `GEMINI_API_KEY`, or `ANTHROPIC_API_KEY`) and `ECOURTS_API_KEY`** (voice automatically uses the browser Web Speech API when `SARVAM_API_KEY` is omitted). If no AI key is set, the app runs in **Demo Mode**.
+**The app works with any supported LLM key (`GROQ_API_KEY`, `GEMINI_API_KEY`, or `ANTHROPIC_API_KEY`) and `ECOURTS_API_KEY`** (voice automatically uses the browser Web Speech API when `SARVAM_API_KEY` is omitted). If no AI key is set, the app uses the **Local Law Fallback** (`data/laws/*.txt`).
 
 | Variable | Required | Default | Description | Where to get it |
 | :--- | :--- | :--- | :--- | :--- |
@@ -96,7 +96,7 @@ Run `npm run test:responsive` locally (outside a restricted sandbox) to verify v
    ```bash
    npm install
    ```
-2. **Configure environment (optional for Demo Mode):**
+2. **Configure environment (optional for Local Fallback):**
    ```bash
    cp .env.example .env
    ```
@@ -111,7 +111,7 @@ Run `npm run test:responsive` locally (outside a restricted sandbox) to verify v
 
 ## Docker Steps
 
-1. **Copy `.env.example` to `.env`** (optional — `docker compose up --build` works even without a `.env` file, starting in Demo Mode):
+1. **Copy `.env.example` to `.env`** (optional — `docker compose up --build` works even without a `.env` file, starting with Local Fallback):
    ```bash
    cp .env.example .env
    ```

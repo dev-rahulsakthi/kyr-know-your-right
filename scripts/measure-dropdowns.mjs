@@ -64,8 +64,8 @@ async function main() {
             geminiConfigured: false,
             anthropicConfigured: false,
             ecourtsConfigured: true,
-            demoMode: true,
-            activeLlm: "demo",
+            aiAvailable: false,
+            activeLlm: "none",
           }),
         });
       });

@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { generateAnswer } from "../src/lib/llm";
+import { GET as healthGet } from "../src/app/api/health/route";
+import { NextRequest } from "next/server";
+
+function withNoAiKeys<T>(fn: () => Promise<T>): Promise<T> {
+  const prevGroq = process.env.GROQ_API_KEY;
+  const prevGemini = process.env.GEMINI_API_KEY;
+  const prevAnthropic = process.env.ANTHROPIC_API_KEY;
+  delete process.env.GROQ_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  return fn().finally(() => {
+    if (prevGroq !== undefined) process.env.GROQ_API_KEY = prevGroq;
+    if (prevGemini !== undefined) process.env.GEMINI_API_KEY = prevGemini;
+    if (prevAnthropic !== undefined) process.env.ANTHROPIC_API_KEY = prevAnthropic;
+  });
+}
+
+test("(a) no AI key + matching wage question returns local law summary + helplines and isFallback: true", async () => {
+  await withNoAiKeys(async () => {
+    const res = await generateAnswer({
+      system: "sys",
+      context: "",
+      question: "I have not received my wages for 3 months. What are my rights?",
+      lang: "en-IN",
+    });
+
+    assert.equal(res.provider, "local");
+    assert.equal(res.isFallback, true);
+    assert.ok(res.usedLocalLaw, "expected usedLocalLaw metadata");
+    assert.match(res.text, /Wages/i);
+    assert.match(res.text, /15100/);
+    assert.match(res.text, /112/);
+    assert.doesNotMatch(res.text, /\[DEMO MODE\]/i);
+
+    const hiRes = await generateAnswer({
+      system: "sys",
+      context: "",
+      question: "My salary is unpaid for 2 months",
+      lang: "hi-IN",
+    });
+    assert.equal(hiRes.provider, "local");
+    assert.equal(hiRes.isFallback, true);
+    assert.match(hiRes.text, /केवल अंग्रेज़ी/);
+    assert.match(hiRes.text, /15100/);
+  });
+});
+
+test("(b) no AI key + unmatched question returns unavailable message + helplines without inventing law", async () => {
+  await withNoAiKeys(async () => {
+    const res = await generateAnswer({
+      system: "sys",
+      context: "",
+      question: "What is the weather forecast in Shimla tomorrow?",
+      lang: "en-IN",
+    });
+
+    assert.equal(res.provider, "local");
+    assert.equal(res.isFallback, true);
+    assert.equal(res.usedLocalLaw, null);
+    assert.match(res.text, /unavailable right now/i);
+    assert.match(res.text, /15100/);
+    assert.match(res.text, /112/);
+  });
+});
+
+test("(c) no AI key + binary attachment returns cannot-read message + helplines", async () => {
+  await withNoAiKeys(async () => {
+    const res = await generateAnswer({
+      system: "sys",
+      context: "",
+      question: "Please explain this notice",
+      lang: "en-IN",
+      attachment: {
+        name: "summons.pdf",
+        mimeType: "application/pdf",
+        dataBase64: "JVBERi0xLjQ=",
+      },
+    });
+
+    assert.equal(res.provider, "local");
+    assert.equal(res.isFallback, true);
+    assert.equal(res.usedLocalLaw, null);
+    assert.match(res.text, /summons\.pdf/);
+    assert.match(res.text, /cannot be read right now/i);
+    assert.match(res.text, /15100/);
+  });
+});
+
+test("(d) outcome-prediction and drafting questions still receive safety refusal in fallback", async () => {
+  await withNoAiKeys(async () => {
+    const outcomeRes = await generateAnswer({
+      system: "sys",
+      context: "",
+      question: "Will I win my case in court?",
+      lang: "en-IN",
+    });
+    assert.equal(outcomeRes.provider, "local");
+    assert.equal(outcomeRes.isFallback, true);
+    assert.match(outcomeRes.text, /cannot predict case outcomes/i);
+    assert.match(outcomeRes.text, /15100/);
+
+    const draftRes = await generateAnswer({
+      system: "sys",
+      context: "",
+      question: "Please draft a legal notice for me",
+      lang: "en-IN",
+    });
+    assert.equal(draftRes.provider, "local");
+    assert.equal(draftRes.isFallback, true);
+    assert.match(draftRes.text, /draft or file legal documents/i);
+  });
+});
+
+test("(e) health route reports aiAvailable false when no AI key is set and true when configured", async () => {
+  await withNoAiKeys(async () => {
+    const req = new NextRequest("http://localhost:3000/api/health");
+    const res1 = await healthGet(req);
+    const body1 = (await res1.json()) as {
+      aiAvailable: boolean;
+      activeLlm: string;
+    };
+    assert.equal(body1.aiAvailable, false);
+    assert.equal(body1.activeLlm, "none");
+
+    process.env.GROQ_API_KEY = "test-key-not-real";
+    const res2 = await healthGet(req);
+    const body2 = (await res2.json()) as {
+      aiAvailable: boolean;
+      activeLlm: string;
+    };
+    assert.equal(body2.aiAvailable, true);
+    assert.equal(body2.activeLlm, "groq");
+  });
+});

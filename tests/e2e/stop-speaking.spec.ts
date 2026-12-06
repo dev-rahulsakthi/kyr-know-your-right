@@ -13,8 +13,8 @@ test("Stop button appears only while speaking, is keyboard focusable, and disapp
         geminiConfigured: false,
         anthropicConfigured: false,
         ecourtsConfigured: false,
-        demoMode: true,
-        activeLlm: "demo",
+        aiAvailable: false,
+        activeLlm: "none",
       }),
     });
   });
@@ -25,7 +25,7 @@ test("Stop button appears only while speaking, is keyboard focusable, and disapp
       contentType: "application/json",
       body: JSON.stringify({
         reply: "This is a test legal information reply.",
-        isDemo: true,
+        isFallback: true,
         sources: [],
       }),
     });

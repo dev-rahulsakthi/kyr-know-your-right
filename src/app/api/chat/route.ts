@@ -330,7 +330,7 @@ export async function POST(req: NextRequest) {
     } else {
       usedLawFallback = true;
       sources.push({
-        label: "Demo Mode — Local plain-language legal summaries (data/laws/*.txt)",
+        label: "Local plain-language legal summaries (data/laws/*.txt)",
       });
     }
 
@@ -352,14 +352,18 @@ export async function POST(req: NextRequest) {
       context: contextBlock,
       question: message,
       lang: languageCode,
+      topic,
       history,
       caseContext: resolvedCaseContext,
       attachment,
     });
 
     recordCounterEvent("chat_turn");
-    if (result.isDemo) {
-      recordCounterEvent("chat_demo");
+    if (result.isFallback) {
+      recordCounterEvent("chat_fallback");
+      if (result.usedLocalLaw) {
+        recordCounterEvent("local_law_hit");
+      }
     } else if (usedLocalLaw) {
       recordCounterEvent("local_law_hit");
     }
@@ -367,12 +371,16 @@ export async function POST(req: NextRequest) {
       recordCounterEvent("chat_emergency");
     }
 
+    const effectiveLocalLaw = result.isFallback
+      ? result.usedLocalLaw ?? null
+      : usedLocalLaw;
+
     return NextResponse.json({
       reply: result.text,
       provider: result.provider,
-      isDemo: result.isDemo,
-      usedLawFallback,
-      usedLocalLaw: result.isDemo ? null : usedLocalLaw,
+      isFallback: result.isFallback,
+      usedLawFallback: result.isFallback ? Boolean(result.usedLocalLaw) : usedLawFallback,
+      usedLocalLaw: effectiveLocalLaw,
       emergency,
       sources,
     });

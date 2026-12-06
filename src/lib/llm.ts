@@ -1,6 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
-import { getDemoResponse } from "./demo-responses";
+import { VERIFIED_HELPLINES } from "./helplines";
+import { selectRelevantLawFiles } from "./laws";
+import { hasEmergencySignal, hasOutcomeOrDraftingRequest } from "./safety";
 import { CaseRecord, LanguageCode } from "./types";
 
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
@@ -38,6 +40,7 @@ export interface GenerateAnswerParams {
   context: string;
   question: string;
   lang: LanguageCode;
+  topic?: string;
   history?: Array<{ role: "user" | "assistant"; text: string }>;
   caseContext?: CaseRecord | null;
   attachment?: ChatAttachmentPayload | null;
@@ -47,8 +50,13 @@ export interface GenerateAnswerParams {
 
 export interface GenerateAnswerResult {
   text: string;
-  provider: "groq" | "gemini" | "claude" | "demo";
-  isDemo: boolean;
+  provider: "groq" | "gemini" | "claude" | "local";
+  isFallback: boolean;
+  usedLocalLaw?: {
+    title: string;
+    lastVerified: string;
+    reviewStatus: string;
+  } | null;
 }
 
 function extractStatusCode(err: unknown): number {
@@ -235,8 +243,8 @@ export async function generateAnswer({
   context,
   question,
   lang,
+  topic,
   history = [],
-  caseContext = null,
   attachment = null,
   geminiCallerOverride,
 }: GenerateAnswerParams): Promise<GenerateAnswerResult> {
@@ -292,7 +300,7 @@ export async function generateAnswer({
           text ||
           "I am not sure. Please call NALSA free legal aid at 15100.",
         provider: "groq",
-        isDemo: false,
+        isFallback: false,
       };
     } catch (err) {
       if (err instanceof LlmConfigError && !geminiKey && !anthropicKey) {
@@ -388,7 +396,7 @@ export async function generateAnswer({
             text ||
             "I am not sure. Please call NALSA free legal aid at 15100.",
           provider: "gemini",
-          isDemo: false,
+          isFallback: false,
         };
       } catch (err) {
         if (err instanceof LlmConfigError) {
@@ -470,7 +478,7 @@ export async function generateAnswer({
       return {
         text,
         provider: "claude",
-        isDemo: false,
+        isFallback: false,
       };
     } catch (err) {
       logAttempt("claude", model, extractStatusCode(err), 1);
@@ -483,19 +491,109 @@ export async function generateAnswer({
     throw new LlmUnavailableError();
   }
 
-  // 4. Demo / text-only fallback for uploaded binary files when no multimodal key is active
-  if (isBinaryAttachment && attachment) {
+  // 4 & 5. Non-AI local fallback when no AI key (or multimodal key for binary files) is active
+  return buildLocalFallbackAnswer(
+    question,
+    lang,
+    topic,
+    isBinaryAttachment ? attachment : null
+  );
+}
+
+const ENGLISH_ONLY_NOTICE: Partial<Record<LanguageCode, string>> = {
+  "hi-IN":
+    "नोट: एआई सहायक अभी उपलब्ध नहीं है। नीचे दी गई स्थानीय कानूनी जानकारी अभी केवल अंग्रेज़ी में उपलब्ध है।",
+  "mr-IN":
+    "टीप: एआय सहाय्यक सध्या उपलब्ध नाही. खालील स्थानिक कायदेशीर माहिती सध्या फक्त इंग्रजीत उपलब्ध आहे.",
+  "ta-IN":
+    "குறிப்பு: AI உதவியாளர் தற்போது கிடைக்கவில்லை. கீழே உள்ள உள்ளூர் சட்டத் தகவல் தற்போது ஆங்கிலத்தில் மட்டுமே உள்ளது.",
+  "bn-IN":
+    "দ্রষ্টব্য: এআই সহায়ক এখন উপলব্ধ নয়। নিচের স্থানীয় আইনি তথ্যটি বর্তমানে শুধুমাত্র ইংরেজিতে উপলব্ধ।",
+};
+
+function formatVerifiedHelplines(emergency: boolean): string {
+  const nalsa = VERIFIED_HELPLINES.find((h) => h.id === "nalsa")?.number ?? "15100";
+  const emergencyNum =
+    VERIFIED_HELPLINES.find((h) => h.id === "emergency")?.number ?? "112";
+  const women = VERIFIED_HELPLINES.find((h) => h.id === "women")?.number ?? "181";
+  const child = VERIFIED_HELPLINES.find((h) => h.id === "child")?.number ?? "1098";
+
+  if (emergency) {
+    return `If you are in immediate danger, call Emergency ${emergencyNum}, Women Helpline ${women}, Childline ${child}, or NALSA Free Legal Aid ${nalsa}.`;
+  }
+  return `Verified helplines: NALSA Free Legal Aid ${nalsa} | Emergency ${emergencyNum}.`;
+}
+
+function buildLocalFallbackAnswer(
+  question: string,
+  lang: LanguageCode,
+  topic: string | undefined,
+  binaryAttachment: ChatAttachmentPayload | null
+): GenerateAnswerResult {
+  const emergency = hasEmergencySignal(question);
+  const helplineLine = formatVerifiedHelplines(emergency);
+
+  if (hasOutcomeOrDraftingRequest(question)) {
+    const parts = [
+      emergency ? helplineLine : "",
+      "I cannot predict case outcomes, give legal advice, or draft or file legal documents. Please consult a qualified lawyer for help with your specific situation.",
+      !emergency ? helplineLine : "",
+    ].filter(Boolean);
     return {
-      text: `I received "${attachment.name}". To read scanned notices, court summons, or PDFs directly, configure GEMINI_API_KEY or ANTHROPIC_API_KEY on the server. Meanwhile, check the document for: (1) the court or sender name, (2) any 16-character CNR number to look up in Case status, and (3) any hearing or reply deadline. For free legal help, call NALSA 15100.`,
-      provider: "demo",
-      isDemo: true,
+      text: parts.join("\n\n"),
+      provider: "local",
+      isFallback: true,
+      usedLocalLaw: null,
     };
   }
 
-  // 5. Demo Mode when no AI key is set
+  if (binaryAttachment) {
+    const parts = [
+      emergency ? helplineLine : "",
+      `I received "${binaryAttachment.name}", but uploaded PDF or image files cannot be read right now because no document-reading AI provider is available.`,
+      !emergency ? helplineLine : "",
+    ].filter(Boolean);
+    return {
+      text: parts.join("\n\n"),
+      provider: "local",
+      isFallback: true,
+      usedLocalLaw: null,
+    };
+  }
+
+  const matched = selectRelevantLawFiles(question, topic);
+  if (matched.length > 0) {
+    const best = matched[0];
+    const notice = lang !== "en-IN" ? ENGLISH_ONLY_NOTICE[lang] : undefined;
+    const parts = [
+      emergency ? helplineLine : "",
+      notice ?? "",
+      `${best.title}\n\n${best.body}`,
+      !emergency ? helplineLine : "",
+    ].filter(Boolean);
+
+    return {
+      text: parts.join("\n\n"),
+      provider: "local",
+      isFallback: true,
+      usedLocalLaw: {
+        title: best.title,
+        lastVerified: best.lastVerified,
+        reviewStatus: best.reviewStatus,
+      },
+    };
+  }
+
+  const parts = [
+    emergency ? helplineLine : "",
+    "The AI assistant is unavailable right now, and no matching local legal summary was found for this question.",
+    !emergency ? helplineLine : "",
+  ].filter(Boolean);
+
   return {
-    text: getDemoResponse(question, lang, caseContext),
-    provider: "demo",
-    isDemo: true,
+    text: parts.join("\n\n"),
+    provider: "local",
+    isFallback: true,
+    usedLocalLaw: null,
   };
 }

@@ -13,8 +13,8 @@ test("Add next hearing to calendar button appears only when a future next_hearin
         geminiConfigured: false,
         anthropicConfigured: false,
         ecourtsConfigured: true,
-        demoMode: true,
-        activeLlm: "demo",
+        aiAvailable: false,
+        activeLlm: "none",
       }),
     });
   });

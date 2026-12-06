@@ -9,7 +9,6 @@ const MAX_CHARS = 2500;
 
 function splitBySentence(text: string): string[] {
   const cleaned = text
-    .replace(/^\[DEMO MODE\]\s*/i, "")
     .replace(/\*\*/g, "")
     .trim();
   if (cleaned.length <= MAX_CHARS) {

@@ -23,8 +23,8 @@ test.describe("Stage 1: RecordsPanel Select and Combobox", () => {
           geminiConfigured: false,
           anthropicConfigured: false,
           ecourtsConfigured: true,
-          demoMode: true,
-          activeLlm: "demo",
+          aiAvailable: false,
+          activeLlm: "none",
         }),
       });
     });

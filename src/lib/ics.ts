@@ -135,17 +135,17 @@ function formatDtstampUtc(now: Date): string {
  * Builds an RFC 5545 all-day calendar event (.ics) for a court hearing.
  * Never includes party names or full CNRs.
  */
-export function buildHearingIcs(
-  input: HearingIcsInput,
-  now: Date = new Date()
-): string | null {
+function formatCalendarFields(input: HearingIcsInput): {
+  isoDate: string;
+  nextIsoDate: string;
+  safeCourt: string;
+  summary: string;
+  description: string;
+} | null {
   const isoDate = parseHearingDateIso(input.hearingDate);
   if (!isoDate) return null;
 
-  const dtStart = isoDate.replace(/-/g, "");
-  const dtEnd = addOneDayIso(isoDate).replace(/-/g, "");
-  const dtStamp = formatDtstampUtc(now);
-
+  const nextIsoDate = addOneDayIso(isoDate);
   const safeCourt = (input.courtName || "").trim();
   const safeStage = (input.stage || "").trim();
   const safeTitleBase = (input.title || "Court hearing").trim();
@@ -161,6 +161,51 @@ export function buildHearingIcs(
   const description =
     input.description?.trim() ||
     `${safeStage ? `Stage: ${safeStage}. ` : ""}Verify on ecourts.gov.in. Information only, not legal advice.`;
+
+  return { isoDate, nextIsoDate, safeCourt, summary, description };
+}
+
+export function buildGoogleCalendarUrl(input: HearingIcsInput): string | null {
+  const fields = formatCalendarFields(input);
+  if (!fields) return null;
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: fields.summary,
+    dates: `${fields.isoDate.replace(/-/g, "")}/${fields.nextIsoDate.replace(/-/g, "")}`,
+    details: fields.description,
+    location: fields.safeCourt,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+export function buildOutlookCalendarUrl(input: HearingIcsInput): string | null {
+  const fields = formatCalendarFields(input);
+  if (!fields) return null;
+  const params = new URLSearchParams({
+    path: "/calendar/action/compose",
+    rru: "addevent",
+    subject: fields.summary,
+    startdt: fields.isoDate,
+    enddt: fields.nextIsoDate,
+    body: fields.description,
+    location: fields.safeCourt,
+    allday: "true",
+  });
+  return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;
+}
+
+export function buildHearingIcs(
+  input: HearingIcsInput,
+  now: Date = new Date()
+): string | null {
+  const fields = formatCalendarFields(input);
+  if (!fields) return null;
+
+  const { isoDate, nextIsoDate, safeCourt, summary, description } = fields;
+  const dtStart = isoDate.replace(/-/g, "");
+  const dtEnd = nextIsoDate.replace(/-/g, "");
+  const dtStamp = formatDtstampUtc(now);
+  const safeStage = (input.stage || "").trim();
 
   const uidHash = stableShortHash(`${isoDate}|${safeCourt}|${safeStage}`);
   const uid = `kyr-hearing-${isoDate}-${uidHash}@knowyourright.local`;

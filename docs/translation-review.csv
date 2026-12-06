@@ -77,7 +77,7 @@ chat.handsFreeTooltip,Hands-free mode with Hey Kural wake phrase,Hey Kural व�
 chat.handsFreeUnavailableBar,Hands-free is not available in this browser. Tap the microphone to speak.,इस ब्राउज़र में हैंड्स-फ्री उपलब्ध नहीं है। बोलने के लिए माइक दबाएं।,या ब्राउझरमध्ये हँड्स-फ्री उपलब्ध नाही. बोलण्यासाठी माइक दाबा.,இந்த உலாவியில் ஹேண்ட்ஸ்-ஃப்ரீ இல்லை. பேச மைக்கைத் தட்டவும்.,এই ব্রাউজারে হ্যান্ডস-ফ্রি উপলব্ধ নয়। বলতে মাইকে ট্যাপ করুন।,,draft
 chat.voiceRepliesOn,Voice replies: On,आवाज़ में जवाब: चालू,आवाजात उत्तरे: चालू,குரல் பதில்கள்: இயக்கம்,কণ্ঠে উত্তর: চালু,,draft
 chat.voiceRepliesOff,Voice replies: Off,आवाज़ में जवाब: बंद,आवाजात उत्तरे: बंद,குரல் பதில்கள்: நிறுத்தம்,কণ্ঠে উত্তর: বন্ধ,,draft
-chat.demoMode,Demo mode,डेमो मोड,डेमो मोड,டெமோ முறை,ডেমো মোড,,draft
+chat.generalInfoFallback,"General information, not AI-generated","सामान्य जानकारी, एआई द्वारा निर्मित नहीं","सामान्य माहिती, एआयद्वारे तयार केलेली नाही","பொதுவான தகவல், AI உருவாக்கியதல்ல","সাধারণ তথ্য, এআই দ্বারা তৈরি নয়",,draft
 chat.yourRightsHeading,Your rights,आपके अधिकार,तुमचे हक्क,உங்கள் உரிமைகள்,আপনার অধিকার,"legal wording, needs human review",draft
 chat.whatYouCanDoHeading,What you can do,आप क्या कर सकते हैं,तुम्ही काय करू शकता,நீங்கள் என்ன செய்யலாம்,আপনি কী করতে পারেন,,draft
 chat.whereToGetHelpHeading,Where to get help,मदद कहाँ से लें,मदत कुठे मिळेल,உதவி எங்கே பெறுவது,কোথায় সাহায্য পাবেন,"legal wording, needs human review",draft
@@ -449,6 +449,9 @@ help.callBtn,Call,कॉल करें,कॉल करा,அழை,কল �
 help.callForHelpBtn,Call for help,मदद के लिए कॉल करें,मदतीसाठी कॉल करा,உதவிக்கு அழைக்கவும்,সাহায্যের জন্য কল করুন,,draft
 help.lastVerified,"Last verified: {date}. Confirm on the official site.","अंतिम जांच: {date}। आधिकारिक वेबसाइट पर पुष्टि करें।","शेवटची तपासणी: {date}. अधिकृत वेबसाइटवर खात्री करा.","கடைசியாக சரிபார்க்கப்பட்டது: {date}. அதிகாரப்பூர்வ தளத்தில் உறுதிசெய்யவும்.","সর্বশেষ যাচাই: {date}। অফিসিয়াল সাইটে নিশ্চিত করুন।",,draft
 caseStatus.addToCalendar,Add next hearing to calendar,अगली सुनवाई कैलेंडर में जोड़ें,पुढील सुनावणी कॅलेंडरमध्ये जोडा,அடுத்த விசாரணையை நாட்காட்டியில் சேர்,পরবর্তী শুনানি ক্যালেন্ডারে যোগ করুন,,draft
+caseStatus.calendarGoogle,Google Calendar,गूगल कैलेंडर,गूगल कॅलेंडर,கூகுள் நாட்காட்டி,গুগল ক্যালেন্ডার,,draft
+caseStatus.calendarOutlook,Outlook Calendar,आउटलुक कैलेंडर,आउटलुक कॅलेंडर,அவுட்லுக் நாட்காட்டி,আউটলুক ক্যালেন্ডার,,draft
+caseStatus.calendarDownloadIcs,.ics file (Apple / Phone),".ics फ़ाइल डाउनलोड करें (एप्पल / फ़ोन)",".ics फाइल डाउनलोड करा (अॅपल / फोन)",".ics கோப்பை பதிவிறக்குக (ஆப்பிள் / தொலைபேசி)",".ics ফাইল ডাউনলোড করুন (অ্যাপল / ফোন)",,draft
 caseStatus.includeCaseIdEnding,Include case ID ending,केस आईडी के अंतिम 4 अंक शामिल करें,खटला क्रमांकाचे शेवटचे ४ अंक जोडा,வழக்கு எண்ணின் கடைசி 4 இலக்கங்களைச் சேர்,মামলা আইডির শেষ ৪টি সংখ্যা যোগ করুন,,draft
 checklist.printBtn,Print checklist,चेकलिस्ट प्रिंट करें,चेकलिस्ट प्रिंट करा,பட்டியலை அச்சிடு,চেকলিস্ট প্রিন্ট করুন,,draft
 checklist.footer,Not sure? Ask NALSA 15100,समझ न आए? NALSA 15100 पर पूछें,खात्री नाही? NALSA 15100 वर विचारा,உறுதியாகத் தெரியவில்லையா? NALSA 15100-ஐக் கேளுங்கள்,নিশ্চিত নন? NALSA 15100-এ জিজ্ঞাসা করুন,,draft

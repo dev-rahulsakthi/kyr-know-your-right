@@ -33,8 +33,8 @@ async function setupMocks(page, { facetsDelayMs = 0, facetsError = false } = {})
         geminiConfigured: false,
         anthropicConfigured: false,
         ecourtsConfigured: true,
-        demoMode: true,
-        activeLlm: "demo",
+        aiAvailable: false,
+        activeLlm: "none",
       }),
     });
   });

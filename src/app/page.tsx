@@ -289,7 +289,7 @@ function formatAnswerSections(text: string): {
   rights: string;
   steps: string;
 } {
-  const cleaned = text.replace(/^\[DEMO MODE\]\s*/i, "").trim();
+  const cleaned = text.trim();
   const paragraphs = cleaned
     .split(/\n{2,}/)
     .map((p) => p.trim())
@@ -453,8 +453,8 @@ function KyrWorkspace() {
     geminiConfigured: false,
     anthropicConfigured: false,
     ecourtsConfigured: false,
-    demoMode: true,
-    activeLlm: "demo",
+    aiAvailable: false,
+    activeLlm: "none",
   });
 
   const wavRecorderRef = useRef<RecorderHandle | null>(null);
@@ -1092,7 +1092,7 @@ function KyrWorkspace() {
 
       const data = (await res.json()) as {
         reply?: string;
-        isDemo?: boolean;
+        isFallback?: boolean;
         usedLawFallback?: boolean;
         usedLocalLaw?: {
           title: string;
@@ -1138,9 +1138,9 @@ function KyrWorkspace() {
         role: "assistant",
         text: data.reply,
         caseExplain: Boolean(options?.caseExplain),
-        isDemo: data.isDemo,
+        isFallback: data.isFallback,
         usedLawFallback: data.usedLawFallback,
-        usedLocalLaw: data.isDemo ? null : data.usedLocalLaw ?? null,
+        usedLocalLaw: data.usedLocalLaw ?? null,
         emergency: Boolean(data.emergency || emergencyDetected),
         selfHarm: selfHarmDetected,
         replyLanguage:
@@ -3832,9 +3832,7 @@ function KyrWorkspace() {
                             const isSimpleGreeting =
                               prevUserMsg?.role === "user" &&
                               isGreetingOrUnclear(prevUserMsg.text);
-                            const cleanedBody = msg.text
-                              .replace(/^\[DEMO MODE\]\s*/i, "")
-                              .trim();
+                            const cleanedBody = msg.text.trim();
                             const { rights, steps } = formatAnswerSections(
                               msg.text
                             );
@@ -3901,9 +3899,9 @@ function KyrWorkspace() {
                                   }`}
                                 >
                                   <div className="flex flex-wrap items-center gap-2">
-                                    {msg.isDemo && (
+                                    {msg.isFallback && (
                                       <span className="inline-block rounded-full bg-[#FFFBEB] px-3 py-0.5 text-[13px] font-semibold text-[#92400E] ring-1 ring-amber-900/10">
-                                        {t("chat.demoMode")}
+                                        {t("chat.generalInfoFallback")}
                                       </span>
                                     )}
                                     {msg.replyLanguage && (
@@ -4057,7 +4055,7 @@ function KyrWorkspace() {
                                   </div>
 
                                   {/* Local Law Source Line (only when a local law file was used) */}
-                                  {msg.usedLocalLaw && !msg.isDemo && (
+                                  {msg.usedLocalLaw && (
                                     <p className="text-[12px] text-[#475569]">
                                       {t("chat.localLawSource", {
                                         title: msg.usedLocalLaw.title,

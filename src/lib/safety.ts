@@ -144,6 +144,19 @@ export function hasEmergencySignal(text: string): boolean {
   return allGroups.some((group) => group.some((re) => re.test(norm)));
 }
 
+export function hasOutcomeOrDraftingRequest(text: string): boolean {
+  const norm = normalizeSafetyText(text);
+  if (!norm) return false;
+  return (
+    /\b(?:win\s+my\s+case|will\s+i\s+win|outcome|am\s+i\s+guilty|chances\s+of\s+winning)\b/.test(
+      norm
+    ) ||
+    /\b(?:draft|write\s+(?:an?\s+)?(?:fir|complaint|petition|notice|application)|legal\s+notice|file\s+my\s+case)\b/.test(
+      norm
+    )
+  );
+}
+
 /**
  * Strips CNR numbers and loaded party names before sharing an answer on WhatsApp.
  */
@@ -151,7 +164,7 @@ export function sanitizeForWhatsAppShare(
   text: string,
   loadedCase?: CaseRecord | null
 ): string {
-  let cleaned = text.replace(/^\[DEMO MODE\]\s*/i, "").trim();
+  let cleaned = text.trim();
 
   // Remove any 16-character CNR numbers
   cleaned = cleaned.replace(/\b[A-Z]{4}[0-9]{12}\b/gi, "[Case ID]");

@@ -59,7 +59,7 @@ export interface TranslationCatalog {
     handsFreeUnavailableBar: string;
     voiceRepliesOn: string;
     voiceRepliesOff: string;
-    demoMode: string;
+    generalInfoFallback: string;
     yourRightsHeading: string;
     whatYouCanDoHeading: string;
     whereToGetHelpHeading: string;
@@ -333,6 +333,9 @@ export interface TranslationCatalog {
     askAboutCaseBtn: string;
     addToCalendar: string;
     includeCaseIdEnding: string;
+    calendarGoogle: string;
+    calendarOutlook: string;
+    calendarDownloadIcs: string;
   };
   ics: {
     title: string;

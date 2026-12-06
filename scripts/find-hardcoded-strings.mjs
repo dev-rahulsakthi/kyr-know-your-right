@@ -49,7 +49,6 @@ const SKIP_FILES = new Set([
   path.normalize("src/lib/records-i18n.ts"),
   path.normalize("src/lib/topic-chips.ts"),
   path.normalize("src/lib/legal-glossary.ts"),
-  path.normalize("src/lib/demo-responses.ts"),
 ]);
 
 function walk(dir) {

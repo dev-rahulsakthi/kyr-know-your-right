@@ -864,19 +864,9 @@ export default function RecordsPanel({
                 role="alert"
                 className="space-y-1.5 rounded-xl bg-[#FDECEA] p-3.5 text-[14px] text-[#B42318]"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-start gap-2">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{searchError}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void runSearch()}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-white px-3 text-[13px] font-semibold text-[#B42318] ring-1 ring-red-900/15 hover:bg-[#FADBD8]"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    <span>{copy.retryBtn}</span>
-                  </button>
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{searchError}</span>
                 </div>
                 {isDebugMode && debugErrorLine && (
                   <p className="font-mono text-[12px] text-[#7F1D1D]">
@@ -1268,13 +1258,13 @@ export default function RecordsPanel({
                     <div className="hidden overflow-x-clip rounded-xl border border-[#E7E4DD] min-[900px]:block">
                       <table className="w-full table-fixed divide-y divide-slate-200 text-left text-[13px]">
                         <colgroup>
-                          <col style={{ width: "18%" }} />
-                          <col style={{ width: "23%" }} />
-                          <col style={{ width: "17%" }} />
+                          <col style={{ width: "16%" }} />
+                          <col style={{ width: "20%" }} />
+                          <col style={{ width: "16%" }} />
                           <col style={{ width: "11%" }} />
                           <col style={{ width: "11%" }} />
-                          <col style={{ width: "10%" }} />
-                          <col style={{ width: "10%" }} />
+                          <col style={{ width: "11%" }} />
+                          <col style={{ width: "15%" }} />
                         </colgroup>
                         <thead className="sticky top-0 z-10 bg-[#FAFAF9] text-[#0F172A]">
                           <tr>
@@ -1480,7 +1470,7 @@ export default function RecordsPanel({
                                   <StatusBadge status={card.status} t={t} />
                                 </td>
 
-                                <td className="min-w-0 px-3 py-3 tabular-nums whitespace-nowrap text-[12px]">
+                                <td className="min-w-0 px-3 py-3 tabular-nums text-[12px]">
                                   {card.filingDate
                                     ? formatHumanDate(
                                         card.filingDate,
@@ -1490,7 +1480,7 @@ export default function RecordsPanel({
                                     : "—"}
                                 </td>
 
-                                <td className="min-w-0 px-3 py-3 tabular-nums whitespace-nowrap text-[12px]">
+                                <td className="min-w-0 px-3 py-3 tabular-nums text-[12px]">
                                   {card.status === "Disposed" &&
                                   card.decisionDate ? (
                                     formatHumanDate(

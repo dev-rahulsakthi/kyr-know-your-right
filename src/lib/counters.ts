@@ -4,7 +4,7 @@ import path from "node:path";
 
 export const ALLOWED_COUNTER_KEYS = [
   "chat_turn",
-  "chat_demo",
+  "chat_fallback",
   "chat_emergency",
   "stt_request",
   "tts_request",

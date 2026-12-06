@@ -34,8 +34,8 @@ test("Hands-free status pill stays visible above input box when scrolled and sho
         geminiConfigured: false,
         anthropicConfigured: false,
         ecourtsConfigured: false,
-        demoMode: true,
-        activeLlm: "demo",
+        aiAvailable: false,
+        activeLlm: "none",
       }),
     });
   });
@@ -46,7 +46,7 @@ test("Hands-free status pill stays visible above input box when scrolled and sho
       contentType: "application/json",
       body: JSON.stringify({
         reply: "Line 1\n\n".repeat(25),
-        isDemo: true,
+        isFallback: true,
         sources: [],
       }),
     });

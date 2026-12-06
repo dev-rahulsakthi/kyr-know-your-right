@@ -105,7 +105,7 @@ export const enCatalog: TranslationCatalog = {
       "Hands-free is not available in this browser. Tap the microphone to speak.",
     voiceRepliesOn: "Voice replies: On",
     voiceRepliesOff: "Voice replies: Off",
-    demoMode: "Demo mode",
+    generalInfoFallback: "General information, not AI-generated",
     yourRightsHeading: "Your rights",
     whatYouCanDoHeading: "What you can do",
     whereToGetHelpHeading: "Where to get help",
@@ -420,6 +420,9 @@ export const enCatalog: TranslationCatalog = {
     askAboutCaseBtn: "Explain this case in chat",
     addToCalendar: "Add next hearing to calendar",
     includeCaseIdEnding: "Include case ID ending",
+    calendarGoogle: "Google Calendar",
+    calendarOutlook: "Outlook Calendar",
+    calendarDownloadIcs: "Download .ics file (Apple / Phone)",
   },
   ics: {
     title: "Court hearing",
@@ -501,7 +504,7 @@ export const enCatalog: TranslationCatalog = {
     title: "Privacy and about",
     subtitle: "How KYR handles your data and what services it uses.",
     exactSummary:
-      "KYR does not store your audio, questions, answers or case numbers on its own servers or in a database. To work, your question and any case details you load are sent to these services: Sarvam AI (speech to text and text to speech), an AI provider (Groq, Google Gemini or Anthropic, whichever is configured) to write the answer, and eCourtsIndia (public court records). Names and case numbers are not sent to the AI provider. If you use hands-free mode, Chrome may send the wake-phrase audio to Google's speech service. Free AI tiers may use prompts to improve their products, so do not enter real personal details in demos. Your language and voice settings are saved on this device only.",
+      "KYR does not store your audio, questions, answers or case numbers on its own servers or in a database. To work, your question and any case details you load are sent to these services: Sarvam AI (speech to text and text to speech), an AI provider (Groq, Google Gemini or Anthropic, whichever is configured) to write the answer, and eCourtsIndia (public court records). Names and case numbers are not sent to the AI provider. If you use hands-free mode, Chrome may send the wake-phrase audio to Google's speech service. Free AI tiers may use prompts to improve their products, so do not enter real personal details. Your language and voice settings are saved on this device only.",
     dpdpNote:
       "Designed with the principles of the DPDP Act, 2023 in mind. This is not legal advice about your obligations.",
     lastReviewedLabel: "Last reviewed: {date}",

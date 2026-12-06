@@ -70,11 +70,11 @@ test("selectRelevantLawFiles returns expected file for 10 sample questions", () 
   }
 });
 
-test("source line in page.tsx renders only when usedLocalLaw is present and not demo", () => {
+test("source line in page.tsx renders when usedLocalLaw is present", () => {
   const pageSrc = fs.readFileSync(
     path.join(process.cwd(), "src/app/page.tsx"),
     "utf8"
   );
-  assert.match(pageSrc, /msg\.usedLocalLaw && !msg\.isDemo/);
+  assert.match(pageSrc, /msg\.usedLocalLaw && \(/);
   assert.match(pageSrc, /chat\.localLawSource/);
 });

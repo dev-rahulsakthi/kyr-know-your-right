@@ -12,8 +12,8 @@ export interface DeepHealthPayload {
   geminiConfigured: boolean;
   anthropicConfigured: boolean;
   ecourtsConfigured: boolean;
-  demoMode: boolean;
-  activeLlm: "groq" | "gemini" | "claude" | "demo";
+  aiAvailable: boolean;
+  activeLlm: "groq" | "gemini" | "claude" | "none";
   services: {
     sarvam: DeepServiceStatus;
     groq: DeepServiceStatus;
@@ -83,7 +83,7 @@ export async function getDeepHealthStatus(opts?: {
     ? "gemini"
     : anthropicConfigured
     ? "claude"
-    : "demo";
+    : "none";
 
   const [sarvam, groq, gemini, anthropic, ecourts] = await Promise.all([
     probeService(sarvamConfigured, () =>
@@ -145,7 +145,7 @@ export async function getDeepHealthStatus(opts?: {
     geminiConfigured,
     anthropicConfigured,
     ecourtsConfigured,
-    demoMode: activeLlm === "demo",
+    aiAvailable: activeLlm !== "none",
     activeLlm,
     services: { sarvam, groq, gemini, anthropic, ecourts },
     checkedAt: Date.now(),
