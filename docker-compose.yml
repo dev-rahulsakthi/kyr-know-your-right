@@ -15,4 +15,5 @@ services:
       - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-sonnet-5-5}
       - SARVAM_API_KEY=${SARVAM_API_KEY:-}
       - ECOURTS_API_KEY=${ECOURTS_API_KEY:-}
+      - NEXT_PUBLIC_PICOVOICE_ACCESS_KEY=${NEXT_PUBLIC_PICOVOICE_ACCESS_KEY:-}
     restart: unless-stopped

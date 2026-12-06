@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { EcourtsApiError, fetchCaseByCnr } from "@/lib/ecourts";
+import { EcourtsApiError, fetchCaseByCnr, refreshCaseByCnr } from "@/lib/ecourts";
 
 export async function GET(req: NextRequest) {
   if (!process.env.ECOURTS_API_KEY?.trim()) {
@@ -23,8 +23,15 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const includeProvisions =
+    req.nextUrl.searchParams.get("includeProvisions") === "1";
+  const bypassCache = req.nextUrl.searchParams.get("fresh") === "1";
+
   try {
-    const normalizedCase = await fetchCaseByCnr(cnrParam);
+    const normalizedCase = await fetchCaseByCnr(cnrParam, {
+      includeProvisions,
+      bypassCache,
+    });
     return NextResponse.json({ case: normalizedCase });
   } catch (err) {
     if (err instanceof EcourtsApiError) {
@@ -35,6 +42,39 @@ export async function GET(req: NextRequest) {
     }
     return NextResponse.json(
       { error: "Unable to look up case status right now. Please try again." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  if (!process.env.ECOURTS_API_KEY?.trim()) {
+    return NextResponse.json(
+      { error: "Case lookup is not configured.", notConfigured: true },
+      { status: 503 }
+    );
+  }
+
+  try {
+    const body = (await req.json()) as { cnr?: string; action?: string };
+    const cnr = typeof body.cnr === "string" ? body.cnr.trim() : "";
+    if (!cnr || body.action !== "refresh") {
+      return NextResponse.json(
+        { error: "Invalid refresh request." },
+        { status: 400 }
+      );
+    }
+    const result = await refreshCaseByCnr(cnr);
+    return NextResponse.json(result, { status: 202 });
+  } catch (err) {
+    if (err instanceof EcourtsApiError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.status }
+      );
+    }
+    return NextResponse.json(
+      { error: "Unable to queue case refresh right now." },
       { status: 500 }
     );
   }

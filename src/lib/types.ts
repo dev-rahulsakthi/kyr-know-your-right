@@ -58,21 +58,68 @@ export interface CaseHearingEntry {
   business?: string;
 }
 
+export interface CaseOrderEntry {
+  date: string;
+  description: string;
+  kind: "Interim" | "Judgment";
+}
+
+export interface CaseProvisionDetail {
+  act: string;
+  number: string;
+  text: string;
+  note: string;
+}
+
+export interface CaseFirDetails {
+  policeStation?: string;
+  firNumber?: string;
+  year?: string;
+}
+
+export interface CaseOtherSections {
+  interlocutoryApplications: string[];
+  notices: string[];
+  processes: string[];
+  taggedMatters: string[];
+  linkCases: string[];
+  earlierCourtDetails: string[];
+  filedDocuments: string[];
+  caveatDetails: string[];
+}
+
 export interface CaseRecord {
   cnr: string;
   court: string;
   case_type: string;
+  case_type_raw?: string;
+  category?: string;
   status: string;
   stage: string;
   next_hearing: string;
   is_disposed: boolean;
   last_hearing: string;
+  filing_number?: string;
+  filing_date?: string;
+  registration_number?: string;
+  registration_date?: string;
+  first_hearing_date?: string;
+  raw_next_hearing_date?: string;
+  raw_decision_date?: string;
   petitioners: string[];
   respondents: string[];
+  petitioner_advocates?: string[];
+  respondent_advocates?: string[];
+  judges?: string[];
+  fir_details?: CaseFirDetails | null;
   acts_and_sections: string;
   provisions: CaseProvision[];
+  provision_details?: CaseProvisionDetail[];
   last_order: string;
+  orders?: CaseOrderEntry[];
   recent_hearings: CaseHearingEntry[];
+  other_sections?: CaseOtherSections;
+  date_modified?: string;
 }
 
 export interface AnswerSource {
@@ -86,6 +133,7 @@ export type TopicId =
   | "women_family"
   | "police_fir"
   | "property"
+  | "records"
   | "general";
 
 export interface SessionChat {
@@ -94,6 +142,7 @@ export interface SessionChat {
   topic: TopicId;
   messages: ChatMessage[];
   loadedCase: CaseRecord | null;
+  hiddenCaseContext?: Record<string, unknown> | null;
 }
 
 export interface ChatAttachmentMeta {
@@ -105,7 +154,10 @@ export interface ChatAttachmentMeta {
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
+  kind?: "text" | "case-card";
   text: string;
+  caseCard?: CaseRecord;
+  caseExplain?: boolean;
   attachment?: ChatAttachmentMeta;
   provider?: "groq" | "gemini" | "claude" | "demo";
   isDemo?: boolean;

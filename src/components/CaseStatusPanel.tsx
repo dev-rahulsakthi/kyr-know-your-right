@@ -16,6 +16,8 @@ import {
   startBrowserSpeechRecognition,
 } from "@/lib/speech-client";
 import { renderFormattedText } from "@/lib/format";
+import { useLanguage } from "@/components/LanguageProvider";
+import { formatHumanDate } from "@/lib/records-format";
 
 interface CaseStatusPanelProps {
   languageCode: LanguageCode;
@@ -46,6 +48,13 @@ export default function CaseStatusPanel({
   onSpeakText,
   onAskAboutCase,
 }: CaseStatusPanelProps) {
+  const { t, uiLanguage } = useLanguage();
+  const formatStatusLabel = (status: string): string => {
+    const upper = status.trim().toUpperCase();
+    if (upper === "DISPOSED") return t("results.statusDecided");
+    if (upper === "PENDING") return t("results.statusPending");
+    return t("results.statusUnknown");
+  };
   const [cnrInput, setCnrInput] = useState(loadedCase?.cnr || "");
   const [consentChecked, setConsentChecked] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -88,42 +97,25 @@ export default function CaseStatusPanel({
   };
 
   const buildSummaryText = (c: CaseRecord) => {
-    const partiesText =
-      c.petitioners.length || c.respondents.length
-        ? `${c.petitioners.join(", ") || "Petitioner"} versus ${
-            c.respondents.join(", ") || "Respondent"
-          }.`
-        : "";
-    return `Case ${c.cnr}. ${c.case_type} at ${c.court}. Status: ${formatStatusLabel(
+    return `${c.case_type} · ${c.court}. ${t("caseStatus.statusLabel")}: ${formatStatusLabel(
       c.status
-    )}. Stage: ${c.stage}. ${
-      c.is_disposed ? c.next_hearing : `Next hearing: ${c.next_hearing}`
-    }. ${partiesText} Last order: ${c.last_order}.`;
+    )}. ${t("caseStatus.stageLabel")}: ${c.stage}.`;
   };
 
   const lookupCnr = async (value: string) => {
     if (!ecourtsConfigured) {
-      setError(
-        "Case lookup is not configured. Add ECOURTS_API_KEY on the server to enable case lookups."
-      );
+      setError(t("errors.CONFIG_MISSING"));
       return;
     }
 
     if (!consentChecked) {
-      setError("Check the consent box before looking up a public court record.");
+      setError(t("errors.CONSENT_REQUIRED"));
       return;
     }
 
     const cleaned = value.trim().toUpperCase();
-    if (!cleaned) {
-      setError("Enter or speak a 16-character CNR number to continue.");
-      return;
-    }
-
-    if (!CNR_REGEX.test(cleaned)) {
-      setError(
-        "The CNR must be 16 characters: 4 letters followed by 12 digits (for example MHPU010045212024). Check the number and try again."
-      );
+    if (!cleaned || !CNR_REGEX.test(cleaned)) {
+      setError(t("caseStatus.invalidCnrError"));
       return;
     }
 
@@ -134,12 +126,10 @@ export default function CaseStatusPanel({
       const data = (await res.json()) as {
         case?: CaseRecord;
         error?: string;
+        errorType?: string;
       };
       if (!res.ok || !data.case) {
-        setError(
-          data.error ||
-            "No record matched that CNR. Verify the 16-character number on ecourts.gov.in and try again."
-        );
+        setError(t("errors.CASE_LOAD_FAILED"));
         return;
       }
 
@@ -147,9 +137,7 @@ export default function CaseStatusPanel({
       void fetchHearingPrep(data.case);
       await onSpeakText(buildSummaryText(data.case));
     } catch {
-      setError(
-        "Could not reach the case lookup service. Check your connection and try again."
-      );
+      setError(t("errors.UPSTREAM_NETWORK"));
     } finally {
       setLoading(false);
     }
@@ -164,17 +152,14 @@ export default function CaseStatusPanel({
       const res = await fetch("/api/stt", { method: "POST", body: formData });
       const data = (await res.json()) as { transcript?: string; error?: string };
       if (!res.ok || !data.transcript) {
-        setError(
-          data.error ||
-            "Could not recognize the spoken CNR. Type the 16-character CNR instead."
-        );
+        setError(t("caseStatus.invalidCnrError"));
         return;
       }
       const normalized = data.transcript.replace(/\s+/g, "").toUpperCase();
       setCnrInput(normalized);
       await lookupCnr(normalized);
     } catch {
-      setError("Voice input failed. Type the 16-character CNR instead.");
+      setError(t("caseStatus.invalidCnrError"));
     }
   };
 
@@ -202,9 +187,7 @@ export default function CaseStatusPanel({
         });
       } catch {
         setListeningCnr(false);
-        setError(
-          "Microphone access is blocked. Allow microphone permission or type the CNR."
-        );
+        setError(t("settings.micError"));
       }
     } else if (isWebSpeechSupported()) {
       const handle = startBrowserSpeechRecognition(
@@ -217,13 +200,13 @@ export default function CaseStatusPanel({
             setCnrInput(normalized);
             void lookupCnr(normalized);
           } else {
-            setError("No CNR detected. Type the 16-character CNR.");
+            setError(t("caseStatus.invalidCnrError"));
           }
         },
         (msg) => {
           setListeningCnr(false);
           setRecorderStop(null);
-          setError(msg);
+          setError(msg || t("settings.micError"));
         }
       );
       setRecorderStop(() => async () => {
@@ -233,7 +216,7 @@ export default function CaseStatusPanel({
       });
     } else {
       setListeningCnr(false);
-      setError("Voice input is unavailable in this browser. Type the CNR.");
+      setError(t("settings.micError"));
     }
   };
 
@@ -248,31 +231,27 @@ export default function CaseStatusPanel({
             />
             <div>
               <h2 className="font-heading text-[24px] font-semibold leading-snug text-[#1B1A17]">
-                Case lookup is not configured
+                {t("caseStatus.title")}
               </h2>
               <p className="mt-1 text-[16px] text-[#6B6860]">
-                Set ECOURTS_API_KEY on the server to look up public court
-                records by CNR.
+                {t("errors.CONFIG_MISSING")}
               </p>
             </div>
           </div>
         </div>
-        <p className="text-[14px] text-[#6B6860]">
-          Case data from eCourtsIndia, a non-government provider of public court
-          records. Verify on ecourts.gov.in.
-        </p>
+        <p className="text-[14px] text-[#6B6860]">{t("records.dataFromNote")}</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div lang={uiLanguage === "xx" ? "en" : uiLanguage} className="space-y-6">
       <section className="rounded-[12px] border border-[#E7E4DD] bg-white p-6">
         <h2 className="font-heading text-[24px] font-semibold leading-snug text-[#1B1A17]">
-          Look up a court case
+          {t("caseStatus.title")}
         </h2>
         <p className="mt-1 text-[14px] text-[#6B6860]">
-          16 characters, for example 4 letters followed by 12 digits
+          {t("caseStatus.cnrFormatHint")}
         </p>
 
         <form
@@ -287,7 +266,7 @@ export default function CaseStatusPanel({
               htmlFor="cnr-input"
               className="mb-1.5 block text-[14px] font-semibold text-[#1B1A17]"
             >
-              CNR number
+              {t("caseStatus.cnrLabel")}
             </label>
             <div className="flex gap-2">
               <input
@@ -295,7 +274,7 @@ export default function CaseStatusPanel({
                 type="text"
                 value={cnrInput}
                 onChange={(e) => setCnrInput(e.target.value)}
-                placeholder="MHPU010045212024"
+                placeholder={t("caseStatus.cnrPlaceholder")}
                 maxLength={16}
                 className="min-h-[48px] flex-1 rounded-[8px] border border-[#E7E4DD] bg-[#FBFAF7] px-3 text-[16px] font-medium uppercase tabular-nums text-[#1B1A17] placeholder:normal-case placeholder:text-[#6B6860] focus:border-[#1F3A8A] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2"
               />
@@ -303,7 +282,7 @@ export default function CaseStatusPanel({
                 type="button"
                 onClick={() => void handleVoiceCnr()}
                 aria-label={
-                  listeningCnr ? "Stop speaking CNR" : "Speak CNR number"
+                  listeningCnr ? t("chat.stopRecording") : t("chat.startVoice")
                 }
                 className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 ${
                   listeningCnr
@@ -327,7 +306,7 @@ export default function CaseStatusPanel({
               onChange={(e) => setConsentChecked(e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded-[4px] border-[#E7E4DD] accent-[#1F3A8A]"
             />
-            <span>I agree to look up this public court record.</span>
+            <span>{t("records.consentLabel")}</span>
           </label>
 
           <button
@@ -335,7 +314,7 @@ export default function CaseStatusPanel({
             disabled={loading || !consentChecked}
             className="min-h-[48px] w-full rounded-[8px] bg-[#1F3A8A] px-4 text-[16px] font-semibold text-white transition-colors duration-150 hover:bg-[#172D6B] active:bg-[#132559] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:opacity-45"
           >
-            {loading ? "Looking up case..." : "Look up case"}
+            {loading ? t("caseStatus.lookingUp") : t("caseStatus.lookupBtn")}
           </button>
         </form>
 
@@ -351,14 +330,13 @@ export default function CaseStatusPanel({
               className="flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-[8px] border border-[#B42318] bg-white px-3 text-[14px] font-semibold text-[#B42318] hover:bg-[#FDECEA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
             >
               <RefreshCw className="h-5 w-5" strokeWidth={1.75} />
-              <span>Retry</span>
+              <span>{t("chat.retry")}</span>
             </button>
           </div>
         )}
 
         <p className="mt-4 text-[14px] text-[#6B6860]">
-          Case data from eCourtsIndia, a non-government provider of public court
-          records. Verify on ecourts.gov.in.
+          {t("records.dataFromNote")}
         </p>
       </section>
 
@@ -391,14 +369,14 @@ export default function CaseStatusPanel({
               className="flex min-h-[44px] items-center gap-2 rounded-[8px] border border-[#E7E4DD] bg-white px-3 text-[14px] font-semibold text-[#1B1A17] transition-colors duration-150 hover:bg-[#FBFAF7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2"
             >
               <Volume2 className="h-5 w-5" strokeWidth={1.75} />
-              <span>Listen</span>
+              <span>{t("chat.listen")}</span>
             </button>
           </div>
 
           <dl className="divide-y divide-[#E7E4DD] text-[16px]">
             <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
               <dt className="text-[14px] font-semibold text-[#6B6860]">
-                Court
+                {t("caseStatus.courtLabel")}
               </dt>
               <dd className="sm:col-span-2 text-[#1B1A17]">
                 {loadedCase.court}
@@ -406,7 +384,7 @@ export default function CaseStatusPanel({
             </div>
             <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
               <dt className="text-[14px] font-semibold text-[#6B6860]">
-                Case type
+                {t("caseStatus.caseTypeLabel")}
               </dt>
               <dd className="sm:col-span-2 text-[#1B1A17]">
                 {loadedCase.case_type}
@@ -414,7 +392,7 @@ export default function CaseStatusPanel({
             </div>
             <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
               <dt className="text-[14px] font-semibold text-[#6B6860]">
-                Stage
+                {t("caseStatus.stageLabel")}
               </dt>
               <dd className="sm:col-span-2 font-semibold text-[#1B1A17]">
                 {loadedCase.stage}
@@ -422,63 +400,55 @@ export default function CaseStatusPanel({
             </div>
             <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
               <dt className="text-[14px] font-semibold text-[#6B6860]">
-                {loadedCase.is_disposed ? "Disposed on" : "Next hearing"}
+                {loadedCase.is_disposed
+                  ? t("caseCard.decidedOn")
+                  : t("caseStatus.nextHearingLabel")}
               </dt>
               <dd className="sm:col-span-2 font-semibold tabular-nums text-[#1F3A8A]">
-                {loadedCase.next_hearing}
+                {formatHumanDate(loadedCase.next_hearing, uiLanguage)}
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
               <dt className="text-[14px] font-semibold text-[#6B6860]">
-                Parties
+                {t("caseStatus.partiesLabel")}
               </dt>
               <dd className="sm:col-span-2 space-y-1 text-[14px] text-[#1B1A17]">
                 <div>
-                  <span className="font-semibold">Petitioners:</span>{" "}
-                  {loadedCase.petitioners.join(", ") || "Not listed"}
+                  <span className="font-semibold">
+                    {t("caseCard.petitionersLabel")}
+                  </span>{" "}
+                  {loadedCase.petitioners.join(", ") || t("caseCard.notAvailable")}
                 </div>
                 <div>
-                  <span className="font-semibold">Respondents:</span>{" "}
-                  {loadedCase.respondents.join(", ") || "Not listed"}
+                  <span className="font-semibold">
+                    {t("caseCard.respondentsLabel")}
+                  </span>{" "}
+                  {loadedCase.respondents.join(", ") || t("caseCard.notAvailable")}
                 </div>
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
               <dt className="text-[14px] font-semibold text-[#6B6860]">
-                Sections cited
+                {t("caseStatus.sectionsLabel")}
               </dt>
               <dd className="sm:col-span-2 text-[14px] text-[#1B1A17]">
                 {loadedCase.acts_and_sections}
               </dd>
             </div>
-            <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
-              <dt className="text-[14px] font-semibold text-[#6B6860]">
-                Last order
-              </dt>
-              <dd className="sm:col-span-2 text-[14px] text-[#1B1A17]">
-                {loadedCase.last_order}
-              </dd>
-            </div>
           </dl>
 
-          <div className="rounded-[8px] border border-[#E7E4DD] bg-[#FBFAF7] p-4">
-            <h4 className="text-[16px] font-semibold text-[#1B1A17]">
-              What to expect at this stage
-            </h4>
-            <p className="mt-1 text-[14px] text-[#1B1A17] whitespace-pre-line">
-              {loadingPrep
-                ? "Preparing stage summary..."
-                : renderFormattedText(
-                    hearingPrep ||
-                      `Current stage: ${loadedCase.stage}. Select "Ask about this case" below for more details.`
-                  )}
-            </p>
-          </div>
+          {hearingPrep && (
+            <div className="rounded-[8px] border border-[#E7E4DD] bg-[#FBFAF7] p-4">
+              <p className="text-[14px] text-[#1B1A17] whitespace-pre-line">
+                {renderFormattedText(hearingPrep)}
+              </p>
+            </div>
+          )}
 
           {loadedCase.recent_hearings.length > 0 && (
             <div className="pt-2">
               <h4 className="text-[16px] font-semibold text-[#1B1A17]">
-                Recent hearing history
+                {t("caseStatus.recentHearingsLabel")}
               </h4>
               <ol className="mt-3 space-y-3 border-l-2 border-[#E7E4DD] pl-4">
                 {loadedCase.recent_hearings.map((h, idx) => (
@@ -488,10 +458,14 @@ export default function CaseStatusPanel({
                       aria-hidden="true"
                     />
                     <div className="text-[14px] font-semibold tabular-nums text-[#6B6860]">
-                      {h.date || "Date not listed"}
+                      {h.date
+                        ? formatHumanDate(h.date, uiLanguage, {
+                            includeRelative: false,
+                          })
+                        : t("caseCard.notRecorded")}
                     </div>
                     <div className="text-[14px] font-medium text-[#1B1A17]">
-                      {h.purpose || "Hearing recorded"}
+                      {h.purpose || t("caseCard.notSpecified")}
                     </div>
                     {h.business && (
                       <div className="text-[14px] text-[#6B6860]">
@@ -510,7 +484,7 @@ export default function CaseStatusPanel({
             className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] bg-[#1F3A8A] px-4 text-[16px] font-semibold text-white transition-colors duration-150 hover:bg-[#172D6B] active:bg-[#132559] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2"
           >
             <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
-            <span>Ask about this case</span>
+            <span>{t("caseStatus.askAboutCaseBtn")}</span>
           </button>
         </section>
       )}

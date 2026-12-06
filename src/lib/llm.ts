@@ -231,7 +231,7 @@ async function callGeminiWithRetries(
 }
 
 export async function generateAnswer({
-  system,
+  system: rawSystem,
   context,
   question,
   lang,
@@ -247,6 +247,8 @@ export async function generateAnswer({
   const isBinaryAttachment = Boolean(
     attachment && attachment.mimeType !== "text/plain"
   );
+
+  const system = `${rawSystem} If the user only sends a greeting (hi, hello, namaste) or an unclear message with no legal question, reply in 1-2 short sentences asking what legal problem they want to understand and mention free legal aid NALSA 15100.`;
 
   let effectiveContext = context;
   if (attachment && attachment.mimeType === "text/plain") {

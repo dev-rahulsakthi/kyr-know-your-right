@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LanguageCode } from "@/lib/types";
+import { CONFIRMED_BULBUL_V3_SPEAKER_SET } from "@/lib/voices";
 
 const SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech";
 const MAX_CHARS = 2500;
@@ -60,10 +61,16 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       text?: string;
       target_language_code?: LanguageCode;
+      speaker?: string;
     };
 
     const text = body.text?.trim() || "";
     const targetLanguageCode: LanguageCode = body.target_language_code || "en-IN";
+    const requestedSpeaker =
+      typeof body.speaker === "string" ? body.speaker.trim().toLowerCase() : "";
+    const speaker = CONFIRMED_BULBUL_V3_SPEAKER_SET.has(requestedSpeaker)
+      ? requestedSpeaker
+      : "shubh";
 
     if (!text) {
       return NextResponse.json(
@@ -86,7 +93,7 @@ export async function POST(req: NextRequest) {
           text: chunk,
           target_language_code: targetLanguageCode,
           model: "bulbul:v3",
-          speaker: "shubh",
+          speaker,
         }),
       });
 

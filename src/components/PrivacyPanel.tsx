@@ -2,14 +2,20 @@
 
 import React from "react";
 import { Lock, Scale, ShieldCheck, Trash2 } from "lucide-react";
+import { useLanguage } from "@/components/LanguageProvider";
 
 interface PrivacyPanelProps {
   onClearSession?: () => void;
 }
 
 export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
+  const { t, uiLanguage } = useLanguage();
+
   return (
-    <div className="space-y-6">
+    <div
+      lang={uiLanguage === "xx" ? "en" : uiLanguage}
+      className="space-y-6"
+    >
       <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8EDF9] text-[#1F3A8A]">
@@ -17,12 +23,9 @@ export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
           </span>
           <div>
             <h2 className="text-[22px] font-bold tracking-tight text-[#0F172A]">
-              Privacy and data handling
+              {t("privacy.title")}
             </h2>
-            <p className="text-[14px] text-[#475569]">
-              Designed around the Digital Personal Data Protection (DPDP) Act,
-              2023.
-            </p>
+            <p className="text-[14px] text-[#475569]">{t("privacy.subtitle")}</p>
           </div>
         </div>
 
@@ -34,31 +37,51 @@ export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
             />
             <div>
               <h3 className="font-semibold text-[#0F172A]">
-                No permanent storage
+                {t("privacy.noStorageTitle")}
               </h3>
               <p className="mt-0.5 text-[14px]">
-                Audio recordings, voice transcripts, chat messages, and 16-digit
-                CNR numbers are never saved to a database or user profile.
+                {t("privacy.noStorageBody")}
               </p>
             </div>
           </div>
 
           <div className="flex gap-3 py-3.5">
-            <Trash2
+            <ShieldCheck
               className="mt-0.5 h-5 w-5 shrink-0 text-[#1F3A8A]"
               strokeWidth={1.75}
             />
             <div>
               <h3 className="font-semibold text-[#0F172A]">
-                Session-only memory
+                {t("privacy.aiPrivacyTitle")}
               </h3>
               <p className="mt-0.5 text-[14px]">
-                Your recent chats stay only in your browser tab&apos;s memory.
-                Closing the tab or clicking{" "}
-                <span className="font-medium text-[#0F172A]">
-                  Clear my data
-                </span>{" "}
-                wipes everything immediately.
+                {t("privacy.aiPrivacyBody")}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-3 py-3.5">
+            <Lock
+              className="mt-0.5 h-5 w-5 shrink-0 text-[#1F3A8A]"
+              strokeWidth={1.75}
+            />
+            <div>
+              <h3 className="font-semibold text-[#0F172A]">
+                {t("privacy.localPrefsTitle")}
+              </h3>
+              <p className="mt-0.5 text-[14px]">
+                {t("privacy.localPrefsBody")}
+              </p>
+              <p className="mt-1.5 text-[14px]">
+                <a
+                  href="https://ecourtsindia.com/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#1F3A8A] underline hover:text-[#172D6B]"
+                >
+                  {t("records.ecourtsPrivacyLinkLabel")}
+                </a>
+                .
               </p>
             </div>
           </div>
@@ -72,7 +95,7 @@ export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
               className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#FAFAF9] px-4 text-[14px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#FDECEA] hover:text-[#B42318] hover:ring-red-900/15"
             >
               <Trash2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-              <span>Clear current session data</span>
+              <span>{t("privacy.clearSessionBtn")}</span>
             </button>
           </div>
         )}
@@ -84,23 +107,13 @@ export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
             <Scale className="h-5 w-5" strokeWidth={1.75} />
           </span>
           <h2 className="text-[22px] font-bold tracking-tight text-[#0F172A]">
-            About KYR (Know Your Right)
+            {t("privacy.aboutTitle")}
           </h2>
         </div>
 
-        <div className="mt-4 space-y-3 text-[14px] leading-[1.6] text-[#475569]">
-          <p>
-            KYR provides plain-language legal information in Indian languages to
-            help citizens understand their rights and next steps. It is an
-            informational assistant and does not replace a qualified advocate or
-            formal legal advice.
-          </p>
-          <p className="font-semibold text-[#0F172A]">Built by Kural Labs.</p>
-          <p>
-            Voice recognition and speech by Sarvam, legal explanations by
-            Gemini, and case lookup powered by eCourtsIndia.
-          </p>
-        </div>
+        <p className="mt-4 text-[14px] leading-[1.6] text-[#475569]">
+          {t("privacy.aboutBody")}
+        </p>
       </section>
     </div>
   );

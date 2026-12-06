@@ -1,12 +1,27 @@
-import { CaseHearingEntry, CaseProvision, CaseRecord } from "./types";
+import {
+  CaseFirDetails,
+  CaseHearingEntry,
+  CaseOrderEntry,
+  CaseOtherSections,
+  CaseProvision,
+  CaseProvisionDetail,
+  CaseRecord,
+} from "./types";
+import { normalizeRawCaseType } from "./records-format";
 
 const ECOURTS_BASE_URL = "https://webapi.ecourtsindia.com";
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const REFRESH_IDEMPOTENCY_MS = 15 * 1000; // 15 seconds
 const CNR_REGEX = /^[A-Z]{4}[0-9]{12}$/;
 const INLINE_CNR_REGEX = /\b([A-Za-z]{4}[0-9]{12})\b/;
 
 // In-memory 10-minute cache for CNR lookups (never written to disk or logged)
 const caseCache = new Map<string, { data: CaseRecord; expiresAt: number }>();
+const provisionsCache = new Map<
+  string,
+  { data: CaseProvisionDetail[]; expiresAt: number }
+>();
+const lastRefreshByCnr = new Map<string, number>();
 
 export function normalizeCnr(raw: string): string {
   return raw.trim().toUpperCase();
@@ -92,57 +107,109 @@ function extractProvisions(rawProvisions: unknown): CaseProvision[] {
   return results;
 }
 
-function extractLastOrder(
+function extractAllOrders(
   judgmentOrders: unknown,
   interimOrders: unknown
-): string {
-  const combined: Array<{ orderDate: string; description: string }> = [];
+): CaseOrderEntry[] {
+  const combined: CaseOrderEntry[] = [];
 
-  const collect = (arr: unknown) => {
+  const collect = (arr: unknown, kind: "Interim" | "Judgment") => {
     if (!Array.isArray(arr)) return;
     for (const item of arr) {
       if (!item || typeof item !== "object") continue;
       const obj = item as Record<string, unknown>;
-      const orderDate = String(obj.orderDate || obj.date || "").trim();
+      const date = String(obj.orderDate || obj.date || "").trim();
       const description = String(
-        obj.description || obj.orderDetails || obj.orderType || obj.summary || "Order recorded"
+        obj.description ||
+          obj.orderDetails ||
+          obj.orderType ||
+          obj.summary ||
+          "Order recorded"
       ).trim();
-      if (orderDate || description) {
-        combined.push({ orderDate, description });
+      if (date || description) {
+        combined.push({ date, description, kind });
       }
     }
   };
 
-  collect(judgmentOrders);
-  collect(interimOrders);
-
-  if (combined.length === 0) {
-    return "No order details available";
-  }
+  collect(judgmentOrders, "Judgment");
+  collect(interimOrders, "Interim");
 
   combined.sort((a, b) => {
-    const ta = Date.parse(a.orderDate) || 0;
-    const tb = Date.parse(b.orderDate) || 0;
+    const ta = Date.parse(a.date) || 0;
+    const tb = Date.parse(b.date) || 0;
     return tb - ta;
   });
 
+  return combined;
+}
+
+function summarizeArrayItems(arr: unknown): string[] {
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      if (item && typeof item === "object") {
+        const obj = item as Record<string, unknown>;
+        const parts = Object.entries(obj)
+          .filter(
+            ([k, v]) =>
+              v !== null &&
+              v !== undefined &&
+              String(v).trim() !== "" &&
+              !/url|pdf|link/i.test(k)
+          )
+          .map(([k, v]) => `${k}: ${String(v).trim()}`);
+        return parts.join(" · ");
+      }
+      return "";
+    })
+    .filter(Boolean);
+}
+
+function extractFirDetails(raw: unknown): CaseFirDetails | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const policeStation = String(obj.policeStation || "").trim() || undefined;
+  const firNumber =
+    String(obj.firNumber || obj.caseNumber || "").trim() || undefined;
+  const year = String(obj.year || "").trim() || undefined;
+  if (!policeStation && !firNumber && !year) return null;
+  return { policeStation, firNumber, year };
+}
+
+function extractLastOrder(
+  judgmentOrders: unknown,
+  interimOrders: unknown
+): string {
+  const combined = extractAllOrders(judgmentOrders, interimOrders);
+  if (combined.length === 0) {
+    return "No order details available";
+  }
   const latest = combined[0];
-  return latest.orderDate
-    ? `${latest.orderDate}: ${latest.description}`
+  return latest.date
+    ? `${latest.date}: ${latest.description}`
     : latest.description;
 }
 
 function extractRecentHearings(history: unknown): CaseHearingEntry[] {
   if (!Array.isArray(history)) return [];
-  const mapped: CaseHearingEntry[] = history
-    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+  return history
+    .filter((item): item is Record<string, unknown> =>
+      Boolean(item && typeof item === "object")
+    )
     .map((obj) => ({
       date: String(obj.hearingDate || obj.date || "").trim(),
-      purpose: String(obj.purposeOfHearing || obj.purpose || obj.stage || "").trim(),
-      business: String(obj.businessOnDate || obj.business || "").trim() || undefined,
+      purpose: String(
+        obj.purposeOfListing ||
+          obj.purposeOfHearing ||
+          obj.purpose ||
+          obj.stage ||
+          ""
+      ).trim(),
+      business:
+        String(obj.businessOnDate || obj.business || "").trim() || undefined,
     }));
-
-  return mapped.slice(-5);
 }
 
 function mapEcourtsError(status: number, bodyText: string): EcourtsApiError {
@@ -183,7 +250,258 @@ function mapEcourtsError(status: number, bodyText: string): EcourtsApiError {
   );
 }
 
-export async function fetchCaseByCnr(rawCnr: string): Promise<CaseRecord> {
+export function normalizeCaseDetailResponse(
+  rawCnr: string,
+  json: unknown
+): CaseRecord {
+  const cnr = normalizeCnr(rawCnr);
+  const root = (json && typeof json === "object" ? json : {}) as {
+    data?: {
+      courtCaseData?: Record<string, unknown>;
+      entityInfo?: Record<string, unknown>;
+      descriptions?: {
+        enumLookup?: {
+          caseType?: Record<string, string>;
+          caseCategory?: Record<string, string>;
+          courtCode?: Record<string, string>;
+        };
+      };
+    };
+  };
+
+  const ccd = root?.data?.courtCaseData;
+  if (!ccd) {
+    throw new EcourtsApiError("Case not found for this CNR number.", 404);
+  }
+
+  const enumLookup = root?.data?.descriptions?.enumLookup;
+  const caseTypeKey =
+    ccd.caseType !== undefined && ccd.caseType !== null
+      ? String(ccd.caseType)
+      : "";
+  const rawTypeText = String(
+    ccd.caseTypeRaw || ccd.caseTypeName || caseTypeKey || ""
+  ).trim();
+  const mappedCaseType =
+    caseTypeKey && enumLookup?.caseType?.[caseTypeKey]
+      ? enumLookup.caseType[caseTypeKey].trim()
+      : "";
+  const validMapped =
+    mappedCaseType && !/^unrecognized/i.test(mappedCaseType)
+      ? mappedCaseType
+      : "";
+  const case_type = validMapped || (rawTypeText ? normalizeRawCaseType(rawTypeText) : "Not specified");
+  const case_type_raw = !validMapped && rawTypeText ? rawTypeText : undefined;
+
+  const catKey =
+    ccd.caseCategory !== undefined && ccd.caseCategory !== null
+      ? String(ccd.caseCategory)
+      : "";
+  const category =
+    (catKey && enumLookup?.caseCategory?.[catKey]) || catKey || undefined;
+
+  const status = String(ccd.caseStatus || "Unknown").trim();
+  const is_disposed = status.toUpperCase() === "DISPOSED";
+  const decisionDate = String(ccd.decisionDate || "").trim();
+  const rawNextHearing = String(ccd.nextHearingDate || "").trim();
+  const next_hearing = is_disposed
+    ? decisionDate
+      ? `Disposed on ${decisionDate} (no upcoming hearing)`
+      : "Disposed (no upcoming hearing)"
+    : rawNextHearing || "Not scheduled";
+
+  const provisions = extractProvisions(ccd.provisions);
+  const orders = extractAllOrders(ccd.judgmentOrders, ccd.interimOrders);
+  const other_sections: CaseOtherSections = {
+    interlocutoryApplications: summarizeArrayItems(ccd.interlocutoryApplications),
+    notices: summarizeArrayItems(ccd.notices),
+    processes: summarizeArrayItems(ccd.processes),
+    taggedMatters: summarizeArrayItems(ccd.taggedMatters),
+    linkCases: summarizeArrayItems(ccd.linkCases),
+    earlierCourtDetails: summarizeArrayItems(ccd.earlierCourtDetails),
+    filedDocuments: summarizeArrayItems(ccd.filedDocuments),
+    caveatDetails: summarizeArrayItems(ccd.caveatDetails),
+  };
+
+  return {
+    cnr,
+    court: String(ccd.courtName || "Not specified").trim(),
+    case_type,
+    case_type_raw,
+    category,
+    status,
+    stage: String(ccd.purpose || "Not specified").trim(),
+    next_hearing,
+    is_disposed,
+    last_hearing: String(ccd.lastHearingDate || "Not available").trim(),
+    filing_number: String(ccd.filingNumber || "").trim() || undefined,
+    filing_date: String(ccd.filingDate || "").trim() || undefined,
+    registration_number:
+      String(ccd.registrationNumber || "").trim() || undefined,
+    registration_date: String(ccd.registrationDate || "").trim() || undefined,
+    first_hearing_date: String(ccd.firstHearingDate || "").trim() || undefined,
+    raw_next_hearing_date: rawNextHearing || undefined,
+    raw_decision_date: decisionDate || undefined,
+    petitioners: toStringArray(ccd.petitioners),
+    respondents: toStringArray(ccd.respondents),
+    petitioner_advocates: toStringArray(ccd.petitionerAdvocates),
+    respondent_advocates: toStringArray(ccd.respondentAdvocates),
+    judges: toStringArray(ccd.judges),
+    fir_details: extractFirDetails(ccd.firDetails),
+    acts_and_sections: formatActsAndSections(ccd.actsAndSections, provisions),
+    provisions,
+    last_order: extractLastOrder(ccd.judgmentOrders, ccd.interimOrders),
+    orders,
+    recent_hearings: extractRecentHearings(ccd.historyOfCaseHearings),
+    other_sections,
+    date_modified:
+      String(root?.data?.entityInfo?.dateModified || "").trim() || undefined,
+  };
+}
+
+export async function fetchCaseProvisions(
+  rawCnr: string,
+  maxSections = 3,
+  fetcher: typeof fetch = fetch
+): Promise<CaseProvisionDetail[]> {
+  const cnr = normalizeCnr(rawCnr);
+  if (!isValidCnr(cnr)) return [];
+
+  const cached = provisionsCache.get(cnr);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data.slice(0, maxSections);
+  }
+
+  const apiKey = process.env.ECOURTS_API_KEY?.trim();
+  if (!apiKey) return [];
+
+  try {
+    const res = await fetcher(
+      `${ECOURTS_BASE_URL}/api/partner/case/${encodeURIComponent(cnr)}/provisions`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(12_000),
+      }
+    );
+    if (!res.ok) return [];
+    const json = (await res.json()) as {
+      data?: {
+        provisions?: Array<{
+          act_as_written?: string;
+          number?: string;
+          section?: {
+            act?: { title?: string };
+            text?: string;
+            summary?: string;
+            offence?: {
+              cognizable?: string;
+              bailable?: string;
+              punishment?: string;
+            };
+          };
+        }>;
+      };
+    };
+    const items = Array.isArray(json?.data?.provisions)
+      ? json.data.provisions
+      : [];
+    const mapped: CaseProvisionDetail[] = items
+      .slice(0, maxSections)
+      .map((p) => {
+        const sec = p.section;
+        const off = sec?.offence;
+        const offParts = [
+          off?.cognizable,
+          off?.bailable,
+          off?.punishment,
+        ].filter(Boolean);
+        return {
+          act:
+            String(sec?.act?.title || p.act_as_written || "").trim() || "Act",
+          number: String(p.number || "").trim(),
+          text: String(sec?.text || sec?.summary || "").trim(),
+          note: offParts.join(" · "),
+        };
+      })
+      .filter((x) => x.act || x.number || x.text);
+
+    provisionsCache.set(cnr, {
+      data: mapped,
+      expiresAt: Date.now() + CACHE_TTL_MS,
+    });
+    return mapped;
+  } catch {
+    return [];
+  }
+}
+
+export async function refreshCaseByCnr(
+  rawCnr: string,
+  fetcher: typeof fetch = fetch
+): Promise<{ status: string; message: string; estimatedTime: string }> {
+  const cnr = normalizeCnr(rawCnr);
+  if (!isValidCnr(cnr)) {
+    throw new EcourtsApiError(
+      "The CNR must be 16 characters: 4 letters followed by 12 digits.",
+      400
+    );
+  }
+
+  const apiKey = process.env.ECOURTS_API_KEY?.trim();
+  if (!apiKey) {
+    throw new EcourtsApiError(
+      "Case lookup is not configured.",
+      503
+    );
+  }
+
+  const last = lastRefreshByCnr.get(cnr) || 0;
+  if (Date.now() - last < REFRESH_IDEMPOTENCY_MS) {
+    return {
+      status: "QUEUED",
+      message: "Refresh already requested in the last 15 seconds.",
+      estimatedTime: "5-10 seconds",
+    };
+  }
+
+  const res = await fetcher(
+    `${ECOURTS_BASE_URL}/api/partner/case/${encodeURIComponent(cnr)}/refresh`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw mapEcourtsError(res.status, text);
+  }
+
+  lastRefreshByCnr.set(cnr, Date.now());
+  caseCache.delete(cnr);
+
+  const json = (await res.json()) as {
+    data?: { status?: string; message?: string; estimatedTime?: string };
+  };
+  return {
+    status: String(json?.data?.status || "QUEUED"),
+    message: String(json?.data?.message || "Case refresh request queued"),
+    estimatedTime: String(json?.data?.estimatedTime || "5-10 seconds"),
+  };
+}
+
+export async function fetchCaseByCnr(
+  rawCnr: string,
+  opts?: { bypassCache?: boolean; includeProvisions?: boolean }
+): Promise<CaseRecord> {
   const apiKey = process.env.ECOURTS_API_KEY?.trim();
   if (!apiKey) {
     throw new EcourtsApiError("Case lookup is not configured.", 503);
@@ -197,9 +515,14 @@ export async function fetchCaseByCnr(rawCnr: string): Promise<CaseRecord> {
     );
   }
 
-  const cached = caseCache.get(cnr);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.data;
+  if (!opts?.bypassCache) {
+    const cached = caseCache.get(cnr);
+    if (cached && cached.expiresAt > Date.now()) {
+      if (opts?.includeProvisions && !cached.data.provision_details) {
+        cached.data.provision_details = await fetchCaseProvisions(cnr, 3);
+      }
+      return cached.data;
+    }
   }
 
   const response = await fetch(
@@ -210,6 +533,7 @@ export async function fetchCaseByCnr(rawCnr: string): Promise<CaseRecord> {
         Authorization: `Bearer ${apiKey}`,
         Accept: "application/json",
       },
+      signal: AbortSignal.timeout(15_000),
     }
   );
 
@@ -218,58 +542,12 @@ export async function fetchCaseByCnr(rawCnr: string): Promise<CaseRecord> {
     throw mapEcourtsError(response.status, text);
   }
 
-  const json = (await response.json()) as {
-    data?: {
-      courtCaseData?: Record<string, unknown>;
-      descriptions?: {
-        enumLookup?: {
-          caseType?: Record<string, string>;
-        };
-      };
-    };
-  };
+  const json = await response.json();
+  const normalized = normalizeCaseDetailResponse(cnr, json);
 
-  const ccd = json?.data?.courtCaseData;
-  if (!ccd) {
-    throw new EcourtsApiError(
-      "Case not found for this CNR number.",
-      404
-    );
+  if (opts?.includeProvisions) {
+    normalized.provision_details = await fetchCaseProvisions(cnr, 3);
   }
-
-  const caseTypeKey = ccd.caseType !== undefined && ccd.caseType !== null ? String(ccd.caseType) : "";
-  const caseTypeLookup = json?.data?.descriptions?.enumLookup?.caseType;
-  const case_type =
-    (caseTypeKey && caseTypeLookup?.[caseTypeKey]) ||
-    String(ccd.caseTypeRaw || caseTypeKey || "Not specified");
-
-  const status = String(ccd.caseStatus || "Unknown").trim();
-  const is_disposed = status.toUpperCase() === "DISPOSED";
-  const decisionDate = String(ccd.decisionDate || "").trim();
-  const next_hearing = is_disposed
-    ? decisionDate
-      ? `Disposed on ${decisionDate} (no upcoming hearing)`
-      : "Disposed (no upcoming hearing)"
-    : String(ccd.nextHearingDate || "Not scheduled").trim();
-
-  const provisions = extractProvisions(ccd.provisions);
-
-  const normalized: CaseRecord = {
-    cnr,
-    court: String(ccd.courtName || "Not specified").trim(),
-    case_type,
-    status,
-    stage: String(ccd.purpose || "Not specified").trim(),
-    next_hearing,
-    is_disposed,
-    last_hearing: String(ccd.lastHearingDate || "Not available").trim(),
-    petitioners: toStringArray(ccd.petitioners),
-    respondents: toStringArray(ccd.respondents),
-    acts_and_sections: formatActsAndSections(ccd.actsAndSections, provisions),
-    provisions,
-    last_order: extractLastOrder(ccd.judgmentOrders, ccd.interimOrders),
-    recent_hearings: extractRecentHearings(ccd.historyOfCaseHearings),
-  };
 
   caseCache.set(cnr, {
     data: normalized,
@@ -378,6 +656,7 @@ const TOPIC_SEARCH_HINTS: Record<string, string> = {
   women_family: "Protection of Women from Domestic Violence Act harassment",
   police_fir: "BNSS Section 173 FIR police complaint",
   property: "property land civil suit possession",
+  records: "BNSS FIR complaint summons warrant court record",
   general: "",
 };
 

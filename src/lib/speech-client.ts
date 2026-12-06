@@ -1,11 +1,55 @@
 import { LanguageCode } from "./types";
+import { getCapabilities } from "./capabilities";
+import { VoiceGender } from "./settings";
+import {
+  SAMPLE_SENTENCES,
+  getSarvamSpeakerForGender,
+  pickBrowserVoice,
+} from "./voices";
 
 let currentAudio: HTMLAudioElement | null = null;
 let playbackCancelled = false;
+let audioUnlocked = false;
+const sampleAudioCache = new Map<string, string[]>();
 
 export interface SpeakResult {
   usedFallback: boolean;
+  permanentFallback?: boolean;
   noDeviceVoice?: boolean;
+  playbackBlocked?: boolean;
+  genderMismatch?: boolean;
+}
+
+const pinnedBrowserVoiceUris = new Map<string, string>();
+
+/**
+ * Unlocks audio playback on Safari/iOS by playing a silent 1-sample buffer inside a user gesture.
+ */
+export function unlockAudioPlayback(): void {
+  if (audioUnlocked || typeof window === "undefined") return;
+  audioUnlocked = true;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (AudioCtx) {
+      const ctx = new AudioCtx();
+      if (ctx.state === "suspended") {
+        void ctx.resume().catch(() => {});
+      }
+      const buffer = ctx.createBuffer(1, 1, 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+      setTimeout(() => {
+        void ctx.close().catch(() => {});
+      }, 200);
+    }
+  } catch {
+    // ignore unlock errors
+  }
 }
 
 export function stopSpeaking(): void {
@@ -13,74 +57,142 @@ export function stopSpeaking(): void {
   if (currentAudio) {
     currentAudio.pause();
     currentAudio.currentTime = 0;
-    currentAudio = null;
   }
-  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+  if (getCapabilities().speechSynthesis) {
     window.speechSynthesis.cancel();
   }
 }
 
-async function playSingleBase64Wav(base64: string): Promise<void> {
+function getReusableAudioElement(): HTMLAudioElement {
+  if (!currentAudio) {
+    currentAudio = new Audio();
+  }
+  return currentAudio;
+}
+
+function base64ToWavBlobUrl(base64: string): string {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const blob = new Blob([bytes], { type: "audio/wav" });
+  return URL.createObjectURL(blob);
+}
+
+async function playSingleBase64Wav(
+  base64: string
+): Promise<{ blocked: boolean }> {
   return new Promise((resolve) => {
     if (playbackCancelled) {
-      resolve();
+      resolve({ blocked: false });
       return;
     }
-    const audio = new Audio(`data:audio/wav;base64,${base64}`);
-    currentAudio = audio;
+    const audio = getReusableAudioElement();
+    const objectUrl = base64ToWavBlobUrl(base64);
+    const cleanup = () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+    audio.src = objectUrl;
+    audio.load();
     audio.onended = () => {
-      currentAudio = null;
-      resolve();
+      cleanup();
+      resolve({ blocked: false });
     };
     audio.onerror = () => {
-      currentAudio = null;
-      resolve();
+      cleanup();
+      resolve({ blocked: false });
     };
-    audio.play().catch(() => {
-      currentAudio = null;
-      resolve();
-    });
+    audio
+      .play()
+      .then(() => {
+        // playing normally; onended will resolve
+      })
+      .catch(() => {
+        cleanup();
+        resolve({ blocked: true });
+      });
   });
 }
 
-export function speakWithBrowser(
-  text: string,
-  languageCode: LanguageCode
-): Promise<{ noDeviceVoice: boolean }> {
-  return new Promise((resolve) => {
-    if (
-      typeof window === "undefined" ||
-      !("speechSynthesis" in window) ||
-      playbackCancelled
-    ) {
-      resolve({ noDeviceVoice: true });
-      return;
-    }
+async function waitForVoices(timeoutMs = 500): Promise<SpeechSynthesisVoice[]> {
+  const existing = window.speechSynthesis.getVoices();
+  if (existing.length > 0) return existing;
 
-    const voices = window.speechSynthesis.getVoices();
-    const langPrefix = languageCode.split("-")[0].toLowerCase();
-    if (voices.length > 0) {
-      const hasMatch = voices.some(
-        (v) =>
-          v.lang.toLowerCase() === languageCode.toLowerCase() ||
-          v.lang.toLowerCase().startsWith(`${langPrefix}-`) ||
-          v.lang.toLowerCase() === langPrefix
-      );
-      if (!hasMatch) {
-        resolve({ noDeviceVoice: true });
-        return;
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      window.speechSynthesis.removeEventListener?.("voiceschanged", onChange);
+      resolve(window.speechSynthesis.getVoices());
+    };
+    const onChange = () => finish();
+    const timer = setTimeout(finish, timeoutMs);
+    window.speechSynthesis.addEventListener?.("voiceschanged", onChange);
+  });
+}
+
+export async function speakWithBrowser(
+  text: string,
+  languageCode: LanguageCode,
+  gender: VoiceGender = "female"
+): Promise<{ noDeviceVoice: boolean; genderMismatch: boolean }> {
+  if (!getCapabilities().speechSynthesis || playbackCancelled) {
+    return { noDeviceVoice: true, genderMismatch: false };
+  }
+
+  const existingVoices = window.speechSynthesis.getVoices();
+  const voices =
+    existingVoices.length > 0 ? existingVoices : await waitForVoices(1500);
+  let matchedVoice: SpeechSynthesisVoice | undefined;
+  let genderMismatch = false;
+
+  if (voices.length > 0) {
+    const cacheKey = `${languageCode}:${gender}`;
+    const pinnedUri = pinnedBrowserVoiceUris.get(cacheKey);
+    const pinnedVoice = pinnedUri
+      ? voices.find((v) => v.voiceURI === pinnedUri)
+      : undefined;
+
+    if (pinnedVoice) {
+      matchedVoice = pinnedVoice;
+    } else {
+      const picked = pickBrowserVoice(voices, languageCode, gender);
+      if (!picked.hasLanguageVoice) {
+        return { noDeviceVoice: true, genderMismatch: false };
+      }
+      matchedVoice = picked.voice;
+      genderMismatch = !picked.genderMatched;
+      if (matchedVoice?.voiceURI) {
+        pinnedBrowserVoiceUris.set(cacheKey, matchedVoice.voiceURI);
       }
     }
+  }
 
+  return new Promise((resolve) => {
+    if (playbackCancelled) {
+      resolve({ noDeviceVoice: false, genderMismatch });
+      return;
+    }
     const cleaned = text
       .replace(/^\[DEMO MODE\]\s*/i, "")
       .replace(/\*\*/g, "")
       .trim();
     const utterance = new SpeechSynthesisUtterance(cleaned);
     utterance.lang = languageCode;
+    if (matchedVoice) {
+      utterance.voice = matchedVoice;
+    }
     utterance.rate = 0.95;
-    utterance.onend = () => resolve({ noDeviceVoice: false });
-    utterance.onerror = () => resolve({ noDeviceVoice: true });
+    utterance.onend = () => resolve({ noDeviceVoice: false, genderMismatch });
+    utterance.onerror = () => resolve({ noDeviceVoice: true, genderMismatch });
+    try {
+      window.speechSynthesis.resume();
+    } catch {
+      // ignore resume errors
+    }
     window.speechSynthesis.speak(utterance);
   });
 }
@@ -88,14 +200,19 @@ export function speakWithBrowser(
 export async function speakText(
   text: string,
   languageCode: LanguageCode,
-  useSarvam: boolean
+  useSarvam: boolean,
+  gender: VoiceGender = "female"
 ): Promise<SpeakResult> {
   stopSpeaking();
   playbackCancelled = false;
 
   if (!useSarvam) {
-    const res = await speakWithBrowser(text, languageCode);
-    return { usedFallback: true, noDeviceVoice: res.noDeviceVoice };
+    const res = await speakWithBrowser(text, languageCode, gender);
+    return {
+      usedFallback: true,
+      noDeviceVoice: res.noDeviceVoice,
+      genderMismatch: res.genderMismatch,
+    };
   }
 
   try {
@@ -105,28 +222,140 @@ export async function speakText(
       body: JSON.stringify({
         text,
         target_language_code: languageCode,
+        speaker: getSarvamSpeakerForGender(gender),
       }),
     });
 
     if (!res.ok) {
-      const browserRes = await speakWithBrowser(text, languageCode);
-      return { usedFallback: true, noDeviceVoice: browserRes.noDeviceVoice };
+      const isPermanent =
+        res.status === 401 ||
+        res.status === 402 ||
+        res.status === 403 ||
+        res.status === 503;
+      const browserRes = await speakWithBrowser(text, languageCode, gender);
+      return {
+        usedFallback: true,
+        permanentFallback: isPermanent,
+        noDeviceVoice: browserRes.noDeviceVoice,
+        genderMismatch: browserRes.genderMismatch,
+      };
     }
 
     const data = (await res.json()) as { audios?: string[] };
     if (!Array.isArray(data.audios) || data.audios.length === 0) {
-      const browserRes = await speakWithBrowser(text, languageCode);
-      return { usedFallback: true, noDeviceVoice: browserRes.noDeviceVoice };
+      const browserRes = await speakWithBrowser(text, languageCode, gender);
+      return {
+        usedFallback: true,
+        noDeviceVoice: browserRes.noDeviceVoice,
+        genderMismatch: browserRes.genderMismatch,
+      };
     }
 
     for (const chunk of data.audios) {
       if (playbackCancelled) break;
-      await playSingleBase64Wav(chunk);
+      const playRes = await playSingleBase64Wav(chunk);
+      if (playRes.blocked) {
+        return { usedFallback: false, playbackBlocked: true };
+      }
     }
     return { usedFallback: false };
   } catch {
-    const browserRes = await speakWithBrowser(text, languageCode);
-    return { usedFallback: true, noDeviceVoice: browserRes.noDeviceVoice };
+    const browserRes = await speakWithBrowser(text, languageCode, gender);
+    return {
+      usedFallback: true,
+      noDeviceVoice: browserRes.noDeviceVoice,
+      genderMismatch: browserRes.genderMismatch,
+    };
+  }
+}
+
+/**
+ * Plays a short sample sentence in the chosen language and voice gender,
+ * caching Sarvam WAV chunks in memory per language+gender to save credits.
+ */
+export async function playSampleVoice(
+  languageCode: LanguageCode,
+  useSarvam: boolean,
+  gender: VoiceGender
+): Promise<SpeakResult> {
+  stopSpeaking();
+  playbackCancelled = false;
+  const text = SAMPLE_SENTENCES[languageCode] || SAMPLE_SENTENCES["en-IN"];
+
+  if (!useSarvam) {
+    const res = await speakWithBrowser(text, languageCode, gender);
+    return {
+      usedFallback: true,
+      noDeviceVoice: res.noDeviceVoice,
+      genderMismatch: res.genderMismatch,
+    };
+  }
+
+  const cacheKey = `${languageCode}:${gender}`;
+  const cached = sampleAudioCache.get(cacheKey);
+  if (cached && cached.length > 0) {
+    for (const chunk of cached) {
+      if (playbackCancelled) break;
+      const playRes = await playSingleBase64Wav(chunk);
+      if (playRes.blocked) {
+        return { usedFallback: false, playbackBlocked: true };
+      }
+    }
+    return { usedFallback: false };
+  }
+
+  try {
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text,
+        target_language_code: languageCode,
+        speaker: getSarvamSpeakerForGender(gender),
+      }),
+    });
+
+    if (!res.ok) {
+      const isPermanent =
+        res.status === 401 ||
+        res.status === 402 ||
+        res.status === 403 ||
+        res.status === 503;
+      const browserRes = await speakWithBrowser(text, languageCode, gender);
+      return {
+        usedFallback: true,
+        permanentFallback: isPermanent,
+        noDeviceVoice: browserRes.noDeviceVoice,
+        genderMismatch: browserRes.genderMismatch,
+      };
+    }
+
+    const data = (await res.json()) as { audios?: string[] };
+    if (!Array.isArray(data.audios) || data.audios.length === 0) {
+      const browserRes = await speakWithBrowser(text, languageCode, gender);
+      return {
+        usedFallback: true,
+        noDeviceVoice: browserRes.noDeviceVoice,
+        genderMismatch: browserRes.genderMismatch,
+      };
+    }
+
+    sampleAudioCache.set(cacheKey, data.audios);
+    for (const chunk of data.audios) {
+      if (playbackCancelled) break;
+      const playRes = await playSingleBase64Wav(chunk);
+      if (playRes.blocked) {
+        return { usedFallback: false, playbackBlocked: true };
+      }
+    }
+    return { usedFallback: false };
+  } catch {
+    const browserRes = await speakWithBrowser(text, languageCode, gender);
+    return {
+      usedFallback: true,
+      noDeviceVoice: browserRes.noDeviceVoice,
+      genderMismatch: browserRes.genderMismatch,
+    };
   }
 }
 
@@ -135,12 +364,7 @@ export interface BrowserSpeechHandle {
 }
 
 export function isWebSpeechSupported(): boolean {
-  if (typeof window === "undefined") return false;
-  const w = window as unknown as {
-    SpeechRecognition?: unknown;
-    webkitSpeechRecognition?: unknown;
-  };
-  return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
+  return getCapabilities().speechRecognition;
 }
 
 export function startBrowserSpeechRecognition(

@@ -21,6 +21,9 @@ import { AnswerSource, CaseRecord, LanguageCode } from "@/lib/types";
 const SYSTEM_PROMPT =
   "You are KYR (Know Your Right), a legal INFORMATION assistant for India. Use very simple language and reply in the language code requested. Keep answers short because they are spoken aloud. Use only the provided law context and case details. Do not give legal advice, do not predict outcomes, do not draft or file documents. If the context does not answer the question, say you are not sure. Always suggest NALSA free legal aid (helpline 15100) or a lawyer for decisions. Ask for no personal data beyond what is needed.";
 
+const CASE_EXPLAIN_SYSTEM_PROMPT =
+  "You are KYR (Know Your Right), a legal INFORMATION assistant for India. Provide information only: no legal advice, no outcome predictions, no guessing about guilt, innocence, or case outcomes. Use ONLY the provided JSON context; say \"I'm not sure\" when the context does not cover something. Reply in the requested language code using short sentences suitable for speaking aloud. Never write that the user \"has rights to\" something unless the context says so, and do not say \"protect your rights\". If a part (such as hearings, orders, or sections) is empty, state that plainly; if isRecentFiling is true, explain that the case was filed in the last 30 days so the court may not have published hearings or orders yet. Use these exact sentence-case headings in order:\nWhat this case is\nWhere it stands now\nSections cited and what they cover\nHearings and orders so far\nWhat usually happens at this stage\nDates to keep in mind\nWhere to get help\nUnder \"Where to get help\", mention NALSA helpline 15100 and advise talking to a lawyer before taking any step.";
+
 const ALLOWED_ATTACHMENT_TYPES = new Set([
   "image/png",
   "image/jpeg",
@@ -36,6 +39,8 @@ interface ChatRequestBody {
   topic?: string;
   history?: Array<{ role: "user" | "assistant"; text: string }>;
   caseContext?: CaseRecord | null;
+  caseExplain?: boolean;
+  hiddenCaseContext?: Record<string, unknown> | null;
   attachment?: ChatAttachmentPayload | null;
 }
 
@@ -45,25 +50,31 @@ function formatNormalizedCaseForLlm(c: CaseRecord): string {
       ? c.recent_hearings
           .map(
             (h) =>
-              `- ${h.date}: ${h.purpose}${h.business ? ` (${h.business})` : ""}`
+              `- Heard on ${h.business || "Not stated"} | Purpose: ${h.purpose || "Not stated"} | Next date: ${h.date || "None"}`
           )
           .join("\n")
       : "None listed";
 
-  return [
-    `CNR: ${c.cnr}`,
+  const lines = [
+    c.cnr && c.cnr !== "WITHHELD" ? `CNR: ${c.cnr}` : "",
     `Court: ${c.court}`,
     `Case Type: ${c.case_type}`,
     `Status: ${c.status}`,
     `Stage / Purpose: ${c.stage}`,
     `Next Hearing: ${c.next_hearing}`,
     `Last Hearing: ${c.last_hearing}`,
-    `Petitioners: ${c.petitioners.join(", ") || "Not listed"}`,
-    `Respondents: ${c.respondents.join(", ") || "Not listed"}`,
+    c.cnr !== "WITHHELD"
+      ? `Petitioners: ${c.petitioners.join(", ") || "Not listed"}`
+      : "",
+    c.cnr !== "WITHHELD"
+      ? `Respondents: ${c.respondents.join(", ") || "Not listed"}`
+      : "",
     `Acts & Sections: ${c.acts_and_sections}`,
     `Last Order: ${c.last_order}`,
     `Recent Hearings:\n${hearingsText}`,
-  ].join("\n");
+  ].filter(Boolean);
+
+  return lines.join("\n");
 }
 
 export async function POST(req: NextRequest) {
@@ -154,7 +165,7 @@ export async function POST(req: NextRequest) {
           // If CNR lookup fails or is not found, continue gracefully with law/search context
         }
       }
-    } else if (resolvedCaseContext) {
+    } else if (resolvedCaseContext && resolvedCaseContext.cnr !== "WITHHELD") {
       sources.push({
         label: `Loaded Case Details (CNR ${resolvedCaseContext.cnr})`,
       });
@@ -253,15 +264,37 @@ export async function POST(req: NextRequest) {
           .join("\n");
       }
 
+      let hiddenJsonBlock = "";
+      if (body.hiddenCaseContext && typeof body.hiddenCaseContext === "object") {
+        const sanitizedHidden: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(body.hiddenCaseContext)) {
+          if (
+            !/^(cnr|petitioners|respondents|judges|petitionerAdvocates|respondentAdvocates)$/i.test(
+              k
+            )
+          ) {
+            sanitizedHidden[k] = v;
+          }
+        }
+        hiddenJsonBlock = `=== CASE EXPLANATION CONTEXT (JSON) ===\n${JSON.stringify(
+          sanitizedHidden,
+          null,
+          2
+        )}`;
+      }
+
       contextBlock = [
         topic ? `Selected topic area: ${topic}` : "",
         lawContext,
         courtSearchContext,
-        resolvedCaseContext
+        hiddenJsonBlock,
+        resolvedCaseContext && !hiddenJsonBlock
           ? `=== LOADED CASE DETAILS (NORMALIZED) ===\n${formatNormalizedCaseForLlm(
               resolvedCaseContext
             )}`
-          : "=== LOADED CASE DETAILS ===\nNone",
+          : !hiddenJsonBlock
+          ? "=== LOADED CASE DETAILS ===\nNone"
+          : "",
       ]
         .filter(Boolean)
         .join("\n\n");
@@ -279,7 +312,7 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await generateAnswer({
-      system: SYSTEM_PROMPT,
+      system: body.caseExplain ? CASE_EXPLAIN_SYSTEM_PROMPT : SYSTEM_PROMPT,
       context: contextBlock,
       question: message,
       lang: languageCode,
