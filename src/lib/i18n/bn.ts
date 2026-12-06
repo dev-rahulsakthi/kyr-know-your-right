@@ -420,8 +420,9 @@ export const bnCatalog: TranslationCatalog = {
     addToCalendar: "পরবর্তী শুনানি ক্যালেন্ডারে যোগ করুন",
     includeCaseIdEnding: "মামলা আইডির শেষ ৪টি সংখ্যা যোগ করুন",
     calendarGoogle: "গুগল ক্যালেন্ডার",
-    calendarOutlook: "আউটলুক ক্যালেন্ডার",
-    calendarDownloadIcs: ".ics ফাইল ডাউনলোড করুন (অ্যাপল / ফোন)",
+    calendarOutlook: "আউটলুক",
+    calendarDownloadIcs: ".ics ফাইল ডাউনলোড করুন",
+    calendarPopupBlocked: "পপ-আপ ব্লক থাকায় .ics ফাইল ডাউনলোড করা হয়েছে।",
   },
   ics: {
     title: "আদালতের শুনানি",

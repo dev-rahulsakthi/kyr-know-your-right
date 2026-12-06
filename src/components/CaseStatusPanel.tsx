@@ -18,7 +18,6 @@ import {
 import { renderFormattedText } from "@/lib/format";
 import { useLanguage } from "@/components/LanguageProvider";
 import { formatHumanDate } from "@/lib/records-format";
-import AddHearingToCalendarButton from "@/components/AddHearingToCalendarButton";
 import PrintableChecklistButton from "@/components/PrintableChecklistButton";
 
 interface CaseStatusPanelProps {
@@ -31,7 +30,7 @@ interface CaseStatusPanelProps {
   onAskAboutCase: () => void;
 }
 
-const CNR_REGEX = /^[A-Z]{4}[0-9]{12}$/;
+const CNR_REGEX = /^[A-Z]{4}[A-Z0-9]{2}[0-9]{10}$/;
 
 function formatStatusLabel(status: string): string {
   const upper = status.trim().toUpperCase();
@@ -479,13 +478,6 @@ export default function CaseStatusPanel({
           )}
 
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <AddHearingToCalendarButton
-              courtName={loadedCase.court}
-              hearingDate={loadedCase.raw_next_hearing_date || loadedCase.next_hearing}
-              stage={loadedCase.stage}
-              cnr={loadedCase.cnr}
-              isDisposed={loadedCase.is_disposed}
-            />
             <PrintableChecklistButton mode="stage" stage={loadedCase.stage} />
           </div>
 

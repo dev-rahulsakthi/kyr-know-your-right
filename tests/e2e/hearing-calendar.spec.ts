@@ -53,12 +53,32 @@ test("Add next hearing to calendar button appears only when a future next_hearin
   await cnrInput.fill("TEST010000012026");
   const consentCheckbox = page.locator("input[type='checkbox']").first();
   await consentCheckbox.check();
-  await page.getByRole("button", { name: /Look up|खोजें|शोधा|தேடு|খুঁজুন|Check/i }).first().click();
+  await page.locator('button[type="submit"]').first().click();
 
   const addBtn = page.getByRole("button", {
     name: /Add next hearing to calendar|अगली सुनवाई कैलेंडर में जोड़ें/i,
   });
   await expect(addBtn).toBeVisible();
+
+  // Intercept external Google Calendar navigation so headless Chromium keeps the exact URL
+  await page.context().route("https://calendar.google.com/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<title>Mock Google Calendar</title>",
+    });
+  });
+
+  // Clicking the main button on desktop Chromium opens Google Calendar popup with all-day dates
+  const popupPromise = page.waitForEvent("popup");
+  await addBtn.click();
+  const popup = await popupPromise;
+  const popupUrl = popup.url();
+  expect(popupUrl).toMatch(
+    /^https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE/
+  );
+  expect(popupUrl).toMatch(/dates=20280615%2F20280616/);
+  await popup.close();
 
   // Case 2: disposed / no next hearing date -> button hidden
   await page.route("**/api/case*", async (route) => {
@@ -88,6 +108,6 @@ test("Add next hearing to calendar button appears only when a future next_hearin
   });
 
   await cnrInput.fill("TEST010000022026");
-  await page.getByRole("button", { name: /Look up|खोजें|शोधा|தேடு|খুঁজুন|Check/i }).first().click();
+  await page.locator('button[type="submit"]').first().click();
   await expect(addBtn).toBeHidden();
 });

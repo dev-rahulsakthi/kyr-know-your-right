@@ -235,3 +235,35 @@ export function buildHearingIcs(
 
   return rawLines.map(foldIcsLine).join("\r\n") + "\r\n";
 }
+
+export type CalendarActionKind = "ios-share" | "google-web" | "ics-download";
+
+export function isAppleTouchDevice(
+  userAgent: string,
+  platform = "",
+  maxTouchPoints = 0
+): boolean {
+  if (/iPad|iPhone|iPod/i.test(userAgent || "")) {
+    return true;
+  }
+  const isMacReporting =
+    platform === "MacIntel" || /Macintosh/i.test(userAgent || "");
+  return isMacReporting && maxTouchPoints > 1;
+}
+
+export function pickCalendarAction(opts: {
+  userAgent: string;
+  platform?: string;
+  maxTouchPoints?: number;
+}): CalendarActionKind {
+  if (
+    isAppleTouchDevice(
+      opts.userAgent,
+      opts.platform ?? "",
+      opts.maxTouchPoints ?? 0
+    )
+  ) {
+    return "ios-share";
+  }
+  return "google-web";
+}

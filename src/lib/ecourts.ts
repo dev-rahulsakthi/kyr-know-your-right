@@ -12,8 +12,8 @@ import { normalizeRawCaseType } from "./records-format";
 const ECOURTS_BASE_URL = "https://webapi.ecourtsindia.com";
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const REFRESH_IDEMPOTENCY_MS = 15 * 1000; // 15 seconds
-const CNR_REGEX = /^[A-Z]{4}[0-9]{12}$/;
-const INLINE_CNR_REGEX = /\b([A-Za-z]{4}[0-9]{12})\b/;
+const CNR_REGEX = /^[A-Z]{4}[A-Z0-9]{2}[0-9]{10}$/;
+const INLINE_CNR_REGEX = /\b([A-Za-z]{4}[A-Za-z0-9]{2}[0-9]{10})\b/;
 
 // In-memory 10-minute cache for CNR lookups (never written to disk or logged)
 const caseCache = new Map<string, { data: CaseRecord; expiresAt: number }>();
@@ -510,7 +510,7 @@ export async function fetchCaseByCnr(
   const cnr = normalizeCnr(rawCnr);
   if (!isValidCnr(cnr)) {
     throw new EcourtsApiError(
-      "Invalid CNR format. A CNR must be 16 characters: 4 letters followed by 12 digits (for example, MHPU010045212024).",
+      "Invalid CNR format. A CNR must be 16 alphanumeric characters (for example, MHPU010045212024 or HRKRB10009492026).",
       400
     );
   }

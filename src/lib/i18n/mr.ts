@@ -420,8 +420,9 @@ export const mrCatalog: TranslationCatalog = {
     addToCalendar: "पुढील सुनावणी कॅलेंडरमध्ये जोडा",
     includeCaseIdEnding: "खटला क्रमांकाचे शेवटचे ४ अंक जोडा",
     calendarGoogle: "गूगल कॅलेंडर",
-    calendarOutlook: "आउटलुक कॅलेंडर",
-    calendarDownloadIcs: ".ics फाइल डाउनलोड करा (अॅपल / फोन)",
+    calendarOutlook: "आउटलुक",
+    calendarDownloadIcs: ".ics फाइल डाउनलोड करा",
+    calendarPopupBlocked: "पॉप-अप ब्लॉक असल्यामुळे .ics फाइल डाउनलोड केली आहे.",
   },
   ics: {
     title: "न्यायालयीन सुनावणी",

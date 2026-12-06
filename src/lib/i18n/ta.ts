@@ -419,9 +419,10 @@ export const taCatalog: TranslationCatalog = {
     askAboutCaseBtn: "உரையாடலில் இந்த வழக்கை விளக்கு",
     addToCalendar: "அடுத்த விசாரணையை நாட்காட்டியில் சேர்",
     includeCaseIdEnding: "வழக்கு எண்ணின் கடைசி 4 இலக்கங்களைச் சேர்",
-    calendarGoogle: "கூகுள் நாட்காட்டி",
-    calendarOutlook: "அவுட்லுக் நாட்காட்டி",
-    calendarDownloadIcs: ".ics கோப்பை பதிவிறக்குக (ஆப்பிள் / தொலைபேசி)",
+    calendarGoogle: "Google நாட்காட்டி",
+    calendarOutlook: "அவுட்லுக்",
+    calendarDownloadIcs: ".ics கோப்பைப் பதிவிறக்கு",
+    calendarPopupBlocked: "பாப்-அப் தடுக்கப்பட்டதால் .ics கோப்பு பதிவிறக்கப்பட்டது.",
   },
   ics: {
     title: "நீதிமன்ற விசாரணை",

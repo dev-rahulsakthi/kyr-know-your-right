@@ -420,8 +420,9 @@ export const hiCatalog: TranslationCatalog = {
     addToCalendar: "अगली सुनवाई कैलेंडर में जोड़ें",
     includeCaseIdEnding: "केस आईडी के अंतिम 4 अंक शामिल करें",
     calendarGoogle: "गूगल कैलेंडर",
-    calendarOutlook: "आउटलुक कैलेंडर",
-    calendarDownloadIcs: ".ics फ़ाइल डाउनलोड करें (एप्पल / फ़ोन)",
+    calendarOutlook: "आउटलुक",
+    calendarDownloadIcs: ".ics फ़ाइल डाउनलोड करें",
+    calendarPopupBlocked: "पॉप-अप ब्लॉक था, इसलिए .ics फ़ाइल डाउनलोड की गई है।",
   },
   ics: {
     title: "अदालती सुनवाई",

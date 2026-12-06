@@ -167,7 +167,7 @@ export function sanitizeForWhatsAppShare(
   let cleaned = text.trim();
 
   // Remove any 16-character CNR numbers
-  cleaned = cleaned.replace(/\b[A-Z]{4}[0-9]{12}\b/gi, "[Case ID]");
+  cleaned = cleaned.replace(/\b[A-Z]{4}[A-Z0-9]{2}[0-9]{10}\b/gi, "[Case ID]");
 
   if (loadedCase) {
     const names = [...loadedCase.petitioners, ...loadedCase.respondents]

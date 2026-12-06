@@ -449,9 +449,10 @@ help.callBtn,Call,कॉल करें,कॉल करा,அழை,কল �
 help.callForHelpBtn,Call for help,मदद के लिए कॉल करें,मदतीसाठी कॉल करा,உதவிக்கு அழைக்கவும்,সাহায্যের জন্য কল করুন,,draft
 help.lastVerified,"Last verified: {date}. Confirm on the official site.","अंतिम जांच: {date}। आधिकारिक वेबसाइट पर पुष्टि करें।","शेवटची तपासणी: {date}. अधिकृत वेबसाइटवर खात्री करा.","கடைசியாக சரிபார்க்கப்பட்டது: {date}. அதிகாரப்பூர்வ தளத்தில் உறுதிசெய்யவும்.","সর্বশেষ যাচাই: {date}। অফিসিয়াল সাইটে নিশ্চিত করুন।",,draft
 caseStatus.addToCalendar,Add next hearing to calendar,अगली सुनवाई कैलेंडर में जोड़ें,पुढील सुनावणी कॅलेंडरमध्ये जोडा,அடுத்த விசாரணையை நாட்காட்டியில் சேர்,পরবর্তী শুনানি ক্যালেন্ডারে যোগ করুন,,draft
-caseStatus.calendarGoogle,Google Calendar,गूगल कैलेंडर,गूगल कॅलेंडर,கூகுள் நாட்காட்டி,গুগল ক্যালেন্ডার,,draft
-caseStatus.calendarOutlook,Outlook Calendar,आउटलुक कैलेंडर,आउटलुक कॅलेंडर,அவுட்லுக் நாட்காட்டி,আউটলুক ক্যালেন্ডার,,draft
-caseStatus.calendarDownloadIcs,.ics file (Apple / Phone),".ics फ़ाइल डाउनलोड करें (एप्पल / फ़ोन)",".ics फाइल डाउनलोड करा (अॅपल / फोन)",".ics கோப்பை பதிவிறக்குக (ஆப்பிள் / தொலைபேசி)",".ics ফাইল ডাউনলোড করুন (অ্যাপল / ফোন)",,draft
+caseStatus.calendarGoogle,Google Calendar,गूगल कैलेंडर,गूगल कॅलेंडर,Google நாட்காட்டி,গুগল ক্যালেন্ডার,,draft
+caseStatus.calendarOutlook,Outlook,आउटलुक,आउटलुक,அவுட்லுக்,আউটলুক,,draft
+caseStatus.calendarDownloadIcs,Download .ics file,.ics फ़ाइल डाउनलोड करें,.ics फाइल डाउनलोड करा,.ics கோப்பைப் பதிவிறக்கு,.ics ফাইল ডাউনলোড করুন,,draft
+caseStatus.calendarPopupBlocked,"Popup was blocked, so the .ics file was downloaded instead.",पॉप-अप ब्लॉक था इसलिए .ics फ़ाइल डाउनलोड की गई है।,पॉप-अप ब्लॉक असल्यामुळे .ics फाइल डाउनलोड केली आहे।,பாப்-அப் தடுக்கப்பட்டதால் .ics கோப்பு பதிவிறக்கப்பட்டது.,পপ-আপ ব্লক থাকায় .ics ফাইল ডাউনলোড করা হয়েছে।,,draft
 caseStatus.includeCaseIdEnding,Include case ID ending,केस आईडी के अंतिम 4 अंक शामिल करें,खटला क्रमांकाचे शेवटचे ४ अंक जोडा,வழக்கு எண்ணின் கடைசி 4 இலக்கங்களைச் சேர்,মামলা আইডির শেষ ৪টি সংখ্যা যোগ করুন,,draft
 checklist.printBtn,Print checklist,चेकलिस्ट प्रिंट करें,चेकलिस्ट प्रिंट करा,பட்டியலை அச்சிடு,চেকলিস্ট প্রিন্ট করুন,,draft
 checklist.footer,Not sure? Ask NALSA 15100,समझ न आए? NALSA 15100 पर पूछें,खात्री नाही? NALSA 15100 वर विचारा,உறுதியாகத் தெரியவில்லையா? NALSA 15100-ஐக் கேளுங்கள்,নিশ্চিত নন? NALSA 15100-এ জিজ্ঞাসা করুন,,draft

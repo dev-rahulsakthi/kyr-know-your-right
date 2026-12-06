@@ -421,8 +421,9 @@ export const enCatalog: TranslationCatalog = {
     addToCalendar: "Add next hearing to calendar",
     includeCaseIdEnding: "Include case ID ending",
     calendarGoogle: "Google Calendar",
-    calendarOutlook: "Outlook Calendar",
-    calendarDownloadIcs: "Download .ics file (Apple / Phone)",
+    calendarOutlook: "Outlook",
+    calendarDownloadIcs: "Download .ics file",
+    calendarPopupBlocked: "Popup was blocked, so the .ics file was downloaded instead.",
   },
   ics: {
     title: "Court hearing",

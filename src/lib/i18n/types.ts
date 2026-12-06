@@ -336,6 +336,7 @@ export interface TranslationCatalog {
     calendarGoogle: string;
     calendarOutlook: string;
     calendarDownloadIcs: string;
+    calendarPopupBlocked: string;
   };
   ics: {
     title: string;

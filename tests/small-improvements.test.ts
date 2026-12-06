@@ -16,8 +16,12 @@ import {
   VERIFIED_HELPLINES,
 } from "../src/lib/helplines";
 import {
+  buildGoogleCalendarUrl,
   buildHearingIcs,
+  buildOutlookCalendarUrl,
   escapeIcsText,
+  isAppleTouchDevice,
+  pickCalendarAction,
   foldIcsLine,
   isFutureHearingDate,
   parseHearingDateIso,
@@ -181,4 +185,75 @@ test("cost:estimate script exits with code 2 when prices are null and prints mis
   assert.match(res.stderr, /aiInputPer1MTokens\.groq/);
   assert.match(res.stderr, /ecourtsCaseDetailPerCall/);
   assert.equal(res.stdout.trim(), "");
+});
+
+test("calendar action picker and Google/Outlook URL builders handle iOS, iPadOS, Android, and desktop", () => {
+  assert.equal(
+    isAppleTouchDevice(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15"
+    ),
+    true
+  );
+  assert.equal(
+    pickCalendarAction({
+      userAgent:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+      platform: "iPhone",
+      maxTouchPoints: 5,
+    }),
+    "ios-share"
+  );
+  // iPadOS desktop mode reports Macintosh / MacIntel with maxTouchPoints > 1
+  assert.equal(
+    pickCalendarAction({
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15",
+      platform: "MacIntel",
+      maxTouchPoints: 5,
+    }),
+    "ios-share"
+  );
+  // Android Chrome -> google-web
+  assert.equal(
+    pickCalendarAction({
+      userAgent:
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile",
+      platform: "Linux armv8l",
+      maxTouchPoints: 5,
+    }),
+    "google-web"
+  );
+  // Windows Chrome -> google-web
+  assert.equal(
+    pickCalendarAction({
+      userAgent:
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0",
+      platform: "Win32",
+      maxTouchPoints: 0,
+    }),
+    "google-web"
+  );
+
+  const gUrl = buildGoogleCalendarUrl({
+    courtName: "District Court, Pune",
+    hearingDate: "2027-06-15",
+    stage: "Evidence",
+    cnrLast4: "2026",
+  });
+  assert.ok(gUrl);
+  assert.ok(gUrl.startsWith("https://calendar.google.com/calendar/render?action=TEMPLATE"));
+  assert.match(gUrl, /dates=20270615%2F20270616/);
+  assert.match(gUrl, /2026/);
+  assert.doesNotMatch(gUrl, /TEST01/);
+
+  const oUrl = buildOutlookCalendarUrl({
+    courtName: "District Court, Pune",
+    hearingDate: "2027-06-15",
+    stage: "Evidence",
+  });
+  assert.ok(oUrl);
+  assert.ok(oUrl.startsWith("https://outlook.live.com/calendar/0/deeplink/compose?"));
+  assert.match(oUrl, /startdt=2027-06-15/);
+  assert.match(oUrl, /enddt=2027-06-16/);
+  assert.match(oUrl, /allday=true/);
 });
