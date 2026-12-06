@@ -10,33 +10,33 @@
 
 **KYR (Know Your Right)** is a mobile-first, voice-first legal information web application designed for citizens in India. Users can speak or type in **Hindi (`hi-IN`)**, **Marathi (`mr-IN`)**, **Tamil (`ta-IN`)**, **Bengali (`bn-IN`)**, or **English (`en-IN`)** to understand their basic legal rights, statutory sections, general steps people usually take, and free government legal aid contacts.
 
-Users can also look up a real **CNR (Case Number Record)** via the **eCourtsIndia Partner API** to hear their case status, stage, and next hearing date, and ask follow-up questions about that case in simple language.
+Users can also look up a real **CNR (Case Number Record)** or search public District & High Court records by name via the **eCourtsIndia Partner API**, open full case details or plain-language explanations in an in-memory chat, and ask follow-up questions in simple language.
 
 ---
 
 ## Features
 
 - **Voice-First Multilingual Interface**: Tap-to-speak and tap-to-stop with 16 kHz mono WAV recording (auto-stops at 29 seconds) powered by **Sarvam Speech-to-Text (`saaras:v3`)** and **Sarvam Text-to-Speech (`bulbul:v3`)**, with automatic fallback to the browser **Web Speech API** when `SARVAM_API_KEY` is not set.
-- **Plain-Language Legal Information**: Powered by **Groq** (`qwen/qwen3.8-27b`), **Google Gemini** (`@google/genai`), or **Anthropic Claude** (`@anthropic-ai/sdk`) grounded in statutory sections fetched from the **eCourtsIndia Acts & Sections API** and NALSA/legal-aid process summaries (`data/laws/*.txt`, also used as a clearly labelled fallback if the Law API is unavailable).
-- **Demo Mode**: Works out-of-the-box without LLM API keys using clearly labelled pre-written responses for 3 common scenarios (unpaid wages, consumer refund, FIR process).
-- **Live Case Status & Case-Aware Chat**: Look up public court records by 16-character CNR via **eCourtsIndia** (`webapi.ecourtsindia.com`), hear the plain-language summary read aloud, and ask case-specific follow-up questions ("What does this stage mean?", "What happens next?", "What documents should I keep ready?"). Results are cached in server memory for 10 minutes.
-- **Check my records (eCourtsIndia v2)**: Single-purpose in-app search for possible matching District & High Court cases by name, optional state/district, role, status, and exact/fuzzy match mode via `webapi.ecourtsindia.com/api/partner/v2/search` (with free Facet Catalog `/v2/facets/full` cached by ETag), client-side tabs/filters/sorting/CSV export, and an in-app case-detail drawer.
-  - **How it works & privacy**: Your search is sent from KYR's server to **eCourtsIndia** (a private, non-government provider of public court records; [eCourtsIndia Privacy Policy](https://ecourtsindia.com/privacy)). KYR never stores or logs names, results, or CNRs (10-minute in-memory cache keyed by search hash only, cleared by **Clear my data**; 5 searches / 10 min rate limit; 5 full-detail lookups per session).
-  - **Limits & credits**: Results are capped at **500 matches** per search (`pageSize=100`, up to 5 pages). Name matches can be wrong (many people share the same name) and online records can be incomplete or delayed. Case Search v2 calls cost eCourtsIndia credits (₹0.60 PAYG / ₹0.20 subscription per API page call), Case Detail calls consume credits, and Facet Catalog calls are free. There is no public nationwide police/FIR name search.
-- **Help Screen**: Free legal aid helplines (NALSA 15100, Police 112, Women Helpline 181, Consumer Helpline 1915, Labour Department) and a 3-step guide.
-- **Privacy First (DPDP Act 2023 aligned)**: No audio, transcripts, chats, or CNR numbers are stored on disk or written to logs. Only lightweight UI preferences (`handsFreeDefault`, `voiceReplies`, `voiceGender`, `handsFreeConsentGiven`, `uiLanguage`) are stored locally on the device in `localStorage` (with in-memory fallback in private mode).
-- **Hands-Free Mode (`"Hey Kural"`) & Spoken Replies**: Enabled by default in Settings, armed automatically after one-time consent and microphone permission (or on first tap). Uses Porcupine on-device wake detection when configured, or the browser's `SpeechRecognition` API (which in Chrome may send wake-listening audio to Google's speech service). KYR never sends wake-listening audio to KYR servers or Sarvam.
+- **Plain-Language Legal Information**: Powered by **Groq** (`qwen/qwen3.8-27b`) → **Google Gemini** (`@google/genai`) → **Anthropic Claude** (`@anthropic-ai/sdk`) → **Demo Mode**, grounded in statutory sections fetched from the **eCourtsIndia Acts & Sections API** and NALSA/legal-aid process summaries (`data/laws/*.txt`, also used as a clearly labelled fallback if the Law API is unavailable).
+- **Demo Mode**: Works out-of-the-box without LLM API keys using clearly labelled pre-written responses for common scenarios (unpaid wages, consumer refund, FIR process, domestic violence help, free legal aid).
+- **Live Case Status & Case-Aware Chat**: Look up public court records by 16-character CNR via **eCourtsIndia** (`webapi.ecourtsindia.com`), hear the plain-language summary read aloud, and ask case-specific follow-up questions. Results are cached in server memory for 10 minutes.
+- **Check my records (eCourtsIndia v2)**: Single-purpose in-app search for possible matching District & High Court cases by name, optional state/district, role, status, and exact/fuzzy match mode via `webapi.ecourtsindia.com/api/partner/v2/search` (with free Facet Catalog `/v2/facets/full` cached by ETag), client-side tabs/filters/sorting, optional CSV export (with confirmation), and in-chat case details & plain-language explanations.
+  - **Safeguards & privacy**: Users must confirm whether they are searching their own name or someone else's name with permission (which automatically enables **Hide names**, disables CSV/Copy summary, and limits displayed party names). Server-side rate limiting caps searches to 5 per 10 minutes and 3 distinct names per 30 minutes per client. No party names, advocate names, judge names, or CNRs are ever sent to AI providers.
+  - **Limits & credits**: Results are capped at **500 matches** per search (`pageSize=100`, up to 5 pages). Name matches can be wrong (many people share the same name) and online records can be incomplete or delayed. There is no public nationwide police/FIR name search.
+- **Help Screen**: Free legal aid helplines (NALSA 15100, Police 112, Women Helpline 181, Childline 1098, Consumer Helpline 1915, Labour Department) and a 3-step guide.
+- **Privacy by Design (aligned with DPDP Act 2023 principles)**: KYR has no persistent database and does not save your questions, audio, or case records to disk. Lightweight UI preferences (`handsFreeDefault`, `voiceReplies`, `voiceGender`, `handsFreeConsentGiven`, `uiLanguage`) are stored locally in browser `localStorage` (with in-memory fallback).
+- **Hands-Free Mode (`"Hey Kural"`) & Spoken Replies**: Uses Porcupine on-device wake detection when `NEXT_PUBLIC_PICOVOICE_ACCESS_KEY` is configured, or the browser's `SpeechRecognition` API (which in Chrome may send wake-listening audio to Google's speech service). KYR never sends wake-listening audio to KYR servers or Sarvam.
 
 ---
 
-## External Dependencies
+## Data Flow
 
-- **Sarvam AI** ([dashboard.sarvam.ai](https://dashboard.sarvam.ai)): Speech-to-Text (`saaras:v3`) and Text-to-Speech (`bulbul:v3`).
-- **Anthropic Claude** ([console.anthropic.com](https://console.anthropic.com)): Plain-language legal information responses.
-- **eCourtsIndia Partner API** ([ecourtsindia.com/api/docs](https://ecourtsindia.com/api/docs)):
-  - **Signup & Key**: Register at [ecourtsindia.com](https://ecourtsindia.com) to obtain an `eci_live_...` Bearer token (`ECOURTS_API_KEY`).
-  - **Pricing Notes**: Pay-As-You-Go credit model (e.g., ~₹0.15 per distinct section returned on the Acts & Sections API; new accounts typically include free introductory credits; not-found lookups are generally not billed). KYR caches each CNR lookup in server memory for 10 minutes and caps section fetches at 3 per question to control credit usage.
-  - **Attribution**: Case data comes from eCourtsIndia, a non-government provider of public court records. It may be delayed; always verify on `ecourts.gov.in`.
+| What you enter | Where it goes | How long it is kept |
+| :--- | :--- | :--- |
+| **Questions & attachments** | Sent from KYR's server to the configured AI provider (**Groq**, **Gemini**, or **Anthropic**). No party names or CNRs are included in case explanations. | Kept in your browser tab memory only; cleared when you close the tab or click **Clear my data**. |
+| **Voice audio** | Sent to **Sarvam AI** (`saaras:v3`) for transcription (or processed by your browser's Web Speech API if Sarvam is not configured). | Not stored on disk or logged by KYR. |
+| **Case CNR or name search** | Sent from KYR's server to **eCourtsIndia** (`webapi.ecourtsindia.com`), a private provider of public court records. | Cached in server memory for up to 10 minutes (keyed by hash), then discarded. |
+| **UI preferences** (language, voice toggle) | Saved in your browser's `localStorage`. | Until you click **Clear my data** or clear browser storage. |
 
 ---
 
@@ -48,9 +48,10 @@ Users can also look up a real **CNR (Case Number Record)** via the **eCourtsIndi
 - **Backend**: Next.js API routes only (all API keys remain strictly server-side):
   - `POST /api/stt` — Proxies audio to Sarvam Speech-to-Text (`saaras:v3`).
   - `POST /api/tts` — Splits text into <=2500-char sentence chunks and calls Sarvam Text-to-Speech (`bulbul:v3`).
-  - `POST /api/chat` — Fetches relevant statutory sections from eCourtsIndia Acts & Sections API (with local `data/laws/*.txt` for NALSA/legal-aid info and fallback), injects normalized case details if loaded, and queries Groq, Gemini, or Anthropic Claude (or returns Demo Mode responses if no AI key is set).
+  - `POST /api/chat` — Fetches relevant statutory sections from eCourtsIndia Acts & Sections API (with local `data/laws/*.txt` for fallback), injects anonymized case context if loaded, and queries AI providers in order: **Groq → Gemini → Anthropic → Demo Mode**.
   - `GET /api/case?cnr=...` — Validates 16-char CNR (`/^[A-Z]{4}[0-9]{12}$/`), checks 10-minute in-memory cache, and queries `GET https://webapi.ecourtsindia.com/api/partner/case/{cnr}`.
-  - `GET /api/health` — Reports configuration status for Sarvam, Groq, Gemini, Anthropic, and eCourtsIndia without exposing keys.
+  - `POST /api/records/search`, `GET /api/records/facets`, `GET /api/records/detail`, `POST /api/records/refresh` — eCourtsIndia v2 search, facets, case details, and refresh with server-side rate limiting.
+  - `GET /api/health` — Reports configuration status without exposing keys.
 
 ---
 
@@ -60,16 +61,16 @@ Users can also look up a real **CNR (Case Number Record)** via the **eCourtsIndi
 
 | Variable | Required | Default | Description | Where to get it |
 | :--- | :--- | :--- | :--- | :--- |
-| `GROQ_API_KEY` | Optional (high-speed inference) | *(empty)* | Groq API key for low-latency legal Q&A. | [console.groq.com](https://console.groq.com) |
+| `GROQ_API_KEY` | Optional (tried 1st) | *(empty)* | Groq API key for low-latency legal Q&A. | [console.groq.com](https://console.groq.com) |
 | `GROQ_MODEL` | Optional | `qwen/qwen3.8-27b` | Groq model ID. | [console.groq.com](https://console.groq.com) |
-| `GEMINI_API_KEY` | Optional | *(empty)* | Google Gemini API key. If set, Gemini is used. | [aistudio.google.com](https://aistudio.google.com) |
+| `GEMINI_API_KEY` | Optional (tried 2nd) | *(empty)* | Google Gemini API key. | [aistudio.google.com](https://aistudio.google.com) |
 | `GEMINI_MODEL` | Optional | `gemini-3.8-flash` | Gemini model ID used by `@google/genai`. | [aistudio.google.com](https://aistudio.google.com) |
 | `GEMINI_FALLBACK_MODELS` | Optional | *(empty)* | Comma-separated fallback Gemini model IDs to try in order. | [aistudio.google.com](https://aistudio.google.com) |
-| `ANTHROPIC_API_KEY` | Optional | *(empty)* | Anthropic API key for Claude responses. | [console.anthropic.com](https://console.anthropic.com) |
+| `ANTHROPIC_API_KEY` | Optional (tried 3rd) | *(empty)* | Anthropic API key for Claude responses. | [console.anthropic.com](https://console.anthropic.com) |
 | `ANTHROPIC_MODEL` | Optional | `claude-sonnet-5-5` | Claude model ID used by `@anthropic-ai/sdk`. | [console.anthropic.com](https://console.anthropic.com) |
-| `SARVAM_API_KEY` | Optional | *(empty)* | Sarvam AI API subscription key for STT & TTS. If empty or failing, falls back to browser Web Speech API. | [dashboard.sarvam.ai](https://dashboard.sarvam.ai) |
-| `ECOURTS_API_KEY` | Optional (required for Case Status & Law API) | *(empty)* | Bearer token (`eci_live_...`) for eCourtsIndia Case & Acts/Sections APIs. | [ecourtsindia.com](https://ecourtsindia.com) |
-| `NEXT_PUBLIC_PICOVOICE_ACCESS_KEY` | Optional (Tier-1 on-device wake word for Firefox/Safari) | *(empty)* | Public Picovoice AccessKey for `@picovoice/porcupine-web` (`public/picovoice/hey-kural.ppn` + `porcupine_params.pv`). | [console.picovoice.ai](https://console.picovoice.ai) |
+| `SARVAM_API_KEY` | Optional | *(empty)* | Sarvam AI API subscription key for STT & TTS. Falls back to browser Web Speech API if unset. | [dashboard.sarvam.ai](https://dashboard.sarvam.ai) |
+| `ECOURTS_API_KEY` | Optional (for Case Status & Records) | *(empty)* | Bearer token (`eci_live_...`) for eCourtsIndia APIs. | [ecourtsindia.com](https://ecourtsindia.com) |
+| `NEXT_PUBLIC_PICOVOICE_ACCESS_KEY` | Optional (on-device wake word) | *(empty)* | Public Picovoice AccessKey for `@picovoice/porcupine-web`. | [console.picovoice.ai](https://console.picovoice.ai) |
 
 > **Privacy Note for Demos:** Free AI tiers may use prompts to improve the provider's products, so **do not enter real personal data in demos**. Never commit `.env` to version control. Copy `.env.example` to `.env` for local configuration.
 
@@ -85,7 +86,7 @@ Users can also look up a real **CNR (Case Number Record)** via the **eCourtsIndi
    ```bash
    cp .env.example .env
    ```
-   Fill in `SARVAM_API_KEY`, `ANTHROPIC_API_KEY`, and `ECOURTS_API_KEY` in `.env` as needed.
+   Fill in your API keys in `.env` as needed.
 3. **Start the development server:**
    ```bash
    npm run dev
@@ -108,13 +109,30 @@ Users can also look up a real **CNR (Case Number Record)** via the **eCourtsIndi
 
 ---
 
-## Demo Scenario
+## Tests & Verification
 
-1. Select **Marathi (`mr-IN`)** on the Home screen.
-2. Tap the **Mic** button (or type) and ask about **three months of unpaid wages** (e.g., *"मला ३ महिन्यांपासून पगार मिळालेला नाही, माझे हक्क काय आहेत?"*).
-3. KYR transcribes the question, responds in Marathi with her rights under the Payment of Wages Act and NALSA 15100, and reads the reply aloud.
-4. Switch to **Case Status**, check the consent box, and enter a 16-character CNR to hear the court, stage, and next hearing date (plus "What to expect at this stage").
-5. Ask by voice or text: **"What does this stage mean?"** — KYR uses the loaded case context to explain the stage in plain language.
+Run all automated checks locally before committing:
+
+```bash
+npm run verify
+```
+
+Individual scripts:
+- `npm run typecheck` — TypeScript check (`tsc --noEmit`)
+- `npm test` — Unit tests (records privacy/filtering, hands-free, i18n, safety detector, secrets check)
+- `npm run i18n:check` — Checks for hardcoded untranslated strings
+- `npm run secrets:check` — Scans tracked and untracked files for secret-like patterns
+- `npm run lint` — ESLint check
+- `npm run test:e2e` — Playwright end-to-end tests (requires running dev/prod server or port 3000 binding)
+
+### Pre-Commit Hook Suggestion
+
+To prevent accidental secret commits, add a local git hook (`.git/hooks/pre-commit` or via `npx husky`):
+
+```sh
+#!/bin/sh
+npm run secrets:check
+```
 
 ---
 
@@ -123,6 +141,7 @@ Users can also look up a real **CNR (Case Number Record)** via the **eCourtsIndi
 - **30-Second Voice Limit**: Sarvam's real-time STT endpoint accepts up to 30 seconds of audio; the recorder automatically stops at 29 seconds.
 - **Browser Web Speech Fallback**: When `SARVAM_API_KEY` is not set, speech recognition/synthesis depends on browser support (best in Chrome/Edge).
 - **eCourtsIndia Record Freshness**: Public court records from eCourtsIndia may be delayed; verify critical dates on `ecourts.gov.in`.
+- **Draft Review Status**: Legal summaries and non-English translations are currently in draft status pending formal legal and native-speaker review.
 - **Information Only**: Responses are strictly general legal information.
 
 ---

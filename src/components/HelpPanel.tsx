@@ -3,6 +3,10 @@
 import React from "react";
 import { Copy, ExternalLink, Phone } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import {
+  LEGAL_REVIEW_STATUS,
+  TRANSLATION_REVIEW_STATUS,
+} from "@/lib/brand";
 
 interface HelpPanelProps {
   onCopyNumber?: (number: string) => void;
@@ -132,6 +136,12 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
           <li>{t("help.step2")}</li>
           <li>{t("help.step3")}</li>
         </ol>
+        {(LEGAL_REVIEW_STATUS === "draft" ||
+          TRANSLATION_REVIEW_STATUS === "draft") && (
+          <p className="mt-4 rounded-xl bg-[#FFFBEB] px-4 py-3 text-[13px] font-medium text-[#92400E] ring-1 ring-amber-900/10">
+            {t("privacy.draftNotice")}
+          </p>
+        )}
       </section>
     </div>
   );

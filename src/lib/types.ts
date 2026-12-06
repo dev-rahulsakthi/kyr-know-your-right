@@ -163,6 +163,7 @@ export interface ChatMessage {
   isDemo?: boolean;
   usedLawFallback?: boolean;
   emergency?: boolean;
+  selfHarm?: boolean;
   sources?: AnswerSource[];
   timestamp: number;
 }

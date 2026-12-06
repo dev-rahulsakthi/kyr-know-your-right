@@ -8,6 +8,8 @@ const FACETS_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const RATE_LIMIT_MAX = 5;
+const DISTINCT_NAMES_WINDOW_MS = 30 * 60 * 1000; // 30 minutes
+const DISTINCT_NAMES_MAX = 3;
 
 export const MAX_RESULTS = 500;
 export const API_PAGE_SIZE = 100;
@@ -28,7 +30,8 @@ export type RecordsErrorType =
   | "UPSTREAM_SERVER"
   | "UPSTREAM_BAD_RESPONSE"
   | "VALIDATION"
-  | "RATE_LIMITED";
+  | "RATE_LIMITED"
+  | "DISTINCT_NAMES_LIMIT";
 
 export interface FacetOptionItem {
   value: string;
@@ -108,6 +111,10 @@ const searchCache = new Map<
 >();
 
 const rateLimitBuckets = new Map<string, number[]>();
+const distinctNameBuckets = new Map<
+  string,
+  Array<{ nameHash: string; ts: number }>
+>();
 
 export function hashIdentifier(raw: string): string {
   return crypto.createHash("sha256").update(raw).digest("hex");
@@ -131,6 +138,30 @@ export function checkRecordsRateLimit(
   }
   recent.push(now);
   rateLimitBuckets.set(ipHash, recent);
+  return true;
+}
+
+export function checkDistinctNameLimit(
+  ipHash: string,
+  rawName: string,
+  maxDistinct = DISTINCT_NAMES_MAX,
+  windowMs = DISTINCT_NAMES_WINDOW_MS
+): boolean {
+  const normalized = rawName.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!normalized) return true;
+  const nameHash = hashIdentifier(normalized);
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const recent = (distinctNameBuckets.get(ipHash) || []).filter(
+    (entry) => entry.ts > cutoff
+  );
+  const distinctHashes = new Set(recent.map((e) => e.nameHash));
+  if (!distinctHashes.has(nameHash) && distinctHashes.size >= maxDistinct) {
+    distinctNameBuckets.set(ipHash, recent);
+    return false;
+  }
+  recent.push({ nameHash, ts: now });
+  distinctNameBuckets.set(ipHash, recent);
   return true;
 }
 
@@ -762,6 +793,14 @@ export async function searchRecordsV2All(
   }
 
   const input = validateRecordsSearchInput(rawBody);
+  if (!checkDistinctNameLimit(ipHash, input.name)) {
+    throw new RecordsApiError({
+      errorType: "DISTINCT_NAMES_LIMIT",
+      message:
+        "You can search at most 3 different names per 30 minutes to help prevent bulk lookups.",
+      status: 429,
+    });
+  }
 
   const apiKey = process.env.ECOURTS_API_KEY?.trim();
   if (!apiKey) {

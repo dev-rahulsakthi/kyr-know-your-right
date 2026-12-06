@@ -636,6 +636,8 @@ export const RECORDS_ERROR_MESSAGES: Record<
     VALIDATION: "Please check your inputs and try again.",
     RATE_LIMITED:
       "You have reached the limit of 5 searches per 10 minutes. Please wait before searching again.",
+    DISTINCT_NAMES_LIMIT:
+      "You can search at most 3 different names per 30 minutes to help prevent bulk lookups.",
   },
   "hi-IN": {
     CONFIG_MISSING: "रिकॉर्ड खोज कॉन्फ़िगर नहीं है",
@@ -656,6 +658,8 @@ export const RECORDS_ERROR_MESSAGES: Record<
     VALIDATION: "कृपया अपनी जानकारी जांचें और फिर प्रयास करें।",
     RATE_LIMITED:
       "आप 10 मिनट में 5 खोजों की सीमा तक पहुँच गए हैं। कृपया थोड़ी देर बाद प्रयास करें।",
+    DISTINCT_NAMES_LIMIT:
+      "थोक खोज रोकने के लिए आप 30 मिनट में अधिकतम 3 अलग-अलग नाम खोज सकते हैं।",
   },
   "mr-IN": {
     CONFIG_MISSING: "नोंद शोध कॉन्फिगर केलेला नाही",
@@ -676,6 +680,8 @@ export const RECORDS_ERROR_MESSAGES: Record<
     VALIDATION: "कृपया तुमची माहिती तपासा आणि पुन्हा प्रयत्न करा.",
     RATE_LIMITED:
       "१० मिनिटांत ५ शोधांची मर्यादा पूर्ण झाली आहे. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.",
+    DISTINCT_NAMES_LIMIT:
+      "मोठ्या प्रमाणावर शोध टाळण्यासाठी तुम्ही ३० मिनिटांत जास्तीत जास्त ३ वेगवेगळी नावे शोधू शकता.",
   },
   "ta-IN": {
     CONFIG_MISSING: "பதிவுத் தேடல் கட்டமைக்கப்படவில்லை",
@@ -696,6 +702,8 @@ export const RECORDS_ERROR_MESSAGES: Record<
     VALIDATION: "உங்கள் உள்ளீடுகளைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
     RATE_LIMITED:
       "10 நிமிடங்களில் 5 தேடல்கள் என்ற வரம்பை எட்டிவிட்டீர்கள். சற்றுப் பிறகு முயற்சிக்கவும்.",
+    DISTINCT_NAMES_LIMIT:
+      "மொத்தத் தேடலைத் தடுக்க 30 நிமிடங்களில் அதிகபட்சம் 3 வெவ்வேறு பெயர்களை மட்டுமே தேட முடியும்.",
   },
   "bn-IN": {
     CONFIG_MISSING: "রেকর্ড অনুসন্ধান কনফিগার করা নেই",
@@ -716,5 +724,7 @@ export const RECORDS_ERROR_MESSAGES: Record<
     VALIDATION: "অনুগ্রহ করে আপনার তথ্য যাচাই করে আবার চেষ্টা করুন।",
     RATE_LIMITED:
       "আপনি ১০ মিনিটে ৫টি অনুসন্ধানের সীমায় পৌঁছেছেন। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+    DISTINCT_NAMES_LIMIT:
+      "গণ-অনুসন্ধান রোধ করতে আপনি ৩০ মিনিটে সর্বোচ্চ ৩টি ভিন্ন নাম অনুসন্ধান করতে পারবেন।",
   },
 };

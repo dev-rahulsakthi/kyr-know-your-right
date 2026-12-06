@@ -29,6 +29,7 @@ interface CaseDetailsCardProps {
   caseRecord: CaseRecord;
   languageCode: LanguageCode;
   hideNames: boolean;
+  disableCopySummary?: boolean;
   collapsed?: boolean;
   canToggleCollapse?: boolean;
   onToggleCollapse?: () => void;
@@ -96,6 +97,7 @@ export function CaseDetailsCardSkeleton() {
 export default function CaseDetailsCard({
   caseRecord,
   hideNames,
+  disableCopySummary = false,
   collapsed = false,
   canToggleCollapse = false,
   onToggleCollapse,
@@ -846,8 +848,9 @@ export default function CaseDetailsCard({
 
         <button
           type="button"
+          disabled={disableCopySummary}
           onClick={() => void handleCopySummary()}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] disabled:cursor-not-allowed disabled:opacity-45"
         >
           {copiedSummary ? (
             <Check className="h-4 w-4 text-[#1F3A8A]" aria-hidden="true" />

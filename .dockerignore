@@ -4,4 +4,12 @@ node_modules
 .env
 .env*.local
 npm-debug.log*
-README.md
+debug.log
+demo
+docs
+tests
+test-results
+.test-dist
+samples
+.github
+*.md

@@ -83,6 +83,8 @@ export interface TranslationCatalog {
     caseExplanationTitle: string;
     regenerate: string;
     emergencyPrefix: string;
+    immediateDangerNow: string;
+    selfHarmSupport: string;
     womenHelpline: string;
     childHelpline: string;
     freeLegalAidLabel: string;
@@ -127,6 +129,15 @@ export interface TranslationCatalog {
     matchExact: string;
     matchFuzzy: string;
     consentLabel: string;
+    consentOwn: string;
+    consentOther: string;
+    consentOtherReminder: string;
+    resultsHeaderNotice: string;
+    csvConfirmTitle: string;
+    csvConfirmBody: string;
+    csvConfirmBtn: string;
+    whyLimitBtn: string;
+    whyLimitTooltip: string;
     findMyCasesBtn: string;
     searchingText: string;
     loadingStates: string;
@@ -352,14 +363,26 @@ export interface TranslationCatalog {
   privacy: {
     title: string;
     subtitle: string;
-    noStorageTitle: string;
-    noStorageBody: string;
-    aiPrivacyTitle: string;
-    aiPrivacyBody: string;
+    exactSummary: string;
+    dpdpNote: string;
+    lastReviewedLabel: string;
+    dataFlowTitle: string;
+    colService: string;
+    colReceives: string;
+    colWhy: string;
+    sarvamReceives: string;
+    sarvamWhy: string;
+    aiReceives: string;
+    aiWhy: string;
+    ecourtsReceives: string;
+    ecourtsWhy: string;
+    googleSpeechReceives: string;
+    googleSpeechWhy: string;
     localPrefsTitle: string;
     localPrefsBody: string;
     aboutTitle: string;
     aboutBody: string;
+    draftNotice: string;
     clearSessionBtn: string;
   };
   notFound: {
@@ -375,6 +398,7 @@ export interface TranslationCatalog {
     UPSTREAM_AUTH: string;
     UPSTREAM_CREDITS: string;
     UPSTREAM_RATE_LIMIT: string;
+    DISTINCT_NAMES_LIMIT: string;
     UPSTREAM_BAD_REQUEST: string;
     UPSTREAM_SERVER: string;
     UPSTREAM_BAD_RESPONSE: string;

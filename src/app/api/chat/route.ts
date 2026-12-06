@@ -141,7 +141,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const emergency = hasEmergencySignal(message);
+    let attachmentText = "";
+    if (attachment?.mimeType === "text/plain" && attachment.dataBase64) {
+      try {
+        attachmentText = Buffer.from(attachment.dataBase64, "base64").toString(
+          "utf8"
+        );
+      } catch {
+        attachmentText = "";
+      }
+    }
+    const emergency = hasEmergencySignal(`${message} ${attachmentText}`);
     const hasLiveLlm = Boolean(
       process.env.GROQ_API_KEY?.trim() ||
         process.env.GEMINI_API_KEY?.trim() ||
@@ -311,8 +321,15 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const baseSystem = body.caseExplain
+      ? CASE_EXPLAIN_SYSTEM_PROMPT
+      : SYSTEM_PROMPT;
+    const systemPrompt = emergency
+      ? `The user may be in danger. Start with the emergency numbers, keep it short and calm, then give general information.\n\n${baseSystem}`
+      : baseSystem;
+
     const result = await generateAnswer({
-      system: body.caseExplain ? CASE_EXPLAIN_SYSTEM_PROMPT : SYSTEM_PROMPT,
+      system: systemPrompt,
       context: contextBlock,
       question: message,
       lang: languageCode,

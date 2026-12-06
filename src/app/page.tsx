@@ -93,6 +93,7 @@ import {
 } from "@/lib/wake-word";
 import {
   hasEmergencySignal,
+  hasSelfHarmSignal,
   sanitizeForWhatsAppShare,
 } from "@/lib/safety";
 import {
@@ -336,6 +337,7 @@ function KyrWorkspace() {
     null
   );
   const [caseCardExpanded, setCaseCardExpanded] = useState(false);
+  const [disableCaseCopySummary, setDisableCaseCopySummary] = useState(false);
   const [hideCaseNames, setHideCaseNames] = useState(false);
   const recordsScrollYRef = useRef<number>(0);
   const latestAssistantRef = useRef<HTMLElement | null>(null);
@@ -717,7 +719,8 @@ function KyrWorkspace() {
 
   const openCaseChatFromRecords = (
     card: RecordMatchCard,
-    mode: "details" | "explain" = "details"
+    mode: "details" | "explain" = "details",
+    opts?: { disableCopySummary?: boolean; forceHideNames?: boolean }
   ): { ok: boolean; error?: string } => {
     const recordsCopy =
       RECORDS_PAGE_COPY[languageCode] ?? RECORDS_PAGE_COPY["en-IN"];
@@ -740,6 +743,10 @@ function KyrWorkspace() {
     setActiveTopic("records");
     setActiveChatId(chatId);
     setCaseCardExpanded(false);
+    setDisableCaseCopySummary(Boolean(opts?.disableCopySummary));
+    if (opts?.forceHideNames) {
+      setHideCaseNames(true);
+    }
     setErrorMsg(null);
     setLastFailedQuestion(null);
     setTextInput("");
@@ -914,7 +921,20 @@ function KyrWorkspace() {
     if (options?.chatIdOverride || !activeChatId) setActiveChatId(chatId);
 
     const priorMessages = baseMessages ?? messages;
-    const emergencyDetected = hasEmergencySignal(displayQuestion);
+    let attachmentText = "";
+    if (
+      pendingAttachment?.mimeType === "text/plain" &&
+      pendingAttachment.dataBase64
+    ) {
+      try {
+        attachmentText = atob(pendingAttachment.dataBase64);
+      } catch {
+        attachmentText = "";
+      }
+    }
+    const combinedSafetyText = `${trimmed} ${displayQuestion} ${attachmentText}`;
+    const emergencyDetected = hasEmergencySignal(combinedSafetyText);
+    const selfHarmDetected = hasSelfHarmSignal(combinedSafetyText);
     const userMsg: ChatMessage = {
       id: `${Date.now()}-u`,
       role: "user",
@@ -997,6 +1017,7 @@ function KyrWorkspace() {
         isDemo: data.isDemo,
         usedLawFallback: data.usedLawFallback,
         emergency: Boolean(data.emergency || emergencyDetected),
+        selfHarm: selfHarmDetected,
         sources: Array.isArray(data.sources) ? data.sources : [],
         timestamp: Date.now(),
       };
@@ -1425,6 +1446,7 @@ function KyrWorkspace() {
     setCaseDetailCount(0);
     setCaseCardLoadingId(null);
     setCaseCardExpanded(false);
+    setDisableCaseCopySummary(false);
     setHideCaseNames(false);
     setTextInput("");
     setErrorMsg(null);
@@ -3123,6 +3145,7 @@ function KyrWorkspace() {
                                     caseRecord={msg.caseCard}
                                     languageCode={languageCode}
                                     hideNames={hideCaseNames}
+                                    disableCopySummary={disableCaseCopySummary}
                                     collapsed={shouldCollapse}
                                     canToggleCollapse={userTurns > 1}
                                     onToggleCollapse={() =>
@@ -3393,6 +3416,7 @@ function KyrWorkspace() {
                                 {msg.emergency && (
                                   <div
                                     role="alert"
+                                    aria-live="assertive"
                                     className="rounded-2xl bg-[#FDECEA] p-4 text-[14px] font-semibold text-[#B42318] ring-1 ring-red-900/15"
                                   >
                                     <div className="flex items-start gap-2.5">
@@ -3400,12 +3424,20 @@ function KyrWorkspace() {
                                         className="mt-0.5 h-5 w-5 shrink-0"
                                         strokeWidth={1.75}
                                       />
-                                      <p className="tabular-nums">
-                                        {t("chat.emergencyPrefix")}{" "}
-                                        {t("chat.womenHelpline")}{" "}
-                                        {t("chat.childHelpline")}{" "}
-                                        {t("chat.freeLegalAidLabel")}
-                                      </p>
+                                      <div className="space-y-1">
+                                        <p className="tabular-nums">
+                                          {t("chat.immediateDangerNow")}{" "}
+                                          {t("chat.emergencyPrefix")}{" "}
+                                          {t("chat.womenHelpline")}{" "}
+                                          {t("chat.childHelpline")}{" "}
+                                          {t("chat.freeLegalAidLabel")}
+                                        </p>
+                                        {msg.selfHarm && (
+                                          <p className="text-[13px] font-medium text-[#7F1D1D]">
+                                            {t("chat.selfHarmSupport")}
+                                          </p>
+                                        )}
+                                      </div>
                                     </div>
                                   </div>
                                 )}

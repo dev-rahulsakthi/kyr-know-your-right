@@ -52,7 +52,7 @@ function extractPlaceholders(s: string): string[] {
 
 const ALLOWED_LATIN_TOKENS = [
   "KYR",
-  "Kural Labs",
+  "Nellai Habitants",
   "NALSA",
   "CNR",
   "FIR",

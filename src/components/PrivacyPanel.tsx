@@ -3,6 +3,12 @@
 import React from "react";
 import { Lock, Scale, ShieldCheck, Trash2 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import {
+  LEGAL_REVIEW_STATUS,
+  PRIVACY_LAST_REVIEWED,
+  TEAM_NAME,
+  TRANSLATION_REVIEW_STATUS,
+} from "@/lib/brand";
 
 interface PrivacyPanelProps {
   onClearSession?: () => void;
@@ -10,6 +16,31 @@ interface PrivacyPanelProps {
 
 export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
   const { t, uiLanguage } = useLanguage();
+  const isDraft =
+    LEGAL_REVIEW_STATUS === "draft" || TRANSLATION_REVIEW_STATUS === "draft";
+
+  const dataFlowRows = [
+    {
+      service: "Sarvam AI",
+      receives: t("privacy.sarvamReceives"),
+      why: t("privacy.sarvamWhy"),
+    },
+    {
+      service: "Groq / Google Gemini / Anthropic",
+      receives: t("privacy.aiReceives"),
+      why: t("privacy.aiWhy"),
+    },
+    {
+      service: "eCourtsIndia",
+      receives: t("privacy.ecourtsReceives"),
+      why: t("privacy.ecourtsWhy"),
+    },
+    {
+      service: "Google Speech (Chrome)",
+      receives: t("privacy.googleSpeechReceives"),
+      why: t("privacy.googleSpeechWhy"),
+    },
+  ];
 
   return (
     <div
@@ -29,38 +60,48 @@ export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
           </div>
         </div>
 
-        <div className="mt-5 divide-y divide-slate-100 text-[15px] leading-[1.6] text-[#475569]">
-          <div className="flex gap-3 py-3.5 first:pt-0">
-            <Lock
-              className="mt-0.5 h-5 w-5 shrink-0 text-[#1F3A8A]"
-              strokeWidth={1.75}
-            />
-            <div>
-              <h3 className="font-semibold text-[#0F172A]">
-                {t("privacy.noStorageTitle")}
-              </h3>
-              <p className="mt-0.5 text-[14px]">
-                {t("privacy.noStorageBody")}
-              </p>
+        <div className="mt-5 space-y-4 text-[14px] leading-[1.65] text-[#475569]">
+          <p className="text-[#0F172A]">{t("privacy.exactSummary")}</p>
+
+          <p className="rounded-xl bg-[#FAFAF9] px-4 py-3 text-[13px] ring-1 ring-slate-900/[0.05]">
+            {t("privacy.dpdpNote")}
+          </p>
+
+          <div>
+            <h3 className="mb-2 text-[16px] font-semibold text-[#0F172A]">
+              {t("privacy.dataFlowTitle")}
+            </h3>
+            <div className="overflow-x-auto rounded-xl border border-[#E7E4DD]">
+              <table className="w-full text-left text-[13px]">
+                <thead className="bg-[#FAFAF9] text-[#0F172A]">
+                  <tr>
+                    <th scope="col" className="px-3 py-2.5 font-semibold">
+                      {t("privacy.colService")}
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-semibold">
+                      {t("privacy.colReceives")}
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-semibold">
+                      {t("privacy.colWhy")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {dataFlowRows.map((row) => (
+                    <tr key={row.service}>
+                      <td className="px-3 py-2.5 font-semibold text-[#0F172A]">
+                        {row.service}
+                      </td>
+                      <td className="px-3 py-2.5">{row.receives}</td>
+                      <td className="px-3 py-2.5">{row.why}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
 
-          <div className="flex gap-3 py-3.5">
-            <ShieldCheck
-              className="mt-0.5 h-5 w-5 shrink-0 text-[#1F3A8A]"
-              strokeWidth={1.75}
-            />
-            <div>
-              <h3 className="font-semibold text-[#0F172A]">
-                {t("privacy.aiPrivacyTitle")}
-              </h3>
-              <p className="mt-0.5 text-[14px]">
-                {t("privacy.aiPrivacyBody")}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex gap-3 py-3.5">
+          <div className="flex gap-3 pt-1">
             <Lock
               className="mt-0.5 h-5 w-5 shrink-0 text-[#1F3A8A]"
               strokeWidth={1.75}
@@ -85,6 +126,10 @@ export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
               </p>
             </div>
           </div>
+
+          <p className="text-[12px] text-[#6B6860]">
+            {t("privacy.lastReviewedLabel", { date: PRIVACY_LAST_REVIEWED })}
+          </p>
         </div>
 
         {onClearSession && (
@@ -112,8 +157,14 @@ export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
         </div>
 
         <p className="mt-4 text-[14px] leading-[1.6] text-[#475569]">
-          {t("privacy.aboutBody")}
+          {t("privacy.aboutBody", { teamName: TEAM_NAME })}
         </p>
+
+        {isDraft && (
+          <p className="mt-3 rounded-xl bg-[#FFFBEB] px-4 py-3 text-[13px] font-medium text-[#92400E] ring-1 ring-amber-900/10">
+            {t("privacy.draftNotice")}
+          </p>
+        )}
       </section>
     </div>
   );

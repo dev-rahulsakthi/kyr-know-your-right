@@ -130,6 +130,9 @@ export const enCatalog: TranslationCatalog = {
     caseExplanationTitle: "Case explanation",
     regenerate: "Regenerate",
     emergencyPrefix: "If you are in danger call 112.",
+    immediateDangerNow: "If you are in immediate danger, call 112 now.",
+    selfHarmSupport:
+      "If you are thinking of harming yourself, please talk to someone you trust or call a local emergency number now.",
     womenHelpline: "Women helpline 181.",
     childHelpline: "Child helpline 1098.",
     freeLegalAidLabel: "Free legal aid NALSA 15100.",
@@ -178,6 +181,18 @@ export const enCatalog: TranslationCatalog = {
     matchFuzzy: "Similar spellings",
     consentLabel:
       "I am searching my own name, or I have the person's permission.",
+    consentOwn: "My own name",
+    consentOther: "Someone else, with their permission",
+    consentOtherReminder:
+      "Only search with their consent. Do not use this to screen people for jobs, rentals or loans.",
+    resultsHeaderNotice:
+      "These are public court records from eCourtsIndia. Matches may belong to other people with the same name.",
+    csvConfirmTitle: "Download this CSV file?",
+    csvConfirmBody: "This file will contain names of people. Keep it private.",
+    csvConfirmBtn: "Download CSV",
+    whyLimitBtn: "Why?",
+    whyLimitTooltip:
+      "This limit protects privacy and stops bulk screening of other people.",
     findMyCasesBtn: "Find my cases",
     searchingText: "Searching court records... ({count} matches so far)",
     loadingStates: "Loading states and districts...",
@@ -429,19 +444,32 @@ export const enCatalog: TranslationCatalog = {
   },
   privacy: {
     title: "Privacy and about",
-    subtitle: "How KYR protects your privacy and what it does.",
-    noStorageTitle: "No chats or case data stored",
-    noStorageBody:
-      "Your questions, voice recordings, searched names, CNRs and court results stay in memory for this session only. Closing the tab or pressing Clear my data removes everything.",
-    aiPrivacyTitle: "Names and CNRs are never sent to AI",
-    aiPrivacyBody:
-      "Before asking the AI to explain a case or search results, KYR strips party names, advocate names, judge names, FIR numbers and CNRs. Only general case facts and legal sections are shared.",
+    subtitle: "How KYR handles your data and what services it uses.",
+    exactSummary:
+      "KYR does not store your audio, questions, answers or case numbers on its own servers or in a database. To work, your question and any case details you load are sent to these services: Sarvam AI (speech to text and text to speech), an AI provider (Groq, Google Gemini or Anthropic, whichever is configured) to write the answer, and eCourtsIndia (public court records). Names and case numbers are not sent to the AI provider. If you use hands-free mode, Chrome may send the wake-phrase audio to Google's speech service. Free AI tiers may use prompts to improve their products, so do not enter real personal details in demos. Your language and voice settings are saved on this device only.",
+    dpdpNote:
+      "Designed with the principles of the DPDP Act, 2023 in mind. This is not legal advice about your obligations.",
+    lastReviewedLabel: "Last reviewed: {date}",
+    dataFlowTitle: "Where your data goes",
+    colService: "Service",
+    colReceives: "What it receives",
+    colWhy: "Why",
+    sarvamReceives: "Voice audio and answer text",
+    sarvamWhy: "Speech to text and text to speech",
+    aiReceives: "Your question and non-name case facts (no names or CNRs)",
+    aiWhy: "To write a plain-language answer",
+    ecourtsReceives: "Searched name, location filters, or 16-character CNR",
+    ecourtsWhy: "To fetch public court records",
+    googleSpeechReceives: "Wake-phrase audio in Chrome hands-free mode",
+    googleSpeechWhy: "To detect 'Hey Kural'",
     localPrefsTitle: "Only language and voice settings are saved",
     localPrefsBody:
       "Your browser stores only your language and voice preferences on this device. No tracking cookies or analytics are used.",
     aboutTitle: "About KYR (Know Your Right)",
     aboutBody:
-      "KYR by Kural Labs is a voice-first legal information tool for India. Court data comes from eCourtsIndia, a private (non-government) provider of public court records.",
+      "KYR by {teamName} is a voice-first legal information tool for India. Court data comes from eCourtsIndia, a private (non-government) provider of public court records.",
+    draftNotice:
+      "Legal wording and translations are drafts pending expert review. Always confirm with a lawyer or NALSA 15100.",
     clearSessionBtn: "Clear my data",
   },
   notFound: {
@@ -464,6 +492,8 @@ export const enCatalog: TranslationCatalog = {
       "The court records lookup quota is exhausted right now.",
     UPSTREAM_RATE_LIMIT:
       "Too many searches right now. Please wait a few minutes and try again.",
+    DISTINCT_NAMES_LIMIT:
+      "You can search up to 3 different names every 30 minutes. Please wait before searching another name.",
     UPSTREAM_BAD_REQUEST:
       "The court records service could not process those search filters.",
     UPSTREAM_SERVER:

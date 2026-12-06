@@ -68,7 +68,8 @@ interface RecordsPanelProps {
   onAskKyrAboutRecords: (safePrompt?: string) => void;
   onOpenCaseChat?: (
     card: RecordMatchCard,
-    mode: "details" | "explain"
+    mode: "details" | "explain",
+    opts?: { disableCopySummary?: boolean; forceHideNames?: boolean }
   ) => { ok: boolean; error?: string } | void;
 }
 
@@ -149,7 +150,10 @@ export default function RecordsPanel({
   const [role, setRole] = useState<RecordsRoleFilter>("any");
   const [caseStatus, setCaseStatus] = useState<RecordsStatusFilter>("any");
   const [matchMode, setMatchMode] = useState<RecordsMatchMode>("exact");
-  const [consent, setConsent] = useState(false);
+  const [consentType, setConsentType] = useState<"" | "own" | "other">("");
+  const consent = consentType !== "";
+  const [showCsvConfirm, setShowCsvConfirm] = useState(false);
+  const [showWhyTooltip, setShowWhyTooltip] = useState(false);
 
   // Search state & results
   const [searching, setSearching] = useState(false);
@@ -218,7 +222,9 @@ export default function RecordsPanel({
     setRole("any");
     setCaseStatus("any");
     setMatchMode("exact");
-    setConsent(false);
+    setConsentType("");
+    setShowCsvConfirm(false);
+    setShowWhyTooltip(false);
     setHideNames(false);
     setSearchData(null);
     setSearchError(null);
@@ -557,7 +563,10 @@ export default function RecordsPanel({
   ) => {
     setDetailError(null);
     setSelectedCnr(card.cnr);
-    const res = onOpenCaseChat?.(card, mode);
+    const res = onOpenCaseChat?.(card, mode, {
+      disableCopySummary: consentType === "other",
+      forceHideNames: consentType === "other",
+    });
     if (res && !res.ok && res.error) {
       setDetailError(res.error);
     }
@@ -801,16 +810,39 @@ export default function RecordsPanel({
               </div>
             </fieldset>
 
-            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-[#E7E4DD] bg-[#FAFAF9] px-4 py-2.5 text-[14px] text-[#0F172A]">
-              <input
-                type="checkbox"
-                required
-                checked={consent}
-                onChange={(e) => setConsent(e.target.checked)}
-                className="h-4 w-4 shrink-0 rounded border-[#E7E4DD] accent-[#1F3A8A]"
-              />
-              <span>{copy.consentLabel}</span>
-            </label>
+            <fieldset className="space-y-2">
+              <legend className="sr-only">{copy.consentLabel}</legend>
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-[#E7E4DD] bg-[#FAFAF9] px-4 py-2.5 text-[14px] text-[#0F172A]">
+                <input
+                  type="radio"
+                  name="records-consent-type"
+                  value="own"
+                  checked={consentType === "own"}
+                  onChange={() => setConsentType("own")}
+                  className="h-4 w-4 shrink-0 accent-[#1F3A8A]"
+                />
+                <span>{t("records.consentOwn")}</span>
+              </label>
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-[#E7E4DD] bg-[#FAFAF9] px-4 py-2.5 text-[14px] text-[#0F172A]">
+                <input
+                  type="radio"
+                  name="records-consent-type"
+                  value="other"
+                  checked={consentType === "other"}
+                  onChange={() => {
+                    setConsentType("other");
+                    setHideNames(true);
+                  }}
+                  className="h-4 w-4 shrink-0 accent-[#1F3A8A]"
+                />
+                <span>{t("records.consentOther")}</span>
+              </label>
+              {consentType === "other" && (
+                <p className="rounded-xl bg-[#FFFBEB] px-3.5 py-2 text-[13px] font-medium text-[#92400E] ring-1 ring-amber-900/15">
+                  {t("records.consentOtherReminder")}
+                </p>
+              )}
+            </fieldset>
 
             {searchError && (
               <div
@@ -900,38 +932,62 @@ export default function RecordsPanel({
               </p>
             )}
 
-            {/* Top utility row: Hide names toggle + wrapped helper text */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[12px] text-[#475569]">{copy.neutralCaveat}</p>
+            {/* Top utility row: Results header notice + Why? tooltip + Hide names toggle */}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#475569]">
+                  <span>{t("records.resultsHeaderNotice")}</span>
+                  <button
+                    type="button"
+                    aria-expanded={showWhyTooltip}
+                    onClick={() => setShowWhyTooltip((v) => !v)}
+                    className="font-semibold text-[#1F3A8A] underline-offset-2 hover:underline"
+                  >
+                    {t("records.whyLimitBtn")}
+                  </button>
+                </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] leading-snug text-[#64748B]">
-                  {t("records.hideNamesHelper")}
-                </span>
-                {hideNames && (
-                  <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
-                    {t("records.namesHidden")}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] leading-snug text-[#64748B]">
+                    {t("records.hideNamesHelper")}
                   </span>
-                )}
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={hideNames}
-                  onClick={() => setHideNames((v) => !v)}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
-                    hideNames
-                      ? "bg-[#1F3A8A] text-white"
-                      : "bg-[#FAFAF9] text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9]"
-                  }`}
-                >
-                  {hideNames ? (
-                    <EyeOff className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  {hideNames && (
+                    <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                      {t("records.namesHidden")}
+                    </span>
                   )}
-                  <span>{t("records.hideNames")}</span>
-                </button>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={hideNames}
+                    onClick={() => setHideNames((v) => !v)}
+                    className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
+                      hideNames
+                        ? "bg-[#1F3A8A] text-white"
+                        : "bg-[#FAFAF9] text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9]"
+                    }`}
+                  >
+                    {hideNames ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span>{t("records.hideNames")}</span>
+                  </button>
+                </div>
               </div>
+
+              {showWhyTooltip && (
+                <p className="rounded-xl bg-[#FAFAF9] px-3.5 py-2 text-[12px] text-[#475569] ring-1 ring-slate-900/10">
+                  {t("records.whyLimitTooltip")}
+                </p>
+              )}
+
+              {consentType === "other" && (
+                <p className="rounded-xl bg-[#FFFBEB] px-3.5 py-2 text-[12px] font-medium text-[#92400E] ring-1 ring-amber-900/15">
+                  {t("records.consentOtherReminder")}
+                </p>
+              )}
             </div>
 
             {/* Single-row Toolbar (wraps below 1100px; icon-only actions below 640px) */}
@@ -1009,8 +1065,12 @@ export default function RecordsPanel({
                       type="button"
                       aria-label={copy.downloadCsvBtn}
                       title={copy.downloadCsvBtn}
-                      disabled={hideNames || filteredAndSorted.length === 0}
-                      onClick={handleDownloadCsv}
+                      disabled={
+                        hideNames ||
+                        consentType === "other" ||
+                        filteredAndSorted.length === 0
+                      }
+                      onClick={() => setShowCsvConfirm(true)}
                       className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#FAFAF9] px-2.5 text-[12px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 transition-colors hover:bg-[#E8EDF9] disabled:cursor-not-allowed disabled:opacity-45 sm:px-3.5"
                     >
                       <Download className="h-4 w-4" strokeWidth={1.75} />
@@ -1051,6 +1111,36 @@ export default function RecordsPanel({
                 </div>
               </div>
             </div>
+
+            {showCsvConfirm && (
+              <div
+                role="region"
+                aria-label={t("records.csvConfirmTitle")}
+                className="rounded-xl bg-[#FFFBEB] p-3.5 text-[13px] text-[#92400E] ring-1 ring-amber-900/15"
+              >
+                <p className="font-semibold">{t("records.csvConfirmTitle")}</p>
+                <p className="mt-1">{t("records.csvConfirmBody")}</p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCsvConfirm(false);
+                      handleDownloadCsv();
+                    }}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#1F3A8A] px-3.5 text-[12px] font-semibold text-white hover:bg-[#172D6B]"
+                  >
+                    {t("records.csvConfirmBtn")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCsvConfirm(false)}
+                    className="inline-flex min-h-[36px] items-center rounded-full bg-white px-3.5 text-[12px] font-semibold text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB]"
+                  >
+                    {t("nav.cancel")}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {listenNotice && (
               <p className="text-[13px] font-medium text-[#92400E]">
@@ -1242,6 +1332,14 @@ export default function RecordsPanel({
                                     <span className="text-[#6B6860]">
                                       {t("results.partiesNotListed")}
                                     </span>
+                                  ) : consentType === "other" ? (
+                                    <div className={sensitiveClass}>
+                                      <span className="line-clamp-2 font-medium text-[#0F172A]">
+                                        {card.matchedAs === "respondent"
+                                          ? parties.firstRespondent
+                                          : parties.firstPetitioner}
+                                      </span>
+                                    </div>
                                   ) : (
                                     <div className="space-y-1">
                                       <div className={sensitiveClass}>
@@ -1455,9 +1553,13 @@ export default function RecordsPanel({
                               >
                                 {parties.isEmpty
                                   ? t("results.partiesNotListed")
+                                  : consentType === "other"
+                                  ? card.matchedAs === "respondent"
+                                    ? parties.firstRespondent
+                                    : parties.firstPetitioner
                                   : `${parties.firstPetitioner} vs ${parties.firstRespondent}`}
                               </h4>
-                              {extraPartiesCount > 0 && (
+                              {consentType !== "other" && extraPartiesCount > 0 && (
                                 <span
                                   className={`mt-1 inline-block rounded-full bg-[#E8EDF9] px-2 py-0.5 text-[11px] font-semibold text-[#1F3A8A] ${sensitiveClass}`}
                                 >
