@@ -1161,35 +1161,35 @@ export default function RecordsPanel({
                     <div className="hidden overflow-x-clip rounded-xl border border-[#E7E4DD] min-[900px]:block">
                       <table className="w-full table-fixed divide-y divide-slate-200 text-left text-[13px]">
                         <colgroup>
-                          <col style={{ width: "15%" }} />
-                          <col style={{ width: "29%" }} />
-                          <col style={{ width: "20%" }} />
-                          <col style={{ width: "12%" }} />
-                          <col style={{ width: "9%" }} />
-                          <col style={{ width: "7%" }} />
-                          <col style={{ width: "8%" }} />
+                          <col style={{ width: "18%" }} />
+                          <col style={{ width: "23%" }} />
+                          <col style={{ width: "17%" }} />
+                          <col style={{ width: "11%" }} />
+                          <col style={{ width: "11%" }} />
+                          <col style={{ width: "10%" }} />
+                          <col style={{ width: "10%" }} />
                         </colgroup>
                         <thead className="sticky top-0 z-10 bg-[#FAFAF9] text-[#0F172A]">
                           <tr>
-                            <th scope="col" className="px-2.5 py-2.5 font-semibold">
+                            <th scope="col" className="px-3 py-3 font-semibold whitespace-nowrap">
                               {t("results.tableHeaders.caseCol")}
                             </th>
-                            <th scope="col" className="px-2.5 py-2.5 font-semibold">
+                            <th scope="col" className="px-3 py-3 font-semibold">
                               {t("results.tableHeaders.parties")}
                             </th>
-                            <th scope="col" className="px-2.5 py-2.5 font-semibold">
+                            <th scope="col" className="px-3 py-3 font-semibold">
                               {t("results.tableHeaders.court")}
                             </th>
-                            <th scope="col" className="px-2.5 py-2.5 font-semibold">
+                            <th scope="col" className="px-3 py-3 font-semibold">
                               {t("results.tableHeaders.type")}
                             </th>
-                            <th scope="col" className="px-2.5 py-2.5 font-semibold">
+                            <th scope="col" className="px-3 py-3 font-semibold whitespace-nowrap">
                               {t("results.tableHeaders.status")}
                             </th>
-                            <th scope="col" className="px-2.5 py-2.5 font-semibold">
+                            <th scope="col" className="px-3 py-3 font-semibold whitespace-nowrap">
                               {t("results.tableHeaders.filed")}
                             </th>
-                            <th scope="col" className="px-2.5 py-2.5 font-semibold">
+                            <th scope="col" className="px-3 py-3 font-semibold">
                               {t("results.tableHeaders.nextOrDecided")}
                             </th>
                           </tr>
@@ -1231,13 +1231,13 @@ export default function RecordsPanel({
                                 }`}
                               >
                                 <td
-                                  className={`min-w-0 px-2.5 py-2.5 font-medium text-[#0F172A] tabular-nums [overflow-wrap:anywhere] ${sensitiveClass}`}
+                                  className={`min-w-0 px-3 py-3 text-[12px] font-medium text-[#0F172A] tabular-nums whitespace-nowrap ${sensitiveClass}`}
                                   title={hideNames ? undefined : card.cnr}
                                 >
-                                  <span className="line-clamp-2">{card.cnr}</span>
+                                  <span className="block truncate">{card.cnr}</span>
                                 </td>
 
-                                <td className="min-w-0 px-2.5 py-2.5 [overflow-wrap:anywhere]">
+                                <td className="min-w-0 px-3 py-3 [overflow-wrap:anywhere]">
                                   {parties.isEmpty ? (
                                     <span className="text-[#6B6860]">
                                       {t("results.partiesNotListed")}
@@ -1340,7 +1340,7 @@ export default function RecordsPanel({
                                 </td>
 
                                 <td
-                                  className="min-w-0 px-2.5 py-2.5 [overflow-wrap:anywhere]"
+                                  className="min-w-0 px-3 py-3 [overflow-wrap:anywhere]"
                                   title={hideNames ? undefined : card.courtName}
                                 >
                                   <span className="line-clamp-2">
@@ -1349,7 +1349,7 @@ export default function RecordsPanel({
                                 </td>
 
                                 <td
-                                  className="min-w-0 px-2.5 py-2.5 [overflow-wrap:anywhere]"
+                                  className="min-w-0 px-3 py-3 [overflow-wrap:anywhere]"
                                   title={
                                     hideNames
                                       ? undefined
@@ -1361,26 +1361,26 @@ export default function RecordsPanel({
                                   </span>
                                 </td>
 
-                                <td className="min-w-0 px-2.5 py-2.5 whitespace-nowrap">
+                                <td className="min-w-0 px-3 py-3 whitespace-nowrap">
                                   <StatusBadge status={card.status} t={t} />
                                 </td>
 
-                                <td className="min-w-0 px-2.5 py-2.5 tabular-nums whitespace-nowrap text-[12px]">
+                                <td className="min-w-0 px-3 py-3 tabular-nums whitespace-nowrap text-[12px]">
                                   {card.filingDate
                                     ? formatHumanDate(
                                         card.filingDate,
-                                        languageCode,
+                                        uiLanguage,
                                         { includeRelative: false }
                                       )
                                     : "—"}
                                 </td>
 
-                                <td className="min-w-0 px-2.5 py-2.5 tabular-nums whitespace-nowrap text-[12px]">
+                                <td className="min-w-0 px-3 py-3 tabular-nums whitespace-nowrap text-[12px]">
                                   {card.status === "Disposed" &&
                                   card.decisionDate ? (
                                     formatHumanDate(
                                       card.decisionDate,
-                                      languageCode,
+                                      uiLanguage,
                                       { includeRelative: false }
                                     )
                                   ) : card.nextHearingDate ? (
@@ -1399,7 +1399,7 @@ export default function RecordsPanel({
                                     ) : (
                                       formatHumanDate(
                                         card.nextHearingDate,
-                                        languageCode,
+                                        uiLanguage,
                                         { includeRelative: false }
                                       )
                                     )
