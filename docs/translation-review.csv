@@ -466,3 +466,38 @@ chat.wakeErrorRetry,"I did not hear a question. Say 'Hey Kural' and ask again.",
 chat.switchAppLangPrompt,"Switch app language to {language}?","क्या ऐप की भाषा {language} में बदलें?","अॅपची भाषा {language} मध्ये बदलायची का?","செயலி மொழியை {language} ஆக மாற்றவா?","অ্যাপের ভাষা {language}-এ পরিবর্তন করবেন?",,draft
 chat.switchBtn,Switch,बदलें,बदला,மாற்று,পরিবর্তন করুন,,draft
 chat.dismissSwitch,Dismiss,बंद करें,बंद करा,மூடு,বাদ দিন,,draft
+errors.STT_UNAVAILABLE,"Voice recognition is unavailable, you can type instead","आवाज़ पहचान उपलब्ध नहीं है, आप टाइप कर सकते हैं","आवाज ओळख उपलब्ध नाही, तुम्ही टाइप करू शकता","குரல் அடையாளம் கிடைக்கவில்லை, நீங்கள் தட்டச்சு செய்யலாம்","ভয়েস শনাক্তকরণ উপলব্ধ নয়, আপনি টাইপ করতে পারেন",,draft
+errors.TTS_FALLBACK,"Using device voice because Sarvam voice is unavailable","Sarvam आवाज़ उपलब्ध नहीं है, डिवाइस की आवाज़ का उपयोग हो रहा है","Sarvam आवाज उपलब्ध नाही, डिव्हाइसचा आवाज वापरला जात आहे","Sarvam குரல் கிடைக்கவில்லை, சாதனக் குரல் பயன்படுத்தப்படுகிறது","Sarvam ভয়েস উপলব্ধ নয়, ডিভাইসের ভয়েস ব্যবহার করা হচ্ছে",,draft
+errors.SERVICE_DOWN_NOTICE,"A service is temporarily unavailable.","कोई सेवा अस्थायी रूप से उपलब्ध नहीं है।","एक सेवा तात्पुरती उपलब्ध नाही.","ஒரு சேவை தற்காலிகமாகக் கிடைக்கவில்லை.","একটি পরিষেবা সাময়িকভাবে উপলব্ধ নয়।",,draft
+errors.TRY_AGAIN,Try again,फिर कोशिश करें,पुन्हा प्रयत्न करा,மீண்டும் முயற்சி செய்,আবার চেষ্টা করুন,,draft
+errors.ERROR_BOUNDARY_TITLE,Something went wrong,कुछ गलत हो गया,काहीतरी चूक झाली,ஏதோ தவறு நடந்துவிட்டது,কিছু ভুল হয়েছে,,draft
+errors.RELOAD_PAGE,Reload page,पेज रीलोड करें,पेज रीलोड करा,பக்கத்தை மீண்டும் ஏற்று,পেজ রিলোড করুন,,draft
+chat.localLawSource,"Source: {title}, last verified: {date} (draft, not yet reviewed by a lawyer)","स्रोत: {title}, अंतिम जांच: {date} (ड्राफ्ट, अभी वकील द्वारा समीक्षित नहीं)","स्रोत: {title}, शेवटची तपासणी: {date} (मसुदा, अद्याप वकिलांकडून तपासलेले नाही)","ஆதாரம்: {title}, கடைசியாக சரிபார்க்கப்பட்டது: {date} (வரைவு, வழக்கறிஞரால் இன்னும் மதிப்பாய்வு செய்யப்படவில்லை)","উৎস: {title}, সর্বশেষ যাচাই: {date} (খসড়া, এখনও আইনজীবী দ্বারা পর্যালোচিত নয়)",legal wording,draft
+chat.tenSecondsLeft,10 seconds left,draft,2026-12-06
+chat.recordingLimitReached,"I stopped at 30 seconds. You can tap the mic and continue.",draft,2026-12-06
+settings.handsFreeEngineLabel,Hands-free engine,draft,2026-12-06
+settings.enginePicovoice,on-device (Picovoice),draft,2026-12-06
+settings.engineBrowser,browser (Chrome speech service),draft,2026-12-06
+settings.engineUnavailable,not available,draft,2026-12-06
+chat.pwaUpdateAvailable,Update available,draft,2026-12-06
+chat.pwaReload,Reload,draft,2026-12-06
+chat.pwaInstallApp,Install app,draft,2026-12-06
+privacy.offlineCacheNote,"This app saves only its own pages on your device so it loads faster and shows emergency helplines offline. Questions, audio, and case numbers are never cached.",draft,2026-12-06
+chat.translationInProgress,Translation in progress,draft,2026-12-06
+catalog.te-IN,Full Telugu UI catalog,draft machine-translated,2026-12-06
+catalog.kn-IN,Full Kannada UI catalog,draft machine-translated,2026-12-06
+catalog.gu-IN,Full Gujarati UI catalog,draft machine-translated,2026-12-06
+privacy.countersStatusLabel,Anonymous daily pilot counters,draft,2026-12-06
+privacy.countersStatusOn,"On (daily event totals only, no personal data)",draft,2026-12-06
+privacy.countersStatusOff,Off on this server,draft,2026-12-06
+dropdown.searchStates,Search states,draft,2026-12-06
+dropdown.searchDistricts,Search districts,draft,2026-12-06
+dropdown.searchCaseTypes,Search case types,draft,2026-12-06
+dropdown.searchPlaceholder,Search...,draft,2026-12-06
+dropdown.clearSearch,Clear search,draft,2026-12-06
+dropdown.noMatches,No matches,draft,2026-12-06
+dropdown.noMatchesHint,Clear your search to see all options.,draft,2026-12-06
+dropdown.loading,Loading...,draft,2026-12-06
+dropdown.chooseStateFirst,Choose a state first,draft,2026-12-06
+dropdown.resultsCount,{count} results,draft,2026-12-06
+dropdown.close,Close,draft,2026-12-06

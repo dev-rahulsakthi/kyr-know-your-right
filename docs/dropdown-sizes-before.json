@@ -1,0 +1,798 @@
+{
+  "390": {
+    "home": [
+      {
+        "scope": "home",
+        "index": 0,
+        "id": "topbar-topic-select",
+        "ariaLabel": null,
+        "width": 168,
+        "height": 34.4,
+        "optionCount": 7
+      },
+      {
+        "scope": "home",
+        "index": 1,
+        "id": "composer-language-select",
+        "ariaLabel": null,
+        "width": 94,
+        "height": 36,
+        "optionCount": 5
+      },
+      {
+        "scope": "home",
+        "index": 2,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "home",
+        "index": 3,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 1
+      }
+    ],
+    "recordsForm": [
+      {
+        "scope": "records-form",
+        "index": 0,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 295,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-form",
+        "index": 1,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 295,
+        "height": 44,
+        "optionCount": 1
+      }
+    ],
+    "recordsResults": [
+      {
+        "scope": "records-results",
+        "index": 0,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 295,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 1,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 295,
+        "height": 44,
+        "optionCount": 1
+      },
+      {
+        "scope": "records-results",
+        "index": 2,
+        "id": null,
+        "ariaLabel": "Year",
+        "width": 303,
+        "height": 44,
+        "optionCount": 1
+      },
+      {
+        "scope": "records-results",
+        "index": 3,
+        "id": null,
+        "ariaLabel": "Court level",
+        "width": 303,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 4,
+        "id": null,
+        "ariaLabel": "Sort",
+        "width": 303,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 5,
+        "id": null,
+        "ariaLabel": "Case type",
+        "width": 303,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 6,
+        "id": "records-rows-per-page",
+        "ariaLabel": "Rows per page",
+        "width": 67,
+        "height": 44,
+        "optionCount": 5
+      }
+    ],
+    "settings": [
+      {
+        "scope": "settings",
+        "index": 0,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 1,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 1
+      },
+      {
+        "scope": "settings",
+        "index": 2,
+        "id": null,
+        "ariaLabel": "Year",
+        "width": 0,
+        "height": 0,
+        "optionCount": 1
+      },
+      {
+        "scope": "settings",
+        "index": 3,
+        "id": null,
+        "ariaLabel": "Court level",
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 4,
+        "id": null,
+        "ariaLabel": "Sort",
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 5,
+        "id": null,
+        "ariaLabel": "Case type",
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 6,
+        "id": "records-rows-per-page",
+        "ariaLabel": "Rows per page",
+        "width": 0,
+        "height": 0,
+        "optionCount": 5
+      },
+      {
+        "scope": "settings",
+        "index": 7,
+        "id": null,
+        "ariaLabel": "App and voice language",
+        "width": 295,
+        "height": 42,
+        "optionCount": 5
+      }
+    ]
+  },
+  "768": {
+    "home": [
+      {
+        "scope": "home",
+        "index": 0,
+        "id": "topbar-topic-select",
+        "ariaLabel": null,
+        "width": 151,
+        "height": 31.1,
+        "optionCount": 7
+      },
+      {
+        "scope": "home",
+        "index": 1,
+        "id": "composer-language-select",
+        "ariaLabel": null,
+        "width": 85,
+        "height": 36,
+        "optionCount": 5
+      },
+      {
+        "scope": "home",
+        "index": 2,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "home",
+        "index": 3,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 1
+      }
+    ],
+    "recordsForm": [
+      {
+        "scope": "records-form",
+        "index": 0,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 320.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-form",
+        "index": 1,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 320.5,
+        "height": 44,
+        "optionCount": 1
+      }
+    ],
+    "recordsResults": [
+      {
+        "scope": "records-results",
+        "index": 0,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 320.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 1,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 320.5,
+        "height": 44,
+        "optionCount": 1
+      },
+      {
+        "scope": "records-results",
+        "index": 2,
+        "id": null,
+        "ariaLabel": "Year",
+        "width": 323.5,
+        "height": 44,
+        "optionCount": 1
+      },
+      {
+        "scope": "records-results",
+        "index": 3,
+        "id": null,
+        "ariaLabel": "Court level",
+        "width": 323.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 4,
+        "id": null,
+        "ariaLabel": "Sort",
+        "width": 323.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 5,
+        "id": null,
+        "ariaLabel": "Case type",
+        "width": 323.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 6,
+        "id": "records-rows-per-page",
+        "ariaLabel": "Rows per page",
+        "width": 62,
+        "height": 44,
+        "optionCount": 5
+      }
+    ],
+    "settings": [
+      {
+        "scope": "settings",
+        "index": 0,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 1,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 1
+      },
+      {
+        "scope": "settings",
+        "index": 2,
+        "id": null,
+        "ariaLabel": "Year",
+        "width": 0,
+        "height": 0,
+        "optionCount": 1
+      },
+      {
+        "scope": "settings",
+        "index": 3,
+        "id": null,
+        "ariaLabel": "Court level",
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 4,
+        "id": null,
+        "ariaLabel": "Sort",
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 5,
+        "id": null,
+        "ariaLabel": "Case type",
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 6,
+        "id": "records-rows-per-page",
+        "ariaLabel": "Rows per page",
+        "width": 0,
+        "height": 0,
+        "optionCount": 5
+      },
+      {
+        "scope": "settings",
+        "index": 7,
+        "id": null,
+        "ariaLabel": "App and voice language",
+        "width": 100,
+        "height": 42,
+        "optionCount": 5
+      }
+    ]
+  },
+  "1024": {
+    "home": [
+      {
+        "scope": "home",
+        "index": 0,
+        "id": "topbar-topic-select",
+        "ariaLabel": null,
+        "width": 151,
+        "height": 31.1,
+        "optionCount": 7
+      },
+      {
+        "scope": "home",
+        "index": 1,
+        "id": "composer-language-select",
+        "ariaLabel": null,
+        "width": 85,
+        "height": 36,
+        "optionCount": 5
+      },
+      {
+        "scope": "home",
+        "index": 2,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "home",
+        "index": 3,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 1
+      }
+    ],
+    "recordsForm": [
+      {
+        "scope": "records-form",
+        "index": 0,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 318.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-form",
+        "index": 1,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 318.5,
+        "height": 44,
+        "optionCount": 1
+      }
+    ],
+    "recordsResults": [
+      {
+        "scope": "records-results",
+        "index": 0,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 318.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 1,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 318.5,
+        "height": 44,
+        "optionCount": 1
+      },
+      {
+        "scope": "records-results",
+        "index": 2,
+        "id": null,
+        "ariaLabel": "Year",
+        "width": 321.5,
+        "height": 44,
+        "optionCount": 1
+      },
+      {
+        "scope": "records-results",
+        "index": 3,
+        "id": null,
+        "ariaLabel": "Court level",
+        "width": 321.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 4,
+        "id": null,
+        "ariaLabel": "Sort",
+        "width": 321.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 5,
+        "id": null,
+        "ariaLabel": "Case type",
+        "width": 321.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 6,
+        "id": "records-rows-per-page",
+        "ariaLabel": "Rows per page",
+        "width": 62,
+        "height": 44,
+        "optionCount": 5
+      }
+    ],
+    "settings": [
+      {
+        "scope": "settings",
+        "index": 0,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 1,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 1
+      },
+      {
+        "scope": "settings",
+        "index": 2,
+        "id": null,
+        "ariaLabel": "Year",
+        "width": 0,
+        "height": 0,
+        "optionCount": 1
+      },
+      {
+        "scope": "settings",
+        "index": 3,
+        "id": null,
+        "ariaLabel": "Court level",
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 4,
+        "id": null,
+        "ariaLabel": "Sort",
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 5,
+        "id": null,
+        "ariaLabel": "Case type",
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 6,
+        "id": "records-rows-per-page",
+        "ariaLabel": "Rows per page",
+        "width": 0,
+        "height": 0,
+        "optionCount": 5
+      },
+      {
+        "scope": "settings",
+        "index": 7,
+        "id": null,
+        "ariaLabel": "App and voice language",
+        "width": 100,
+        "height": 42,
+        "optionCount": 5
+      }
+    ]
+  },
+  "1440": {
+    "home": [
+      {
+        "scope": "home",
+        "index": 0,
+        "id": "topbar-topic-select",
+        "ariaLabel": null,
+        "width": 151,
+        "height": 31.1,
+        "optionCount": 7
+      },
+      {
+        "scope": "home",
+        "index": 1,
+        "id": "composer-language-select",
+        "ariaLabel": null,
+        "width": 85,
+        "height": 36,
+        "optionCount": 5
+      },
+      {
+        "scope": "home",
+        "index": 2,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "home",
+        "index": 3,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 1
+      }
+    ],
+    "recordsForm": [
+      {
+        "scope": "records-form",
+        "index": 0,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 488,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-form",
+        "index": 1,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 488,
+        "height": 44,
+        "optionCount": 1
+      }
+    ],
+    "recordsResults": [
+      {
+        "scope": "records-results",
+        "index": 0,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 488,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 1,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 488,
+        "height": 44,
+        "optionCount": 1
+      },
+      {
+        "scope": "records-results",
+        "index": 2,
+        "id": null,
+        "ariaLabel": "Year",
+        "width": 240.5,
+        "height": 44,
+        "optionCount": 1
+      },
+      {
+        "scope": "records-results",
+        "index": 3,
+        "id": null,
+        "ariaLabel": "Court level",
+        "width": 240.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 4,
+        "id": null,
+        "ariaLabel": "Sort",
+        "width": 240.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 5,
+        "id": null,
+        "ariaLabel": "Case type",
+        "width": 240.5,
+        "height": 44,
+        "optionCount": 3
+      },
+      {
+        "scope": "records-results",
+        "index": 6,
+        "id": "records-rows-per-page",
+        "ariaLabel": "Rows per page",
+        "width": 62,
+        "height": 44,
+        "optionCount": 5
+      }
+    ],
+    "settings": [
+      {
+        "scope": "settings",
+        "index": 0,
+        "id": "records-state",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 1,
+        "id": "records-district",
+        "ariaLabel": null,
+        "width": 0,
+        "height": 0,
+        "optionCount": 1
+      },
+      {
+        "scope": "settings",
+        "index": 2,
+        "id": null,
+        "ariaLabel": "Year",
+        "width": 0,
+        "height": 0,
+        "optionCount": 1
+      },
+      {
+        "scope": "settings",
+        "index": 3,
+        "id": null,
+        "ariaLabel": "Court level",
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 4,
+        "id": null,
+        "ariaLabel": "Sort",
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 5,
+        "id": null,
+        "ariaLabel": "Case type",
+        "width": 0,
+        "height": 0,
+        "optionCount": 3
+      },
+      {
+        "scope": "settings",
+        "index": 6,
+        "id": "records-rows-per-page",
+        "ariaLabel": "Rows per page",
+        "width": 0,
+        "height": 0,
+        "optionCount": 5
+      },
+      {
+        "scope": "settings",
+        "index": 7,
+        "id": null,
+        "ariaLabel": "App and voice language",
+        "width": 100,
+        "height": 42,
+        "optionCount": 5
+      }
+    ]
+  }
+}

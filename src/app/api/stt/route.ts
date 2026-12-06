@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSupportedVoiceLanguage } from "../../../lib/voice-language";
+import { HttpClientError, outboundFetch } from "../../../lib/http";
+import { recordCounterEvent } from "../../../lib/counters";
 
 const SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text";
 
@@ -35,12 +37,13 @@ export async function POST(req: NextRequest) {
     sarvamForm.append("mode", "transcribe");
     sarvamForm.append("language_code", languageCode);
 
-    const response = await fetch(SARVAM_STT_URL, {
+    const response = await outboundFetch(SARVAM_STT_URL, {
       method: "POST",
       headers: {
         "api-subscription-key": apiKey,
       },
       body: sarvamForm,
+      timeoutMs: 20_000,
     });
 
     if (!response.ok) {
@@ -77,12 +80,23 @@ export async function POST(req: NextRequest) {
         ? data.language_probability
         : null;
 
+    recordCounterEvent("stt_request");
     return NextResponse.json({
       transcript,
       detectedLanguage,
       languageProbability,
     });
-  } catch {
+  } catch (err) {
+    recordCounterEvent("error_5xx");
+    if (err instanceof HttpClientError) {
+      return NextResponse.json(
+        {
+          error: "Sarvam voice recognition is unavailable. Falling back to typing.",
+          fallback: true,
+        },
+        { status: err.status }
+      );
+    }
     return NextResponse.json(
       { error: "Could not process audio. Please try again." },
       { status: 500 }

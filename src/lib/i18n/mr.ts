@@ -150,6 +150,12 @@ export const mrCatalog: TranslationCatalog = {
     micStateStopped: "ऐकणे थांबवले.",
     stop: "थांबवा",
     stopSpeaking: "बोलणे थांबवा",
+    tenSecondsLeft: "10 सेकंद शिल्लक आहेत",
+    recordingLimitReached: "मी 30 सेकंदांवर थांबलो. तुम्ही माइक दाबून पुढे बोलू शकता.",
+    pwaUpdateAvailable: "नवीन अपडेट उपलब्ध आहे",
+    pwaReload: "रीलोड करा",
+    pwaInstallApp: "अॅप इंस्टॉल करा",
+    pwaInstallHint: "KYR इंस्टॉल करण्यासाठी ब्राउझरच्या अॅड्रेस बार किंवा मेनूमधील इंस्टॉल चिन्हाचा वापर करा.",
     stoppedAnnouncement: "थांबवले",
     waitingForWake: "'Hey Kural' ची प्रतीक्षा करत आहे",
     wakeHeard: "Hey Kural ऐकले",
@@ -158,6 +164,8 @@ export const mrCatalog: TranslationCatalog = {
     switchAppLangPrompt: "अॅपची भाषा {language} मध्ये बदलायची का?",
     switchBtn: "बदला",
     dismissSwitch: "बंद करा",
+    localLawSource:
+      "स्रोत: {title}, शेवटची तपासणी: {date} (मसुदा, अद्याप वकिलांकडून तपासलेले नाही)",
     replyingIn: "{language} मध्ये उत्तर देत आहे",
     langNames: {
       "en-IN": "इंग्रजी",
@@ -439,6 +447,10 @@ export const mrCatalog: TranslationCatalog = {
     handsFreeExplain:
       "हा टॅब उघडा असताना KYR 'Hey Kural' ऐकते. Chrome मध्ये हा ऑडिओ Google च्या स्पीच सेवेकडे पाठवला जाऊ शकतो. KYR ऑडिओ साठवत नाही.",
     handsFreeUnavailable: "या ब्राउझरमध्ये उपलब्ध नाही",
+    handsFreeEngineLabel: "हँड्स-फ्री इंजिन",
+    enginePicovoice: "ऑन-डिव्हाइस (पिकोव्हॉइस)",
+    engineBrowser: "ब्राउझर (क्रोम स्पीच सेवा)",
+    engineUnavailable: "उपलब्ध नाही",
     micSection: "मायक्रोफोन",
     micLabel: "मायक्रोफोन निवडा",
     micTestBtn: "मायक्रोफोन तपासा",
@@ -505,6 +517,8 @@ export const mrCatalog: TranslationCatalog = {
     googleSpeechReceives: "Chrome हँड्स-फ्री मोडमध्ये वेक-फ्रेझ ऑडिओ",
     googleSpeechWhy: "'Hey Kural' ओळखण्यासाठी",
     localPrefsTitle: "फक्त भाषा आणि आवाज सेटिंग्ज जतन केल्या जातात",
+    offlineCacheNote:
+      "हे अॅप ऑफलाइन हेल्पलाइन दाखवण्यासाठी फक्त स्वतःची पाने डिव्हाइसवर ठेवते. प्रश्न, ऑडिओ किंवा केस क्रमांक कधीही जतन केले जात नाहीत.",
     localPrefsBody:
       "तुमचा ब्राउझर या डिव्हाइसवर फक्त तुमची भाषा आणि आवाजाची निवड ठेवतो. कोणतीही ट्रॅकिंग कुकी किंवा विश्लेषणे वापरली जात नाहीत.",
     aboutTitle: "KYR (तुमचे हक्क जाणून घ्या) बद्दल",
@@ -513,6 +527,9 @@ export const mrCatalog: TranslationCatalog = {
     draftNotice:
       "कायदेशीर शब्दरचना आणि भाषांतरे तज्ज्ञांच्या तपासणीसाठी प्रलंबित मसुदे आहेत. नेहमी वकील किंवा NALSA 15100 कडून खात्री करा.",
     clearSessionBtn: "माझा डेटा साफ करा",
+    countersStatusLabel: "निनावी दैनिक पायलट काउंटर",
+    countersStatusOn: "चालू (फक्त दैनिक एकूण संख्या, वैयक्तिक डेटा नाही)",
+    countersStatusOff: "या सर्व्हरवर बंद",
     architectureLink: "आर्किटेक्चर आराखडा",
     securityLink: "सुरक्षा नोंदी",
   },
@@ -554,6 +571,17 @@ export const mrCatalog: TranslationCatalog = {
     CHAT_BUSY: "AI सेवा सध्या व्यस्त आहे. थोड्या वेळाने पुन्हा प्रयत्न करा.",
     CHAT_NETWORK: "नेटवर्क त्रुटी. तुमचे कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.",
     GENERIC: "काहीतरी चूक झाली. कृपया पुन्हा प्रयत्न करा.",
+    STT_UNAVAILABLE: "आवाज ओळख उपलब्ध नाही, तुम्ही टाइप करू शकता",
+    TTS_FALLBACK: "Sarvam आवाज उपलब्ध नाही, डिव्हाइसचा आवाज वापरला जात आहे",
+    AI_UNAVAILABLE:
+      "एआय सेवा तात्पुरती उपलब्ध नाही. मोफत कायदेशीर मदतीसाठी NALSA 15100 किंवा आपत्कालीन 112 वर कॉल करा.",
+    ECOURTS_CHECK_OFFICIAL: "कृपया अधिकृत eCourts वेबसाइट तपासा",
+    SERVICE_DOWN_NOTICE: "एक सेवा तात्पुरती उपलब्ध नाही.",
+    TRY_AGAIN: "पुन्हा प्रयत्न करा",
+    ERROR_BOUNDARY_TITLE: "काहीतरी चूक झाली",
+    ERROR_BOUNDARY_BODY:
+      "तुमचा टाइप केलेला मजकूर सुरक्षित आहे. तुम्ही पेज रीलोड करू शकता किंवा खालील हेल्पलाइनवर कॉल करू शकता.",
+    RELOAD_PAGE: "पेज रीलोड करा",
   },
   toasts: {
     copied: "कॉपी झाले",
@@ -752,5 +780,18 @@ export const mrCatalog: TranslationCatalog = {
         ],
       },
     },
+  },
+  dropdown: {
+    searchStates: "राज्य शोधा",
+    searchDistricts: "जिल्हा शोधा",
+    searchCaseTypes: "प्रकरण प्रकार शोधा",
+    searchPlaceholder: "शोधा...",
+    clearSearch: "शोध साफ करा",
+    noMatches: "कोणतेही जुळणारे पर्याय नाहीत",
+    noMatchesHint: "सर्व पर्याय पाहण्यासाठी शोध साफ करा.",
+    loading: "लोड होत आहे...",
+    chooseStateFirst: "प्रथम राज्य निवडा",
+    resultsCount: "{count} परिणाम",
+    close: "बंद करा",
   },
 };

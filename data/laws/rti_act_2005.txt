@@ -1,0 +1,23 @@
+Title: Right to Information (RTI) Act, 2005
+Source-URL: https://rtionline.gov.in
+Last-Verified: 2026-12-06
+Review-Status: draft_unreviewed
+Tags: rti, information, government, pio, appeal, fee, transparency
+
+RIGHT TO INFORMATION (RTI) ACT, 2005 (INDIA)
+
+Act & Sections:
+- Right to Information Act, 2005 — Sections 6, 7(1), and 19(1)
+
+Key rules (Central Government authorities via rtionline.gov.in):
+1. Application Fee:
+   - Central Public Authorities: Rs. 10 (paid online via UPI, card, or net banking).
+   - BPL Exemption: Below Poverty Line (BPL) applicants are exempt from the fee with valid BPL proof.
+   - State government departments use their own state portals and state fee rules.
+2. Response Timelines (Section 7(1)):
+   - Standard time limit: 30 days from receipt by the Public Information Officer (PIO).
+   - Life or liberty of a person: 48 hours.
+3. First Appeal (Section 19(1)):
+   - If no reply is received within 30 days (or 48 hours), or if the reply is incomplete or rejected, file a First Appeal to the First Appellate Authority (FAA) within 30 days.
+   - No fee is required for a First Appeal to Central Government public authorities.
+4. Free legal aid: call NALSA at 15100.

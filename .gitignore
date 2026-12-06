@@ -27,6 +27,7 @@ test-results/
 # stray compiled js in src
 # typescript test build
 .test-dist/
+tests/accuracy/results/
 src/**/*.js
 
 # env files (never commit .env)
@@ -38,3 +39,12 @@ src/**/*.js
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Opt-in usage counters
+data/counters/
+
+# Responsive test screenshots
+test-results/responsive/
+test-results/round-a/
+test-results/baseline/
+test-results/dropdowns/

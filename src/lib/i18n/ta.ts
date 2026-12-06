@@ -150,6 +150,12 @@ export const taCatalog: TranslationCatalog = {
     micStateStopped: "கேட்பது நிறுத்தப்பட்டது.",
     stop: "நிறுத்து",
     stopSpeaking: "பேசுவதை நிறுத்து",
+    tenSecondsLeft: "10 வினாடிகள் உள்ளன",
+    recordingLimitReached: "30 வினாடிகளில் நிறுத்தப்பட்டது. மைக்கை அழுத்தி தொடரலாம்.",
+    pwaUpdateAvailable: "புதிய புதுப்பிப்பு உள்ளது",
+    pwaReload: "மீண்டும் ஏற்று",
+    pwaInstallApp: "செயலியை நிறுவு",
+    pwaInstallHint: "KYR ஐ நிறுவ உங்கள் உலாவியின் முகவரிப் பட்டை அல்லது மெனுவில் உள்ள நிறுவு ஐகானைப் பயன்படுத்தவும்.",
     stoppedAnnouncement: "நிறுத்தப்பட்டது",
     waitingForWake: "'Hey Kural' சொல்லுக்காகக் காத்திருக்கிறது",
     wakeHeard: "Hey Kural கேட்டது",
@@ -158,6 +164,8 @@ export const taCatalog: TranslationCatalog = {
     switchAppLangPrompt: "செயலி மொழியை {language} ஆக மாற்றவா?",
     switchBtn: "மாற்று",
     dismissSwitch: "மூடு",
+    localLawSource:
+      "ஆதாரம்: {title}, கடைசியாக சரிபார்க்கப்பட்டது: {date} (வரைவு, வழக்கறிஞரால் இன்னும் மதிப்பாய்வு செய்யப்படவில்லை)",
     replyingIn: "{language} மொழியில் பதிலளிக்கிறது",
     langNames: {
       "en-IN": "ஆங்கிலம்",
@@ -439,6 +447,10 @@ export const taCatalog: TranslationCatalog = {
     handsFreeExplain:
       "இந்தத் தாவல் திறந்திருக்கும்போது KYR 'Hey Kural' சொல்லைக் கேட்கும். Chrome இல் இந்த ஒலி Google பேச்சுச் சேவைக்கு அனுப்பப்படலாம். KYR ஒலியைச் சேமிப்பதில்லை.",
     handsFreeUnavailable: "இந்த உலாவியில் இல்லை",
+    handsFreeEngineLabel: "ஹேண்ட்ஸ்-ஃப்ரீ இயந்திரம்",
+    enginePicovoice: "சாதனத்தில் (பிகோவாய்ஸ்)",
+    engineBrowser: "உலாவி (குரோம் பேச்சு சேவை)",
+    engineUnavailable: "இல்லை",
     micSection: "மைக்ரோஃபோன்",
     micLabel: "மைக்ரோஃபோனைத் தேர்ந்தெடு",
     micTestBtn: "மைக்ரோஃபோனைச் சோதி",
@@ -505,6 +517,8 @@ export const taCatalog: TranslationCatalog = {
     googleSpeechReceives: "Chrome ஹேண்ட்ஸ்-ஃப்ரீ முறையில் அழைப்புச் சொல் ஒலி",
     googleSpeechWhy: "'Hey Kural' கண்டறிய",
     localPrefsTitle: "மொழி மற்றும் குரல் அமைப்புகள் மட்டுமே சேமிக்கப்படும்",
+    offlineCacheNote:
+      "ஆஃப்லைனில் உதவி எண்களைக் காட்ட இந்த செயலி தன் பக்கங்களை மட்டுமே சாதனத்தில் சேமிக்கிறது. கேள்விகள், ஆடியோ அல்லது வழக்கு எண்கள் சேமிக்கப்படாது.",
     localPrefsBody:
       "உங்கள் உலாவி இந்தச் சாதனத்தில் உங்கள் மொழி மற்றும் குரல் விருப்பங்களை மட்டுமே சேமிக்கிறது. கண்காணிப்பு குக்கீகள் எதுவும் இல்லை.",
     aboutTitle: "KYR (உங்கள் உரிமைகளை அறியுங்கள்) பற்றி",
@@ -513,6 +527,9 @@ export const taCatalog: TranslationCatalog = {
     draftNotice:
       "சட்ட வார்த்தைகளும் மொழிபெயர்ப்புகளும் நிபுணர் மதிப்பாய்வுக்காகக் காத்திருக்கும் வரைவுகள். எப்போதும் வழக்கறிஞரிடம் அல்லது NALSA 15100 இல் உறுதிப்படுத்தவும்.",
     clearSessionBtn: "என் தரவை அழி",
+    countersStatusLabel: "அநாமதேய தினசரி எண்ணிக்கை",
+    countersStatusOn: "இயக்கத்தில் (தினசரி மொத்த எண்ணிக்கை மட்டும், தனிப்பட்ட தரவு இல்லை)",
+    countersStatusOff: "இந்த சேவையகத்தில் நிறுத்தப்பட்டுள்ளது",
     architectureLink: "கட்டமைப்பு சுருக்கம்",
     securityLink: "பாதுகாப்பு குறிப்புகள்",
   },
@@ -554,6 +571,17 @@ export const taCatalog: TranslationCatalog = {
     CHAT_BUSY: "AI சேவை தற்போது பிஸியாக உள்ளது. சிறிது நேரத்தில் மீண்டும் முயற்சிக்கவும்.",
     CHAT_NETWORK: "இணையப் பிழை. இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
     GENERIC: "ஏதோ தவறு நடந்துவிட்டது. மீண்டும் முயற்சிக்கவும்.",
+    STT_UNAVAILABLE: "குரல் அடையாளம் கிடைக்கவில்லை, நீங்கள் தட்டச்சு செய்யலாம்",
+    TTS_FALLBACK: "Sarvam குரல் கிடைக்கவில்லை, சாதனக் குரல் பயன்படுத்தப்படுகிறது",
+    AI_UNAVAILABLE:
+      "செயற்கை நுண்ணறிவு சேவை தற்காலிகமாக இல்லை. இலவச சட்ட உதவிக்கு NALSA 15100 அல்லது அவசர எண் 112-ஐ அழைக்கவும்.",
+    ECOURTS_CHECK_OFFICIAL: "அதிகாரப்பூர்வ eCourts தளத்தைச் சரிபார்க்கவும்",
+    SERVICE_DOWN_NOTICE: "ஒரு சேவை தற்காலிகமாகக் கிடைக்கவில்லை.",
+    TRY_AGAIN: "மீண்டும் முயற்சி செய்",
+    ERROR_BOUNDARY_TITLE: "ஏதோ தவறு நடந்துவிட்டது",
+    ERROR_BOUNDARY_BODY:
+      "நீங்கள் தட்டச்சு செய்த உரை பாதுகாப்பாக உள்ளது. பக்கத்தை மீண்டும் ஏற்றலாம் அல்லது கீழே உள்ள உதவி எண்ணை அழைக்கலாம்.",
+    RELOAD_PAGE: "பக்கத்தை மீண்டும் ஏற்று",
   },
   toasts: {
     copied: "நகலெடுக்கப்பட்டது",
@@ -752,5 +780,18 @@ export const taCatalog: TranslationCatalog = {
         ],
       },
     },
+  },
+  dropdown: {
+    searchStates: "மாநிலத்தைத் தேடுங்கள்",
+    searchDistricts: "மாவட்டத்தைத் தேடுங்கள்",
+    searchCaseTypes: "வழக்கு வகையைத் தேடுங்கள்",
+    searchPlaceholder: "தேடுங்கள்...",
+    clearSearch: "தேடலை அழி",
+    noMatches: "பொருந்தும் முடிவுகள் இல்லை",
+    noMatchesHint: "அனைத்து விருப்பங்களையும் காண தேடலை அழிக்கவும்.",
+    loading: "ஏற்றப்படுகிறது...",
+    chooseStateFirst: "முதலில் மாநிலத்தைத் தேர்ந்தெடுக்கவும்",
+    resultsCount: "{count} முடிவுகள்",
+    close: "மூடு",
   },
 };

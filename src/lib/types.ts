@@ -164,6 +164,11 @@ export interface ChatMessage {
   provider?: "groq" | "gemini" | "claude" | "demo";
   isDemo?: boolean;
   usedLawFallback?: boolean;
+  usedLocalLaw?: {
+    title: string;
+    lastVerified: string;
+    reviewStatus: string;
+  } | null;
   emergency?: boolean;
   selfHarm?: boolean;
   replyLanguage?: LanguageCode;
@@ -179,4 +184,5 @@ export interface HealthStatus {
   ecourtsConfigured: boolean;
   demoMode: boolean;
   activeLlm: "groq" | "gemini" | "claude" | "demo";
+  countersEnabled?: boolean;
 }

@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { LanguageProvider } from "@/components/LanguageProvider";
+import PwaShell from "@/components/PwaShell";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "KYR: Know Your Right",
   description:
     "Voice-first legal information assistant for India. Speak in Hindi, Marathi, Tamil, Bengali or English. Information only, not legal advice. Free legal aid: NALSA 15100.",
+  manifest: "/manifest.webmanifest",
   icons: {
     icon: "/icon.svg",
   },
@@ -23,6 +25,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#1F3A8A",
 };
 
 export default function RootLayout({
@@ -45,7 +48,10 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full bg-[#FAFAF9] text-[#0F172A] antialiased selection:bg-[#EEF2FF]">
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider>
+          {children}
+          <PwaShell />
+        </LanguageProvider>
       </body>
     </html>
   );

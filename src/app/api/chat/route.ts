@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordCounterEvent } from "@/lib/counters";
 import {
   loadLawsContextFallback,
   loadNalsaProcessContext,
+  selectRelevantLawFiles,
 } from "@/lib/laws";
 import {
   extractCnrFromText,
@@ -159,6 +161,11 @@ export async function POST(req: NextRequest) {
     );
 
     let usedLawFallback = false;
+    let usedLocalLaw: {
+      title: string;
+      lastVerified: string;
+      reviewStatus: string;
+    } | null = null;
     let contextBlock = "";
     const sources: AnswerSource[] = [];
     let resolvedCaseContext: CaseRecord | null = caseContext;
@@ -209,10 +216,22 @@ export async function POST(req: NextRequest) {
         lawContext = `=== ECOURTSINDIA STATUTORY SECTIONS ===\n${formattedSections}\n\n=== NALSA & LEGAL-AID PROCESS ===\n${nalsaContext}`;
       } else {
         usedLawFallback = true;
+        const matchedLocal = selectRelevantLawFiles(message, topic);
+        if (matchedLocal.length > 0) {
+          usedLocalLaw = {
+            title: matchedLocal.map((m) => m.title).join("; "),
+            lastVerified: matchedLocal[0].lastVerified,
+            reviewStatus: matchedLocal[0].reviewStatus,
+          };
+          lawContext = `=== LOCAL LAW SUMMARIES ===\n${matchedLocal
+            .map((m) => `=== ${m.fileName} ===\n${m.body}`)
+            .join("\n\n")}`;
+        } else {
+          lawContext = `=== LOCAL LAW SUMMARY FALLBACK ===\n${loadLawsContextFallback()}`;
+        }
         sources.push({
           label: "Local fallback plain-language legal summaries (data/laws/*.txt)",
         });
-        lawContext = `=== LOCAL LAW SUMMARY FALLBACK ===\n${loadLawsContextFallback()}`;
       }
 
       let courtSearchContext = "";
@@ -338,15 +357,27 @@ export async function POST(req: NextRequest) {
       attachment,
     });
 
+    recordCounterEvent("chat_turn");
+    if (result.isDemo) {
+      recordCounterEvent("chat_demo");
+    } else if (usedLocalLaw) {
+      recordCounterEvent("local_law_hit");
+    }
+    if (emergency) {
+      recordCounterEvent("chat_emergency");
+    }
+
     return NextResponse.json({
       reply: result.text,
       provider: result.provider,
       isDemo: result.isDemo,
       usedLawFallback,
+      usedLocalLaw: result.isDemo ? null : usedLocalLaw,
       emergency,
       sources,
     });
   } catch (err) {
+    recordCounterEvent("error_5xx");
     if (err instanceof LlmConfigError || err instanceof LlmUnavailableError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }

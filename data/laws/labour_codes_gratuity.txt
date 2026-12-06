@@ -1,0 +1,25 @@
+Title: Labour Codes: Wages Definition and Gratuity
+Source-URL: https://www.labour.gov.in
+Last-Verified: 2026-12-06
+Review-Status: draft_unreviewed
+Tags: gratuity, labour code, wages, termination, salary, fixed term, social security
+
+LABOUR CODES: WAGES AND GRATUITY (INDIA)
+
+Acts & Sections:
+- Code on Wages, 2019 — Section 2(y) (Definition of "Wages")
+- Code on Social Security, 2020 — Chapter V, Sections 53–58 (Gratuity, subsuming Payment of Gratuity Act, 1972)
+
+Key points from Ministry of Labour & Employment:
+1. Uniform Definition of Wages (Section 2(y), Code on Wages, 2019):
+   - Includes basic pay, dearness allowance (DA), and retaining allowance.
+   - If excluded allowances exceed 50% of total remuneration, the excess is added back to wages.
+2. Gratuity Formula (Chapter V, Code on Social Security, 2020):
+   - Payable at 15 days' wages for every completed year of service (or part exceeding 6 months), using 26 working days per month.
+3. Qualifying Period:
+   - Standard employees: generally 5 years of continuous service (waived in case of death or permanent disablement).
+   - Fixed-term employees: eligible on a pro-rata basis after 1 year of service.
+
+General steps:
+- Keep appointment letter, salary slips, and relieving/termination letter.
+- Approach the District Labour Commissioner or file on samadhan.labour.gov.in. Call NALSA 15100 for free legal aid.

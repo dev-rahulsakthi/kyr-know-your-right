@@ -28,6 +28,8 @@ import {
   Volume2,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import Select from "@/components/ui/Select";
+import Combobox from "@/components/ui/Combobox";
 import {
   formatNumberLocalized,
   mapServerErrorToMessage,
@@ -649,53 +651,66 @@ export default function RecordsPanel({
 
               <div>
                 <label
+                  id="records-state-label"
                   htmlFor="records-state"
                   className="mb-1.5 block text-[14px] font-semibold text-[#0F172A]"
                 >
                   {copy.stateLabel}
                 </label>
-                <select
+                <Combobox
                   id="records-state"
+                  ariaLabelledBy="records-state-label"
+                  ariaLabel={copy.stateLabel}
                   value={stateCode}
-                  onChange={(e) => {
-                    setStateCode(e.target.value);
+                  placeholder={copy.allStates}
+                  searchPlaceholder={t("dropdown.searchStates")}
+                  loading={facetsLoading}
+                  error={facetsError}
+                  onRetry={() => void loadFacets()}
+                  retryLabel={copy.retryBtn}
+                  options={[
+                    { value: "", label: copy.allStates },
+                    ...states.map((s) => ({ value: s.value, label: s.label })),
+                  ]}
+                  onChange={(nextVal) => {
+                    setStateCode(nextVal);
                     setDistrictCode("");
                   }}
-                  className="min-h-[44px] w-full rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] focus:border-[#1F3A8A] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                >
-                  <option value="">{copy.allStates}</option>
-                  {states.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
+                  triggerClassName="min-h-[44px] w-full rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white focus:border-[#1F3A8A] focus:bg-white"
+                />
               </div>
 
               <div>
                 <label
+                  id="records-district-label"
                   htmlFor="records-district"
                   className="mb-1.5 block text-[14px] font-semibold text-[#0F172A]"
                 >
                   {copy.districtLabel}
                 </label>
-                <select
+                <Combobox
                   id="records-district"
+                  ariaLabelledBy="records-district-label"
+                  ariaLabel={copy.districtLabel}
                   disabled={!stateCode || availableDistricts.length === 0}
+                  disabledHint={!stateCode ? t("dropdown.chooseStateFirst") : undefined}
                   value={districtCode}
-                  onChange={(e) => setDistrictCode(e.target.value)}
-                  className="min-h-[44px] w-full rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] disabled:opacity-60 focus:border-[#1F3A8A] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                >
-                  <option value="">{copy.allDistricts}</option>
-                  {availableDistricts.map((d) => (
-                    <option
-                      key={d.key || `${stateCode}/${d.value}`}
-                      value={d.value}
-                    >
-                      {d.label}
-                    </option>
-                  ))}
-                </select>
+                  placeholder={copy.allDistricts}
+                  searchPlaceholder={t("dropdown.searchDistricts")}
+                  loading={facetsLoading}
+                  error={facetsError}
+                  onRetry={() => void loadFacets()}
+                  retryLabel={copy.retryBtn}
+                  options={[
+                    { value: "", label: copy.allDistricts },
+                    ...availableDistricts.map((d) => ({
+                      value: d.value,
+                      label: d.label,
+                    })),
+                  ]}
+                  onChange={(nextVal) => setDistrictCode(nextVal)}
+                  triggerClassName="min-h-[44px] w-full rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white focus:border-[#1F3A8A] focus:bg-white"
+                />
               </div>
             </div>
 
@@ -885,7 +900,7 @@ export default function RecordsPanel({
               <button
                 type="submit"
                 disabled={searching}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#1F3A8A] px-6 text-[15px] font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-60 sm:w-auto"
+                className="sticky bottom-2 z-10 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#1F3A8A] px-6 text-[15px] font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-60 sm:static sm:w-auto"
               >
                 {searching ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -961,7 +976,7 @@ export default function RecordsPanel({
                     role="switch"
                     aria-checked={hideNames}
                     onClick={() => setHideNames((v) => !v)}
-                    className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
+                    className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
                       hideNames
                         ? "bg-[#1F3A8A] text-white"
                         : "bg-[#FAFAF9] text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9]"
@@ -992,7 +1007,7 @@ export default function RecordsPanel({
 
             {/* Single-row Toolbar (wraps below 1100px; icon-only actions below 640px) */}
             <div className="flex flex-col gap-3 border-b border-slate-100 pb-3 min-[1100px]:flex-row min-[1100px]:items-center min-[1100px]:justify-between">
-              <div className="flex flex-wrap gap-1.5" role="tablist">
+              <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-1" role="tablist">
                 {(
                   [
                     ["all", copy.tabAll, searchData.totalHits],
@@ -1019,7 +1034,7 @@ export default function RecordsPanel({
                         setActiveTab(tabKey);
                         setClientPage(1);
                       }}
-                      className={`min-h-[36px] rounded-full px-3.5 text-[13px] font-semibold tabular-nums transition-colors ${
+                      className={`min-h-[44px] shrink-0 rounded-full px-3.5 text-[13px] font-semibold tabular-nums transition-colors ${
                         active
                           ? "bg-[#1F3A8A] text-white"
                           : "bg-[#FAFAF9] text-[#475569] hover:text-[#0F172A]"
@@ -1039,7 +1054,7 @@ export default function RecordsPanel({
                       aria-label={copy.listenBtn}
                       title={copy.listenBtn}
                       onClick={() => void handleListenSummary()}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8EDF9] text-[#1F3A8A] transition-colors hover:bg-[#DCE4F7]"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E8EDF9] text-[#1F3A8A] transition-colors hover:bg-[#DCE4F7]"
                     >
                       <Volume2 className="h-4 w-4" strokeWidth={1.75} />
                     </button>
@@ -1053,7 +1068,7 @@ export default function RecordsPanel({
                           buildSafeResultsAiPrompt(searchData.results, summary)
                         )
                       }
-                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#1F3A8A] px-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#172D6B] sm:px-3.5"
+                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#1F3A8A] px-3 text-[12px] font-semibold text-white transition-colors hover:bg-[#172D6B] sm:px-3.5"
                     >
                       <MessageSquare className="h-4 w-4" strokeWidth={1.75} />
                       <span className="hidden sm:inline">
@@ -1071,7 +1086,7 @@ export default function RecordsPanel({
                         filteredAndSorted.length === 0
                       }
                       onClick={() => setShowCsvConfirm(true)}
-                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#FAFAF9] px-2.5 text-[12px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 transition-colors hover:bg-[#E8EDF9] disabled:cursor-not-allowed disabled:opacity-45 sm:px-3.5"
+                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#FAFAF9] px-3 text-[12px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 transition-colors hover:bg-[#E8EDF9] disabled:cursor-not-allowed disabled:opacity-45 sm:px-3.5"
                     >
                       <Download className="h-4 w-4" strokeWidth={1.75} />
                       <span className="hidden sm:inline">
@@ -1160,74 +1175,76 @@ export default function RecordsPanel({
                     }}
                     placeholder={copy.filterSearchPlaceholder}
                     aria-label={copy.filterSearchPlaceholder}
-                    className="min-h-[40px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[13px] text-[#0F172A] placeholder:text-[#6B6860] focus:border-[#1F3A8A] focus:bg-white focus-visible:outline-none min-[640px]:col-span-2 min-[1100px]:col-span-4"
+                    className="min-h-[44px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] placeholder:text-[#6B6860] focus:border-[#1F3A8A] focus:bg-white focus-visible:outline-none min-[640px]:col-span-2 min-[1100px]:col-span-4"
                   />
 
-                  <select
-                    aria-label={copy.filterYear}
+                  <Select
+                    ariaLabel={copy.filterYear}
                     value={filterYear}
-                    onChange={(e) => {
-                      setFilterYear(e.target.value);
+                    placeholder={copy.allYears}
+                    options={[
+                      { value: "", label: copy.allYears },
+                      ...yearOptions.map((y) => ({ value: y, label: y })),
+                    ]}
+                    onChange={(nextVal) => {
+                      setFilterYear(nextVal);
                       setClientPage(1);
                     }}
-                    className="min-h-[40px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[13px] text-[#0F172A]"
-                  >
-                    <option value="">{copy.allYears}</option>
-                    {yearOptions.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
+                    triggerClassName="min-h-[44px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white"
+                  />
 
-                  <select
-                    aria-label={copy.filterCourtLevel}
+                  <Select
+                    ariaLabel={copy.filterCourtLevel}
                     value={filterCourtLevel}
-                    onChange={(e) => {
-                      setFilterCourtLevel(e.target.value);
+                    placeholder={copy.allCourtLevels}
+                    options={[
+                      { value: "", label: copy.allCourtLevels },
+                      ...courtLevelOptions.map((lvl) => ({
+                        value: lvl,
+                        label: lvl,
+                      })),
+                    ]}
+                    onChange={(nextVal) => {
+                      setFilterCourtLevel(nextVal);
                       setClientPage(1);
                     }}
-                    className="min-h-[40px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[13px] text-[#0F172A]"
-                  >
-                    <option value="">{copy.allCourtLevels}</option>
-                    {courtLevelOptions.map((lvl) => (
-                      <option key={lvl} value={lvl}>
-                        {lvl}
-                      </option>
-                    ))}
-                  </select>
+                    triggerClassName="min-h-[44px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white"
+                  />
 
-                  <select
-                    aria-label={copy.sortLabel}
+                  <Select
+                    ariaLabel={copy.sortLabel}
                     value={sortBy}
-                    onChange={(e) =>
+                    options={[
+                      { value: "newest", label: copy.sortNewest },
+                      { value: "oldest", label: copy.sortOldest },
+                      { value: "nextHearing", label: copy.sortNextHearing },
+                    ]}
+                    onChange={(nextVal) =>
                       setSortBy(
-                        e.target.value as "newest" | "oldest" | "nextHearing"
+                        nextVal as "newest" | "oldest" | "nextHearing"
                       )
                     }
-                    className="min-h-[40px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[13px] text-[#0F172A]"
-                  >
-                    <option value="newest">{copy.sortNewest}</option>
-                    <option value="oldest">{copy.sortOldest}</option>
-                    <option value="nextHearing">{copy.sortNextHearing}</option>
-                  </select>
+                    triggerClassName="min-h-[44px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white"
+                  />
 
-                  <select
-                    aria-label={copy.filterCaseType}
+                  <Combobox
+                    ariaLabel={copy.filterCaseType}
                     value={filterCaseType}
-                    onChange={(e) => {
-                      setFilterCaseType(e.target.value);
+                    placeholder={copy.allCaseTypes}
+                    searchPlaceholder={t("dropdown.searchCaseTypes")}
+                    options={[
+                      { value: "", label: copy.allCaseTypes },
+                      ...caseTypeOptions.map((ct) => ({
+                        value: ct,
+                        label: ct,
+                      })),
+                    ]}
+                    onChange={(nextVal) => {
+                      setFilterCaseType(nextVal);
                       setClientPage(1);
                     }}
-                    className="min-h-[40px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[13px] text-[#0F172A]"
-                  >
-                    <option value="">{copy.allCaseTypes}</option>
-                    {caseTypeOptions.map((ct) => (
-                      <option key={ct} value={ct}>
-                        {ct}
-                      </option>
-                    ))}
-                  </select>
+                    triggerClassName="min-h-[44px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white"
+                  />
                 </div>
               )}
 
@@ -1723,12 +1740,16 @@ export default function RecordsPanel({
                     >
                       {t("results.rowsPerPage")}
                     </label>
-                    <select
+                    <Select
                       id="records-rows-per-page"
-                      aria-label={t("results.rowsPerPage")}
-                      value={rowsPerPage}
-                      onChange={(e) => {
-                        const nextSize = Number(e.target.value);
+                      ariaLabel={t("results.rowsPerPage")}
+                      value={String(rowsPerPage)}
+                      options={ROWS_PER_PAGE_OPTIONS.map((opt) => ({
+                        value: String(opt),
+                        label: String(opt),
+                      }))}
+                      onChange={(nextVal) => {
+                        const nextSize = Number(nextVal);
                         const nextPage = computePageForFirstVisibleItem(
                           safeClientPage,
                           rowsPerPage,
@@ -1743,14 +1764,8 @@ export default function RecordsPanel({
                           block: "start",
                         });
                       }}
-                      className="min-h-[36px] rounded-[8px] border border-[#E7E4DD] bg-[#FAFAF9] px-2.5 text-[13px] font-medium text-[#0F172A]"
-                    >
-                      {ROWS_PER_PAGE_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
+                      triggerClassName="min-h-[44px] rounded-[8px] border border-[#E7E4DD] bg-[#FAFAF9] px-2.5 text-[13px] font-medium text-[#0F172A] hover:bg-white"
+                    />
                   </div>
 
                   <div className="text-[13px] font-medium text-[#475569] tabular-nums">
@@ -1770,7 +1785,7 @@ export default function RecordsPanel({
                       disabled={safeClientPage <= 1}
                       onClick={() => setClientPage(1)}
                       aria-label={t("a11y.firstPage")}
-                      className="hidden min-h-[38px] items-center gap-1 rounded-full bg-[#FAFAF9] px-3 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-40 sm:inline-flex"
+                      className="hidden min-h-[44px] items-center gap-1 rounded-full bg-[#FAFAF9] px-3 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-40 sm:inline-flex"
                     >
                       <ChevronsLeft className="h-4 w-4" />
                       <span>{t("results.firstBtn")}</span>
@@ -1780,7 +1795,7 @@ export default function RecordsPanel({
                       type="button"
                       disabled={safeClientPage <= 1}
                       onClick={() => setClientPage((p) => Math.max(1, p - 1))}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-40"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-40"
                     >
                       <ChevronLeft className="h-4 w-4" />
                       <span>{t("results.prevBtn")}</span>
@@ -1792,7 +1807,7 @@ export default function RecordsPanel({
                       onClick={() =>
                         setClientPage((p) => Math.min(totalClientPages, p + 1))
                       }
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-40"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-40"
                     >
                       <span>{t("results.nextBtn")}</span>
                       <ChevronRight className="h-4 w-4" />
@@ -1803,7 +1818,7 @@ export default function RecordsPanel({
                       disabled={safeClientPage >= totalClientPages}
                       onClick={() => setClientPage(totalClientPages)}
                       aria-label={t("a11y.lastPage")}
-                      className="hidden min-h-[38px] items-center gap-1 rounded-full bg-[#FAFAF9] px-3 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-40 sm:inline-flex"
+                      className="hidden min-h-[44px] items-center gap-1 rounded-full bg-[#FAFAF9] px-3 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-40 sm:inline-flex"
                     >
                       <span>{t("results.lastBtn")}</span>
                       <ChevronsRight className="h-4 w-4" />

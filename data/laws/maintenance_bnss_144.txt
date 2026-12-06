@@ -1,0 +1,23 @@
+Title: Maintenance for Wives, Children, and Parents (BNSS Section 144)
+Source-URL: https://www.indiacode.nic.in
+Last-Verified: 2026-12-06
+Review-Status: draft_unreviewed
+Tags: maintenance, alimony, wife, child, children, parents, bnss, 144, 125
+
+MAINTENANCE FOR WIVES, CHILDREN, AND PARENTS (BNSS, 2023)
+
+Act & Sections:
+- Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS) — Sections 144, 145, 146, and 147 (corresponding to erstwhile Section 125 CrPC)
+
+Who can claim maintenance (Section 144(1)):
+If a person with sufficient means neglects or refuses to maintain:
+- Wife (including a divorced woman who has not remarried) unable to maintain herself.
+- Legitimate or illegitimate child (married or unmarried) unable to maintain itself.
+- Adult child with a physical or mental abnormality or injury (except a married daughter) unable to maintain itself.
+- Father or mother unable to maintain himself or herself.
+
+Key procedures & timelines:
+- A Magistrate of the First Class can order a monthly maintenance allowance (Section 144(2)).
+- Interim maintenance and litigation expenses may be ordered during the case; applications for interim maintenance are to be disposed of, as far as possible, within 60 days from service of notice.
+- Sections 146 and 147 cover alteration of allowance and enforcement on default.
+- For free legal aid (every woman and child is eligible), call NALSA at 15100.

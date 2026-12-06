@@ -32,7 +32,7 @@ export default function PrintableChecklistButton({
             window.print();
           }
         }}
-        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 transition-colors hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 transition-colors hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
       >
         <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{t("checklist.printBtn")}</span>

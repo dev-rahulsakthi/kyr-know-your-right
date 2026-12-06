@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Globe, Loader2, Mic, Play, RotateCcw, SlidersHorizontal, Volume2 } from "lucide-react";
+import { Globe, Mic, Play, RotateCcw, SlidersHorizontal, Volume2 } from "lucide-react";
 import { UiStrings } from "@/lib/i18n";
 import {
   KyrSettings,
@@ -13,7 +13,9 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { ScoredMicrophoneCandidate } from "@/lib/mic-select";
 import { isBluetoothDeviceLabel } from "@/lib/mic-devices";
 import { WakeEngineTier } from "@/lib/wake-engine";
+import { getWakeEngineLabelKey, WakeEngineStatus } from "@/lib/voice-countdown";
 import { SpeakResult } from "@/lib/speech-client";
+import Select from "@/components/ui/Select";
 
 interface SettingsPanelProps {
   languageCode: LanguageCode;
@@ -109,18 +111,20 @@ export default function SettingsPanel({
             </div>
           </div>
 
-          <select
-            aria-label={t("settings.languageLabel")}
+          <Select
+            id="settings-language-select"
+            ariaLabel={t("settings.languageLabel")}
             value={languageCode}
-            onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-            className="min-h-[42px] rounded-full border border-[#E7E4DD] bg-[#FAFAF9] px-4 text-[14px] font-semibold text-[#0F172A] focus:border-[#1F3A8A] focus:outline-none focus:ring-2 focus:ring-[#1F3A8A]"
-          >
-            {LANGUAGES.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.nativeLabel}
-              </option>
-            ))}
-          </select>
+            lang={languageCode}
+            icon={<Globe className="h-4 w-4 text-[#1F3A8A]" strokeWidth={1.75} />}
+            options={LANGUAGES.map((l) => ({
+              value: l.code,
+              label: l.nativeLabel,
+              hint: l.label !== l.nativeLabel ? l.label : undefined,
+            }))}
+            onChange={(val) => setLanguage(val as LanguageCode)}
+            triggerClassName="min-h-[42px] rounded-full border border-[#E7E4DD] bg-[#FAFAF9] px-4 text-[14px] font-semibold text-[#0F172A] hover:bg-white"
+          />
         </div>
       </section>
 
@@ -211,13 +215,17 @@ export default function SettingsPanel({
                 type="button"
                 onClick={() => void handleSampleClick()}
                 disabled={sampleLoading}
-                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-[#E8EDF9] px-4 text-[14px] font-semibold text-[#1F3A8A] transition-colors duration-150 hover:bg-[#DCE4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[#E8EDF9] px-4 text-[14px] font-semibold text-[#1F3A8A] transition-colors duration-150 hover:bg-[#DCE4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-60"
               >
                 {sampleLoading ? (
-                  <Loader2
-                    className="h-4 w-4 animate-spin"
-                    strokeWidth={1.75}
-                  />
+                  <span
+                    className="inline-flex h-4 items-end gap-[2px]"
+                    aria-hidden="true"
+                  >
+                    <span className="h-2 w-[2.5px] animate-pulse rounded-full bg-[#1F3A8A]" />
+                    <span className="h-4 w-[2.5px] animate-pulse rounded-full bg-[#1F3A8A] [animation-delay:150ms]" />
+                    <span className="h-2.5 w-[2.5px] animate-pulse rounded-full bg-[#1F3A8A] [animation-delay:300ms]" />
+                  </span>
                 ) : (
                   <Play className="h-4 w-4 fill-current" strokeWidth={1.75} />
                 )}
@@ -300,6 +308,19 @@ export default function SettingsPanel({
                   {ui.handsFreeExplain}
                 </p>
               )}
+              <p className="mt-1 text-[13px] font-medium text-[#475569]">
+                {t("settings.handsFreeEngineLabel")}:{" "}
+                {t(
+                  getWakeEngineLabelKey(
+                    (wakeEngineTier === "porcupine-worker" ||
+                    wakeEngineTier === "porcupine-main"
+                      ? "picovoice"
+                      : wakeEngineTier === "speech-recognition"
+                      ? "browser"
+                      : "unavailable") as WakeEngineStatus
+                  )
+                )}
+              </p>
             </div>
 
             <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
@@ -342,24 +363,27 @@ export default function SettingsPanel({
                 <div className="mt-3 space-y-3 rounded-xl bg-[#FAFAF9] p-4 ring-1 ring-slate-900/[0.05]">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <label
+                      id="settings-mic-label"
                       htmlFor="settings-mic-select"
                       className="shrink-0 text-[14px] font-semibold text-[#0F172A]"
                     >
                       {t("settings.micLabel")}
                     </label>
-                    <select
+                    <Select
                       id="settings-mic-select"
+                      ariaLabel={t("settings.micLabel")}
+                      ariaLabelledBy="settings-mic-label"
                       value={manualMicOverrideId || ""}
-                      onChange={(e) => onSelectMic(e.target.value)}
-                      className="min-w-0 flex-1 rounded-full bg-white px-4 py-2 text-[14px] font-medium text-[#0F172A] ring-1 ring-slate-900/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                    >
-                      <option value="">{t("results.statusAny")}</option>
-                      {scoredCandidates.map((c) => (
-                        <option key={c.deviceId} value={c.deviceId}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: "", label: t("results.statusAny") },
+                        ...scoredCandidates.map((c) => ({
+                          value: c.deviceId,
+                          label: c.label,
+                        })),
+                      ]}
+                      onChange={(val) => onSelectMic(val)}
+                      triggerClassName="min-w-0 flex-1 rounded-full bg-white px-4 py-2 text-[14px] font-medium text-[#0F172A] ring-1 ring-slate-900/10"
+                    />
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
@@ -367,7 +391,7 @@ export default function SettingsPanel({
                       type="button"
                       onClick={() => void onRunMicTest()}
                       disabled={micTestRunning}
-                      className="inline-flex min-h-[40px] shrink-0 items-center rounded-full bg-[#E8EDF9] px-4 text-[14px] font-semibold text-[#1F3A8A] transition-colors hover:bg-[#DCE4F7] disabled:opacity-60"
+                      className="inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-[#E8EDF9] px-4 text-[14px] font-semibold text-[#1F3A8A] transition-colors hover:bg-[#DCE4F7] disabled:opacity-60"
                     >
                       {micTestRunning
                         ? t("settings.micTesting")
@@ -424,7 +448,7 @@ export default function SettingsPanel({
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 self-start rounded-full bg-[#FDECEA] px-4 text-[14px] font-semibold text-[#B42318] transition-colors duration-150 hover:bg-[#FADBD8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B42318] sm:self-center"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 self-start rounded-full bg-[#FDECEA] px-4 text-[14px] font-semibold text-[#B42318] transition-colors duration-150 hover:bg-[#FADBD8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B42318] sm:self-center"
             >
               <RotateCcw className="h-4 w-4 shrink-0" strokeWidth={1.75} />
               <span>{ui.resetSettings}</span>
@@ -444,14 +468,14 @@ export default function SettingsPanel({
                   onResetSettings();
                   setConfirmReset(false);
                 }}
-                className="inline-flex min-h-[40px] items-center rounded-full bg-[#B42318] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#911B12]"
+                className="inline-flex min-h-[44px] items-center rounded-full bg-[#B42318] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#911B12]"
               >
                 {ui.resetSettings}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="inline-flex min-h-[40px] items-center rounded-full bg-[#FAFAF9] px-4 text-[14px] font-semibold text-[#475569] ring-1 ring-slate-900/10 transition-colors hover:bg-[#F3F1EB]"
+                className="inline-flex min-h-[44px] items-center rounded-full bg-[#FAFAF9] px-4 text-[14px] font-semibold text-[#475569] ring-1 ring-slate-900/10 transition-colors hover:bg-[#F3F1EB]"
               >
                 {ui.cancel}
               </button>

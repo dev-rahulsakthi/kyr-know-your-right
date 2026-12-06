@@ -9,7 +9,10 @@ demo
 docs
 tests
 test-results
+tests/accuracy/results
 .test-dist
 samples
 .github
 *.md
+
+data/counters/

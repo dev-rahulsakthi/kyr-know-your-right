@@ -150,6 +150,12 @@ export const hiCatalog: TranslationCatalog = {
     micStateStopped: "सुनना बंद हो गया।",
     stop: "रोकें",
     stopSpeaking: "बोलना रोकें",
+    tenSecondsLeft: "10 सेकंड बाकी हैं",
+    recordingLimitReached: "मैंने 30 सेकंड पर रोक दिया। आप माइक दबाकर आगे बोल सकते हैं।",
+    pwaUpdateAvailable: "नया अपडेट उपलब्ध है",
+    pwaReload: "रीलोड करें",
+    pwaInstallApp: "ऐप इंस्टॉल करें",
+    pwaInstallHint: "KYR इंस्टॉल करने के लिए ब्राउज़र के एड्रेस बार या मेनू में इंस्टॉल आइकन का उपयोग करें।",
     stoppedAnnouncement: "रुक गया",
     waitingForWake: "'Hey Kural' की प्रतीक्षा में",
     wakeHeard: "Hey Kural सुना गया",
@@ -158,6 +164,8 @@ export const hiCatalog: TranslationCatalog = {
     switchAppLangPrompt: "क्या ऐप की भाषा {language} में बदलें?",
     switchBtn: "बदलें",
     dismissSwitch: "बंद करें",
+    localLawSource:
+      "स्रोत: {title}, अंतिम जांच: {date} (ड्राफ्ट, अभी वकील द्वारा समीक्षित नहीं)",
     replyingIn: "{language} में जवाब दे रहे हैं",
     langNames: {
       "en-IN": "अंग्रेजी",
@@ -439,6 +447,10 @@ export const hiCatalog: TranslationCatalog = {
     handsFreeExplain:
       "यह टैब खुले रहने पर KYR 'Hey Kural' सुनता है। Chrome में यह ऑडियो Google की स्पीच सेवा को भेजा जा सकता है। KYR ऑडियो सेव नहीं करता।",
     handsFreeUnavailable: "इस ब्राउज़र में उपलब्ध नहीं है",
+    handsFreeEngineLabel: "हैंड्स-फ़्री इंजन",
+    enginePicovoice: "ऑन-डिवाइस (पिकोवॉइस)",
+    engineBrowser: "ब्राउज़र (क्रोम स्पीच सेवा)",
+    engineUnavailable: "उपलब्ध नहीं है",
     micSection: "माइक्रोफ़ोन",
     micLabel: "माइक्रोफ़ोन चुनें",
     micTestBtn: "माइक्रोफ़ोन जांचें",
@@ -505,6 +517,8 @@ export const hiCatalog: TranslationCatalog = {
     googleSpeechReceives: "Chrome हैंड्स-फ्री मोड में वेक-फ़्रेज़ ऑडियो",
     googleSpeechWhy: "'Hey Kural' पहचानने के लिए",
     localPrefsTitle: "केवल भाषा और आवाज़ की सेटिंग्स सहेजी जाती हैं",
+    offlineCacheNote:
+      "यह ऐप केवल अपने पेज आपके डिवाइस पर सहेजता है ताकि ऑफ़लाइन में हेल्पलाइन दिखें। सवाल, ऑडियो या केस नंबर कभी सहेजे नहीं जाते।",
     localPrefsBody:
       "आपका ब्राउज़र इस डिवाइस पर केवल आपकी भाषा और आवाज़ की प्राथमिकताएँ रखता है। कोई ट्रैकिंग कुकी या एनालिटिक्स नहीं।",
     aboutTitle: "KYR (अपने अधिकार जानें) के बारे में",
@@ -513,6 +527,9 @@ export const hiCatalog: TranslationCatalog = {
     draftNotice:
       "कानूनी शब्दावली और अनुवाद विशेषज्ञ समीक्षा के लिए लंबित ड्राफ्ट हैं। हमेशा वकील या NALSA 15100 से पुष्टि करें।",
     clearSessionBtn: "मेरा डेटा साफ़ करें",
+    countersStatusLabel: "गुमनाम दैनिक पायलट काउंटर",
+    countersStatusOn: "चालू (केवल दैनिक कुल संख्या, कोई व्यक्तिगत डेटा नहीं)",
+    countersStatusOff: "इस सर्वर पर बंद",
     architectureLink: "आर्किटेक्चर अवलोकन",
     securityLink: "सुरक्षा नोट्स",
   },
@@ -554,6 +571,17 @@ export const hiCatalog: TranslationCatalog = {
     CHAT_BUSY: "AI सेवा अभी व्यस्त है। कुछ देर बाद फिर कोशिश करें।",
     CHAT_NETWORK: "नेटवर्क त्रुटि। अपना कनेक्शन जांचें और फिर कोशिश करें।",
     GENERIC: "कुछ गलत हो गया। कृपया फिर से कोशिश करें।",
+    STT_UNAVAILABLE: "आवाज़ पहचान उपलब्ध नहीं है, आप टाइप कर सकते हैं",
+    TTS_FALLBACK: "Sarvam आवाज़ उपलब्ध नहीं है, डिवाइस की आवाज़ का उपयोग हो रहा है",
+    AI_UNAVAILABLE:
+      "एआई सेवा अभी उपलब्ध नहीं है। मुफ्त कानूनी सहायता के लिए NALSA 15100 या आपातकाल 112 पर कॉल करें।",
+    ECOURTS_CHECK_OFFICIAL: "कृपया आधिकारिक eCourts वेबसाइट जांचें",
+    SERVICE_DOWN_NOTICE: "कोई सेवा अस्थायी रूप से उपलब्ध नहीं है।",
+    TRY_AGAIN: "फिर कोशिश करें",
+    ERROR_BOUNDARY_TITLE: "कुछ गलत हो गया",
+    ERROR_BOUNDARY_BODY:
+      "आपका लिखा हुआ टेक्स्ट सुरक्षित है। आप पेज रीलोड कर सकते हैं या नीचे हेल्पलाइन पर कॉल कर सकते हैं।",
+    RELOAD_PAGE: "पेज रीलोड करें",
   },
   toasts: {
     copied: "कॉपी हो गया",
@@ -752,5 +780,18 @@ export const hiCatalog: TranslationCatalog = {
         ],
       },
     },
+  },
+  dropdown: {
+    searchStates: "राज्य खोजें",
+    searchDistricts: "जिला खोजें",
+    searchCaseTypes: "केस प्रकार खोजें",
+    searchPlaceholder: "खोजें...",
+    clearSearch: "खोज साफ़ करें",
+    noMatches: "कोई मिलान नहीं",
+    noMatchesHint: "सभी विकल्प देखने के लिए खोज साफ़ करें।",
+    loading: "लोड हो रहा है...",
+    chooseStateFirst: "पहले राज्य चुनें",
+    resultsCount: "{count} परिणाम",
+    close: "बंद करें",
   },
 };

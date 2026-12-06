@@ -1,3 +1,9 @@
+Title: FIR Process under BNSS, 2023 (Section 173)
+Source-URL: https://www.indiacode.nic.in
+Last-Verified: 2026-12-06
+Review-Status: draft_unreviewed
+Tags: fir, zero fir, police, bnss, 173, complaint, sp, dcp
+
 FIR PROCESS UNDER BNSS (BHARATIYA NAGARIK SURAKSHA SANHITA, 2023) - PLAIN LANGUAGE SUMMARY
 
 What is an FIR:

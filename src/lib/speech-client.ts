@@ -225,18 +225,168 @@ export async function speakWithBrowser(
   });
 }
 
+const ABBREVIATIONS = new Set([
+  "dr",
+  "mr",
+  "mrs",
+  "ms",
+  "rs",
+  "sec",
+  "art",
+  "no",
+  "vs",
+  "etc",
+  "e.g",
+  "i.e",
+  "st",
+  "prof",
+  "adv",
+  "u.s",
+]);
+
+function cleanTtsText(text: string): string {
+  return text
+    .replace(/^\[DEMO MODE\]\s*/i, "")
+    .replace(/\*\*/g, "")
+    .trim();
+}
+
+/**
+ * Splits reply text into natural sentences for pipelined TTS playback,
+ * preserving abbreviations and decimal numbers and capping each chunk at maxChars.
+ */
+export function splitSentencesForTts(text: string, maxChars = 2500): string[] {
+  const cleaned = cleanTtsText(text);
+  if (!cleaned) return [];
+
+  const sentences: string[] = [];
+  let current = "";
+  const lines = cleaned.split(/\n+/);
+
+  for (const line of lines) {
+    const trimmedLine = line.trim();
+    if (!trimmedLine) continue;
+
+    let i = 0;
+    while (i < trimmedLine.length) {
+      const ch = trimmedLine[i];
+      current += ch;
+
+      const isEndPunct = ch === "।" || ch === "॥" || ch === "!" || ch === "?" || ch === ".";
+      if (isEndPunct) {
+        const nextChar = trimmedLine[i + 1];
+        const prevChar = i > 0 ? trimmedLine[i - 1] : "";
+        const atBoundary = nextChar === undefined || /\s/.test(nextChar);
+
+        let shouldSplit = atBoundary;
+        if (shouldSplit && ch === ".") {
+          if (/\d/.test(prevChar) && nextChar !== undefined && /\d/.test(nextChar)) {
+            shouldSplit = false;
+          } else {
+            const match = current.match(/([A-Za-z.]+)\.$/);
+            if (match && ABBREVIATIONS.has(match[1].toLowerCase())) {
+              shouldSplit = false;
+            }
+          }
+        }
+
+        if (shouldSplit) {
+          const pushed = current.trim();
+          if (pushed) {
+            if (pushed.length <= maxChars) {
+              sentences.push(pushed);
+            } else {
+              for (let k = 0; k < pushed.length; k += maxChars) {
+                sentences.push(pushed.slice(k, k + maxChars));
+              }
+            }
+          }
+          current = "";
+        }
+      }
+      i++;
+    }
+
+    const rem = current.trim();
+    if (rem) {
+      if (rem.length <= maxChars) {
+        sentences.push(rem);
+      } else {
+        for (let k = 0; k < rem.length; k += maxChars) {
+          sentences.push(rem.slice(k, k + maxChars));
+        }
+      }
+      current = "";
+    }
+  }
+
+  return sentences;
+}
+
+async function fetchSarvamTtsChunks(
+  sentence: string,
+  languageCode: LanguageCode,
+  gender: VoiceGender,
+  rate: number
+): Promise<{
+  ok: boolean;
+  permanentFallback?: boolean;
+  audios?: string[];
+}> {
+  activeTtsAbort = new AbortController();
+  try {
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: activeTtsAbort.signal,
+      body: JSON.stringify({
+        text: sentence,
+        target_language_code: languageCode,
+        speaker: getSarvamSpeakerForGender(gender),
+        pace: rate,
+      }),
+    });
+    activeTtsAbort = null;
+    if (!res.ok) {
+      const permanentFallback =
+        res.status === 401 ||
+        res.status === 402 ||
+        res.status === 403 ||
+        res.status === 503;
+      return { ok: false, permanentFallback };
+    }
+    const data = (await res.json()) as { audios?: string[] };
+    if (!Array.isArray(data.audios) || data.audios.length === 0) {
+      return { ok: false };
+    }
+    return { ok: true, audios: data.audios };
+  } catch {
+    activeTtsAbort = null;
+    return { ok: false };
+  }
+}
+
 export async function speakText(
   text: string,
   languageCode: LanguageCode,
   useSarvam: boolean,
   gender: VoiceGender = "female",
-  speechRate = 1.0
+  speechRate = 1.0,
+  onFirstAudio?: () => void
 ): Promise<SpeakResult> {
   stopSpeaking();
   playbackCancelled = false;
   const rate = clampSpeechRate(speechRate);
+  let firstAudioFired = false;
+  const markFirstAudio = () => {
+    if (!firstAudioFired) {
+      firstAudioFired = true;
+      onFirstAudio?.();
+    }
+  };
 
   if (!useSarvam) {
+    markFirstAudio();
     const res = await speakWithBrowser(text, languageCode, gender, rate);
     return {
       usedFallback: true,
@@ -245,73 +395,67 @@ export async function speakText(
     };
   }
 
+  const sentences = splitSentencesForTts(text);
+  if (sentences.length === 0) {
+    return { usedFallback: false };
+  }
+
   try {
-    activeTtsAbort = new AbortController();
-    const res = await fetch("/api/tts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: activeTtsAbort.signal,
-      body: JSON.stringify({
-        text,
-        target_language_code: languageCode,
-        speaker: getSarvamSpeakerForGender(gender),
-        pace: rate,
-      }),
-    });
-    activeTtsAbort = null;
+    let pendingFetch: Promise<{
+      ok: boolean;
+      permanentFallback?: boolean;
+      audios?: string[];
+    }> = fetchSarvamTtsChunks(sentences[0], languageCode, gender, rate);
 
-    if (playbackCancelled) {
-      return { usedFallback: false };
-    }
+    for (let idx = 0; idx < sentences.length; idx++) {
+      const fetched = await pendingFetch;
+      if (playbackCancelled) {
+        return { usedFallback: false };
+      }
 
-    if (!res.ok) {
-      const isPermanent =
-        res.status === 401 ||
-        res.status === 402 ||
-        res.status === 403 ||
-        res.status === 503;
-      const browserRes = await speakWithBrowser(
-        text,
-        languageCode,
-        gender,
-        rate
-      );
-      return {
-        usedFallback: true,
-        permanentFallback: isPermanent,
-        noDeviceVoice: browserRes.noDeviceVoice,
-        genderMismatch: browserRes.genderMismatch,
-      };
-    }
+      if (!fetched.ok || !fetched.audios) {
+        const remainingText = sentences.slice(idx).join(" ");
+        markFirstAudio();
+        const browserRes = await speakWithBrowser(
+          remainingText,
+          languageCode,
+          gender,
+          rate
+        );
+        return {
+          usedFallback: true,
+          permanentFallback: fetched.permanentFallback,
+          noDeviceVoice: browserRes.noDeviceVoice,
+          genderMismatch: browserRes.genderMismatch,
+        };
+      }
 
-    const data = (await res.json()) as { audios?: string[] };
-    if (!Array.isArray(data.audios) || data.audios.length === 0) {
-      const browserRes = await speakWithBrowser(
-        text,
-        languageCode,
-        gender,
-        rate
-      );
-      return {
-        usedFallback: true,
-        noDeviceVoice: browserRes.noDeviceVoice,
-        genderMismatch: browserRes.genderMismatch,
-      };
-    }
+      if (idx + 1 < sentences.length && !playbackCancelled) {
+        pendingFetch = fetchSarvamTtsChunks(
+          sentences[idx + 1],
+          languageCode,
+          gender,
+          rate
+        );
+      }
 
-    for (const chunk of data.audios) {
-      if (playbackCancelled) break;
-      const playRes = await playSingleBase64Wav(chunk);
-      if (playRes.blocked) {
-        return { usedFallback: false, playbackBlocked: true };
+      for (const chunk of fetched.audios) {
+        if (playbackCancelled) break;
+        markFirstAudio();
+        const playRes = await playSingleBase64Wav(chunk);
+        if (playRes.blocked) {
+          return { usedFallback: false, playbackBlocked: true };
+        }
       }
     }
+
     return { usedFallback: false };
   } catch {
     activeTtsAbort = null;
     if (playbackCancelled) {
       return { usedFallback: false };
     }
+    markFirstAudio();
     const browserRes = await speakWithBrowser(
       text,
       languageCode,

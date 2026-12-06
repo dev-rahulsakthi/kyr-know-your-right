@@ -13,11 +13,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
   FileSearch,
   FileText,
+  Globe,
   Headphones,
   HelpCircle,
   Home,
@@ -26,6 +28,7 @@ import {
   Menu,
   MessageSquare,
   Mic,
+  MoreVertical,
   Paperclip,
   Pencil,
   Phone,
@@ -66,6 +69,7 @@ import {
   runMicrophoneTest,
   startWavRecording,
 } from "@/lib/audio-recorder";
+import { getCountdownState } from "@/lib/voice-countdown";
 import {
   BrowserSpeechHandle,
   isWebSpeechSupported,
@@ -88,6 +92,7 @@ import {
   selectWakeEngineTier,
 } from "@/lib/wake-engine";
 import { useHandsFree } from "@/hooks/useHandsFree";
+import Select from "@/components/ui/Select";
 import { deriveVoiceUiState } from "@/lib/hands-free-machine";
 import {
   FILLER_PHRASES,
@@ -113,9 +118,12 @@ import CaseDetailsCard, {
   CaseDetailsCardSkeleton,
 } from "@/components/CaseDetailsCard";
 import CaseStatusPanel from "@/components/CaseStatusPanel";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import HelpPanel from "@/components/HelpPanel";
 import { useLanguage } from "@/components/LanguageProvider";
 import PrivacyPanel from "@/components/PrivacyPanel";
+import { usePwaInstall } from "@/components/PwaShell";
+import { useVisualViewport } from "@/lib/use-visual-viewport";
 import RecordsPanel from "@/components/RecordsPanel";
 import SettingsPanel from "@/components/SettingsPanel";
 import { getCatalog, translate } from "@/lib/i18n/index";
@@ -327,6 +335,7 @@ function KyrWorkspace() {
 
   const { languageCode, uiLanguage, setLanguage: setLanguageCode, t } =
     useLanguage();
+  const { isStandalone, promptInstall } = usePwaInstall();
   const [activeTab, setActiveTab] = useState<AppTab>("voice");
   const [activeTopic, setActiveTopic] = useState<TopicId>("general");
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
@@ -397,6 +406,10 @@ function KyrWorkspace() {
   );
   const [speechStoppedAnnouncement, setSpeechStoppedAnnouncement] =
     useState("");
+  const [serviceDownNotice, setServiceDownNotice] = useState<{
+    message: string;
+    retryQuestion?: string;
+  } | null>(null);
   const [awaitingFirstGesture, setAwaitingFirstGesture] = useState(false);
   const [speechRecognitionSupported, setSpeechRecognitionSupported] = useState<
     boolean | null
@@ -410,6 +423,14 @@ function KyrWorkspace() {
     useState(false);
   const [showHandsFreeConsent, setShowHandsFreeConsent] = useState(false);
   const [showDebugOverlay, setShowDebugOverlay] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const { overflowCount } = useVisualViewport(showDebugOverlay);
+  const drawerTouchStartXRef = useRef<number | null>(null);
+  const [debugTimings, setDebugTimings] = useState<{
+    stopToSttMs: number | null;
+    sttToAnswerMs: number | null;
+    answerToFirstAudioMs: number | null;
+  }>({ stopToSttMs: null, sttToAnswerMs: null, answerToFirstAudioMs: null });
   const [audioDevices, setAudioDevices] = useState<AudioInputDeviceInfo[]>([]);
   const [scoredCandidates, setScoredCandidates] = useState<
     ScoredMicrophoneCandidate[]
@@ -452,7 +473,7 @@ function KyrWorkspace() {
     TOPICS.find((tItem) => tItem.id === activeTopic) ||
     TOPICS[TOPICS.length - 1];
   const currentChips = getCatalog(uiLanguage).topicChips[activeTopic];
-  const ui = UI_STRINGS[languageCode];
+  const ui = UI_STRINGS[languageCode] ?? UI_STRINGS["en-IN"];
   const isIndic = languageCode !== "en-IN";
 
   const showToast = (msg: string) => {
@@ -716,6 +737,7 @@ function KyrWorkspace() {
     setChatLanguage(null);
     setSwitchChipDismissed(false);
     setErrorMsg(null);
+    setServiceDownNotice(null);
     setLastFailedQuestion(null);
     setTextInput("");
     setVoiceState("idle");
@@ -734,6 +756,7 @@ function KyrWorkspace() {
     setSwitchChipDismissed(Boolean(chat.switchChipDismissed));
     setActiveChatId(chat.id);
     setErrorMsg(null);
+    setServiceDownNotice(null);
     setLastFailedQuestion(null);
     setDrawerOpen(false);
   };
@@ -781,6 +804,7 @@ function KyrWorkspace() {
       setHideCaseNames(true);
     }
     setErrorMsg(null);
+    setServiceDownNotice(null);
     setLastFailedQuestion(null);
     setTextInput("");
     setVoiceState("idle");
@@ -922,7 +946,8 @@ function KyrWorkspace() {
   const handleSpeak = async (
     text: string,
     overrideLanguage?: LanguageCode,
-    messageId?: string
+    messageId?: string,
+    answerReadyAt?: number
   ) => {
     setBlockedReplyText(null);
     setSpeechStoppedAnnouncement("");
@@ -935,7 +960,13 @@ function KyrWorkspace() {
       targetLang,
       useSarvam,
       settings.voiceGender,
-      settings.speechRate
+      settings.speechRate,
+      () => {
+        if (showDebugOverlay && answerReadyAt !== undefined) {
+          const ms = Math.round(performance.now() - answerReadyAt);
+          setDebugTimings((prev) => ({ ...prev, answerToFirstAudioMs: ms }));
+        }
+      }
     );
     if (result.playbackBlocked) {
       setBlockedReplyText(text);
@@ -943,9 +974,7 @@ function KyrWorkspace() {
       setVoiceFallbackNote(translate(targetLang, "toasts.noDeviceVoice"));
     } else if (result.permanentFallback && health.sarvamConfigured) {
       setForceBrowserVoice(true);
-      setVoiceFallbackNote(
-        "Sarvam voice is unavailable; switched to browser speech."
-      );
+      setVoiceFallbackNote(t("errors.TTS_FALLBACK"));
     }
     setSpeakingMessageId(null);
     setVoiceState("idle");
@@ -963,6 +992,7 @@ function KyrWorkspace() {
       displayLabel?: string;
       chatIdOverride?: string;
       replyLanguage?: LanguageCode;
+      sttDoneAt?: number;
     }
   ): Promise<{ ok: boolean; reply?: string; replyLanguage?: LanguageCode }> => {
     const trimmed = questionText.trim();
@@ -990,6 +1020,7 @@ function KyrWorkspace() {
       `Explain this document: ${pendingAttachment!.name}`;
 
     setErrorMsg(null);
+    setServiceDownNotice(null);
     setLastFailedQuestion(null);
     stopSpeaking();
 
@@ -1063,16 +1094,28 @@ function KyrWorkspace() {
         reply?: string;
         isDemo?: boolean;
         usedLawFallback?: boolean;
+        usedLocalLaw?: {
+          title: string;
+          lastVerified: string;
+          reviewStatus: string;
+        } | null;
         emergency?: boolean;
         sources?: AnswerSource[];
         error?: string;
       };
 
       if (!res.ok || !data.reply) {
-        setErrorMsg(
-          data.error ||
-            "The AI service is busy right now. Try again in a moment."
-        );
+        const msgText =
+          res.status >= 500
+            ? t("errors.AI_UNAVAILABLE")
+            : data.error || t("errors.CHAT_BUSY");
+        setErrorMsg(msgText);
+        if (res.status >= 500) {
+          setServiceDownNotice({
+            message: t("errors.SERVICE_DOWN_NOTICE"),
+            retryQuestion: displayQuestion,
+          });
+        }
         setLastFailedQuestion(displayQuestion);
         setTextInput(trimmed);
         setVoiceState("idle");
@@ -1084,6 +1127,11 @@ function KyrWorkspace() {
       }
 
       setTextInput("");
+      const answerReadyAt = performance.now();
+      if (showDebugOverlay && options?.sttDoneAt !== undefined) {
+        const sttToAnswerMs = Math.round(answerReadyAt - options.sttDoneAt);
+        setDebugTimings((prev) => ({ ...prev, sttToAnswerMs }));
+      }
 
       const assistantMsg: ChatMessage = {
         id: `${Date.now()}-a`,
@@ -1092,6 +1140,7 @@ function KyrWorkspace() {
         caseExplain: Boolean(options?.caseExplain),
         isDemo: data.isDemo,
         usedLawFallback: data.usedLawFallback,
+        usedLocalLaw: data.isDemo ? null : data.usedLocalLaw ?? null,
         emergency: Boolean(data.emergency || emergencyDetected),
         selfHarm: selfHarmDetected,
         replyLanguage:
@@ -1116,7 +1165,12 @@ function KyrWorkspace() {
       );
       if (!options?.fromHandsFree) {
         if (autoSpeak) {
-          await handleSpeak(data.reply, turnLanguage, assistantMsg.id);
+          await handleSpeak(
+            data.reply,
+            turnLanguage,
+            assistantMsg.id,
+            answerReadyAt
+          );
         } else {
           setVoiceState("idle");
         }
@@ -1129,7 +1183,11 @@ function KyrWorkspace() {
       }
       return { ok: true, reply: data.reply, replyLanguage: turnLanguage };
     } catch {
-      setErrorMsg("Network error. Check your connection and try again.");
+      setErrorMsg(t("errors.CHAT_NETWORK"));
+      setServiceDownNotice({
+        message: t("errors.SERVICE_DOWN_NOTICE"),
+        retryQuestion: displayQuestion,
+      });
       setLastFailedQuestion(displayQuestion);
       setVoiceState("idle");
       if (manualModeActiveRef.current) {
@@ -1142,13 +1200,18 @@ function KyrWorkspace() {
 
   const processSarvamAudio = async (
     wavBlob: Blob,
-    fromHandsFree = false
+    fromHandsFree = false,
+    autoStoppedAtLimit = false
   ): Promise<{
     ok: boolean;
     reply?: string;
     replyLanguage?: LanguageCode;
     filterRejected?: boolean;
   }> => {
+    const sttStartAt = performance.now();
+    if (autoStoppedAtLimit) {
+      setVoiceFallbackNote(t("chat.recordingLimitReached"));
+    }
     const resumeManualIfNeeded = () => {
       if (!fromHandsFree && manualModeActiveRef.current) {
         manualModeActiveRef.current = false;
@@ -1187,19 +1250,27 @@ function KyrWorkspace() {
         setVoiceState("idle");
         if (data.fallback) {
           setForceBrowserVoice(true);
-          setVoiceFallbackNote(
-            "Sarvam speech recognition is unavailable; switched to browser speech."
-          );
+          setVoiceFallbackNote(t("errors.STT_UNAVAILABLE"));
         } else if (!fromHandsFree) {
-          setErrorMsg(
-            data.error || "Could not transcribe audio. Try speaking again."
-          );
+          setErrorMsg(data.error || t("errors.STT_UNAVAILABLE"));
+        }
+        if (res.status >= 500) {
+          setServiceDownNotice({ message: t("errors.STT_UNAVAILABLE") });
         }
         resumeManualIfNeeded();
         return { ok: false };
       }
 
       const transcript = (data.transcript || "").trim();
+      const sttDoneAt = performance.now();
+      if (showDebugOverlay) {
+        const stopToSttMs = Math.round(sttDoneAt - sttStartAt);
+        setDebugTimings({
+          stopToSttMs,
+          sttToAnswerMs: null,
+          answerToFirstAudioMs: null,
+        });
+      }
       if (!transcript) {
         setVoiceState("idle");
         if (!fromHandsFree) {
@@ -1242,12 +1313,14 @@ function KyrWorkspace() {
         return await askQuestion(filtered.cleaned, undefined, {
           fromHandsFree: true,
           replyLanguage: cleanedReplyLang,
+          sttDoneAt,
         });
       }
 
       return await askQuestion(transcript, undefined, {
         fromHandsFree,
         replyLanguage,
+        sttDoneAt,
       });
     } catch {
       setVoiceState("idle");
@@ -1527,7 +1600,7 @@ function KyrWorkspace() {
         const handle = await startWavRecording(
           (autoStoppedBlob) => {
             wavRecorderRef.current = null;
-            void processSarvamAudio(autoStoppedBlob, false);
+            void processSarvamAudio(autoStoppedBlob, false, true);
           },
           (sec) => setSecondsElapsed(sec),
           undefined,
@@ -1608,6 +1681,7 @@ function KyrWorkspace() {
     setHideCaseNames(false);
     setTextInput("");
     setErrorMsg(null);
+    setServiceDownNotice(null);
     setLastFailedQuestion(null);
     setVoiceState("idle");
     setConfirmClear(false);
@@ -1664,7 +1738,7 @@ function KyrWorkspace() {
     );
 
     return (
-      <div className="hidden items-center gap-1.5 sm:flex" aria-hidden="true">
+      <div className="hidden items-center gap-1 min-[360px]:flex sm:gap-1.5" aria-hidden="true">
         {heights.map((h, i) => {
           const barVariation = 0.85 + ((i % 3) * 0.1);
           const dynamicHeight = useLiveVol
@@ -1685,7 +1759,13 @@ function KyrWorkspace() {
                     : "#B9C9F0",
               }}
               className={`rounded-full transition-[height,background-color] duration-75 ${
-                isActive && !useLiveVol ? "kyr-wave-bar" : ""
+                i === 0 || i === heights.length - 1 ? "hidden md:inline-block" : ""
+              } ${
+                isActive && !useLiveVol
+                  ? "kyr-wave-bar"
+                  : !isActive
+                  ? "kyr-wave-idle"
+                  : ""
               }`}
             />
           );
@@ -1782,7 +1862,7 @@ function KyrWorkspace() {
 
   const renderSidebarContent = (isDrawer: boolean, collapsedRail: boolean) => {
     const rowBase =
-      "flex h-[36px] w-full items-center gap-2 rounded-[8px] px-3 text-left text-[15px] whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]";
+      "flex max-lg:min-h-[44px] lg:h-[36px] w-full items-center gap-2 rounded-[8px] px-3 text-left text-[15px] whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]";
     const rowActive =
       "border-l-[3px] border-l-[#1F3A8A] bg-[#E8EDF9] pl-[9px] font-semibold text-[#1F3A8A]";
     const rowIdle =
@@ -1916,18 +1996,28 @@ function KyrWorkspace() {
     return (
       <div className="flex h-full flex-col overflow-hidden">
         {/* 1. Header (52px) */}
-        <div className="flex h-[52px] shrink-0 items-center justify-between px-3">
-          <div className="flex items-center gap-2.5">
+        <div className="flex h-[52px] shrink-0 items-center justify-between gap-1 px-2">
+          <button
+            type="button"
+            onClick={() => {
+              startNewChat(activeTopic);
+              if (isDrawer) setDrawerOpen(false);
+            }}
+            aria-label={ui.newChat}
+            className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2.5 rounded-[8px] px-2 text-left transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+          >
             <img
               src="/kyr-logo.png"
               alt={t("nav.appName")}
+              width={34}
+              height={34}
               style={{ width: 34, height: 34 }}
               className="shrink-0 rounded-[8px] bg-white object-contain p-0.5 ring-1 ring-slate-900/10"
             />
             <span className="text-[18px] font-bold tracking-tight text-[#0F172A]">
               KYR
             </span>
-          </div>
+          </button>
           {isDrawer ? (
             <button
               type="button"
@@ -2204,29 +2294,28 @@ function KyrWorkspace() {
               </button>
 
               <div className="relative inline-flex shrink-0 items-center">
-                <label htmlFor="composer-language-select" className="sr-only">
+                <span id="composer-language-label" className="sr-only">
                   {t("nav.selectLanguage")}
-                </label>
-                <select
+                </span>
+                <Select
                   id="composer-language-select"
+                  ariaLabel={t("nav.selectLanguage")}
+                  ariaLabelledBy="composer-language-label"
                   value={languageCode}
-                  onChange={(e) => {
-                    const nextLang = e.target.value as LanguageCode;
+                  lang={languageCode}
+                  icon={<Globe className="h-3.5 w-3.5 text-[#1F3A8A]" strokeWidth={1.75} />}
+                  chevronClassName="h-3.5 w-3.5"
+                  options={LANGUAGES.map((lang) => ({
+                    value: lang.code,
+                    label: lang.nativeLabel,
+                    hint: lang.label !== lang.nativeLabel ? lang.label : undefined,
+                  }))}
+                  onChange={(val) => {
+                    const nextLang = val as LanguageCode;
                     setLanguageCode(nextLang);
                     updateSettings({ uiLanguage: nextLang });
                   }}
-                  className="h-9 appearance-none rounded-full border border-slate-200 bg-[#F8FAFC] py-1 pr-7 pl-3 text-[13px] font-medium text-[#0F172A] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                >
-                  {LANGUAGES.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
-                      {lang.nativeLabel}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[#475569]"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
+                  triggerClassName="h-9 rounded-full border border-slate-200 bg-[#F8FAFC] py-1 px-3 text-[13px] font-medium text-[#0F172A] hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
                 />
               </div>
 
@@ -2429,6 +2518,30 @@ function KyrWorkspace() {
           {speechStoppedAnnouncement}
         </span>
 
+        {serviceDownNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="service-down-notice"
+            className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FFFBEB] px-3.5 py-2 text-[13px] font-medium text-[#92400E] ring-1 ring-amber-900/15"
+          >
+            <span>{serviceDownNotice.message}</span>
+            {serviceDownNotice.retryQuestion && (
+              <button
+                type="button"
+                onClick={() => {
+                  const q = serviceDownNotice.retryQuestion!;
+                  setServiceDownNotice(null);
+                  void askQuestion(q);
+                }}
+                className="rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-[#92400E] ring-1 ring-amber-900/20 hover:bg-[#FEF3C7]"
+              >
+                {t("errors.TRY_AGAIN")}
+              </button>
+            )}
+          </div>
+        )}
+
         {voiceState !== "idle" && (
           <div
             aria-live="polite"
@@ -2463,6 +2576,28 @@ function KyrWorkspace() {
               )}
               <span>{voiceStatusLabel()}</span>
             </div>
+
+            {voiceUiState === "listening" &&
+              (() => {
+                const cd = getCountdownState(activeSecondsElapsed, true);
+                if (!cd.showCountdown) return null;
+                return (
+                  <div className="flex flex-col items-end gap-1">
+                    <span
+                      aria-live="polite"
+                      className="text-[12px] font-semibold text-[#B42318]"
+                    >
+                      {t("chat.tenSecondsLeft")} ({cd.secondsLeft}s)
+                    </span>
+                    <div className="h-1.5 w-24 overflow-hidden rounded-full bg-[#FDE8E8]">
+                      <div
+                        className="h-full bg-[#B42318] transition-all"
+                        style={{ width: `${cd.progressPct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
 
             {voiceState === "speaking" && (
               <button
@@ -2523,7 +2658,7 @@ function KyrWorkspace() {
             }
           }}
           placeholder={sticky ? ui.inputPlaceholder : ui.orTypeQuestion}
-          className={`max-h-[224px] w-full resize-none overflow-y-auto bg-transparent text-[16px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none ${
+          className={`max-h-[132px] w-full resize-none overflow-y-auto bg-transparent text-[16px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none ${
             isIndic ? "indic-reading" : ""
           }`}
         />
@@ -2537,35 +2672,35 @@ function KyrWorkspace() {
               onClick={() => fileInputRef.current?.click()}
               aria-label={t("chat.attachFile")}
               title={t("chat.attachFile")}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FAFAF9] text-[#475569] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-50"
+              className="kyr-tap-44 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FAFAF9] text-[#475569] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-50 max-md:h-10 max-md:w-10"
             >
               <Paperclip className="h-5 w-5" strokeWidth={1.75} />
             </button>
 
             <div className="relative inline-flex items-center">
-              <label htmlFor="composer-language-select" className="sr-only">
+              <span id="composer-language-label" className="sr-only">
                 {t("nav.selectLanguage")}
-              </label>
-              <select
+              </span>
+              <Select
                 id="composer-language-select"
+                ariaLabel={t("nav.selectLanguage")}
+                ariaLabelledBy="composer-language-label"
                 value={languageCode}
-                onChange={(e) => {
-                  const nextLang = e.target.value as LanguageCode;
+                lang={languageCode}
+                compactLabel={languageCode.split("-")[0].toUpperCase()}
+                icon={<Globe className="h-3.5 w-3.5 text-[#1F3A8A]" strokeWidth={1.75} />}
+                chevronClassName="h-3.5 w-3.5"
+                options={LANGUAGES.map((lang) => ({
+                  value: lang.code,
+                  label: lang.nativeLabel,
+                  hint: lang.label !== lang.nativeLabel ? lang.label : undefined,
+                }))}
+                onChange={(val) => {
+                  const nextLang = val as LanguageCode;
                   setLanguageCode(nextLang);
                   updateSettings({ uiLanguage: nextLang });
                 }}
-                className="min-h-[36px] appearance-none rounded-full bg-[#FAFAF9] py-1 pr-7 pl-3.5 text-[14px] font-medium text-[#0F172A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-              >
-                {LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.nativeLabel}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-2 h-4 w-4 text-[#475569]"
-                strokeWidth={1.75}
-                aria-hidden="true"
+                triggerClassName="min-h-[36px] rounded-full bg-[#FAFAF9] py-1 px-3 text-[14px] font-medium text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] max-md:px-2.5 max-md:text-[13px]"
               />
             </div>
           </div>
@@ -2654,7 +2789,7 @@ function KyrWorkspace() {
               }
               aria-label={t("chat.sendMessage")}
               title={t("chat.sendMessage")}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1F3A8A] text-white shadow-sm transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:bg-[#E8EDF9] disabled:text-[#1F3A8A]/50 disabled:shadow-none"
+              className="kyr-tap-44 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1F3A8A] text-white shadow-sm transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:bg-[#E8EDF9] disabled:text-[#1F3A8A]/50 disabled:shadow-none max-md:h-10 max-md:w-10"
             >
               <Send className="h-4 w-4" strokeWidth={2} />
             </motion.button>
@@ -2664,7 +2799,7 @@ function KyrWorkspace() {
 
       <p
         lang={languageCode}
-        className={`mt-2.5 line-clamp-2 text-center text-[13px] text-[#475569] ${
+        className={`mt-2.5 line-clamp-2 text-center text-[13px] text-[#475569] max-md:text-[12px] ${
           isIndic ? "tracking-normal" : ""
         }`}
       >
@@ -2683,7 +2818,7 @@ function KyrWorkspace() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-[100dvh] bg-[#FAFAF9] text-[#0F172A]">
+      <div className="kyr-shell-height flex bg-[#FAFAF9] text-[#0F172A]">
         {/* Flush Full-Height Sticky Desktop Sidebar */}
         <aside
           className={`sticky top-0 hidden h-[100dvh] shrink-0 border-r border-[#E7E4DD] bg-[#F3F1EB] transition-[width] duration-150 lg:block ${
@@ -2695,7 +2830,18 @@ function KyrWorkspace() {
 
         {/* Mobile/Tablet Overlay Drawer */}
         {drawerOpen && (
-          <div className="fixed inset-0 z-40 flex lg:hidden">
+          <div
+            className="fixed inset-0 z-40 flex lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("nav.openMenu")}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setDrawerOpen(false);
+                menuButtonRef.current?.focus();
+              }
+            }}
+          >
             <div
               className="fixed inset-0 bg-slate-950/30"
               onClick={() => {
@@ -2703,7 +2849,21 @@ function KyrWorkspace() {
                 menuButtonRef.current?.focus();
               }}
             />
-            <aside className="fixed inset-y-0 left-0 z-50 h-[100dvh] w-[85vw] max-w-[280px] border-r border-[#E7E4DD] bg-[#F3F1EB]">
+            <aside
+              onTouchStart={(e) => {
+                drawerTouchStartXRef.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                const startX = drawerTouchStartXRef.current;
+                drawerTouchStartXRef.current = null;
+                const endX = e.changedTouches[0]?.clientX;
+                if (startX !== null && endX !== undefined && endX - startX < -50) {
+                  setDrawerOpen(false);
+                  menuButtonRef.current?.focus();
+                }
+              }}
+              className="kyr-safe-top kyr-safe-bottom fixed inset-y-0 left-0 z-50 h-[100dvh] w-[85vw] max-w-[320px] border-r border-[#E7E4DD] bg-[#F3F1EB] md:w-[280px] md:max-w-[280px]"
+            >
               {renderSidebarContent(true, false)}
             </aside>
           </div>
@@ -2711,15 +2871,15 @@ function KyrWorkspace() {
 
         {/* Main Content (single document scroller) */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Top Bar (topic name on left, no top-right language selector) */}
-          <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-3 bg-[#FAFAF9]/95 px-4 backdrop-blur-xs">
+          {/* Top Bar */}
+          <header className="kyr-safe-top kyr-landscape-compact-header sticky top-0 z-20 flex min-h-12 shrink-0 items-center justify-between gap-2 bg-[#FAFAF9]/95 px-4 py-1 backdrop-blur-xs">
             <div className="flex min-w-0 items-center gap-2">
               <button
                 ref={menuButtonRef}
                 type="button"
                 onClick={() => setDrawerOpen(true)}
                 aria-label={t("nav.openMenu")}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] text-[#0F172A] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] lg:hidden"
+                className="kyr-tap-44 flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] text-[#0F172A] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] lg:hidden"
               >
                 <Menu className="h-5 w-5" strokeWidth={1.75} />
               </button>
@@ -2753,28 +2913,24 @@ function KyrWorkspace() {
                   </div>
                 ) : (
                   <div className="relative inline-flex items-center">
-                    <label htmlFor="topbar-topic-select" className="sr-only">
+                    <span id="topbar-topic-label" className="sr-only">
                       {t("chat.selectTopicLabel")}
-                    </label>
-                    <select
+                    </span>
+                    <Select
                       id="topbar-topic-select"
+                      ariaLabel={t("chat.selectTopicLabel")}
+                      ariaLabelledBy="topbar-topic-label"
                       value={activeTopic}
-                      onChange={(e) => setActiveTopic(e.target.value as TopicId)}
                       lang={languageCode}
-                      className={`appearance-none rounded-lg bg-transparent py-1 pr-6 pl-1.5 text-[14px] font-medium text-[#0F172A] transition-colors hover:bg-[#F3F1EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                      chevronClassName="h-4 w-4"
+                      options={TOPICS.map((topic) => ({
+                        value: topic.id,
+                        label: ui.topics[topic.id],
+                      }))}
+                      onChange={(val) => setActiveTopic(val as TopicId)}
+                      triggerClassName={`rounded-lg bg-transparent py-1 px-2 text-[14px] font-medium text-[#0F172A] hover:bg-[#F3F1EB] ${
                         isIndic ? "tracking-normal" : ""
                       }`}
-                    >
-                      {TOPICS.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {ui.topics[t.id]}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className="pointer-events-none absolute right-1 h-4 w-4 text-[#475569]"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
                     />
                   </div>
                 )
@@ -2786,107 +2942,132 @@ function KyrWorkspace() {
             </div>
 
             {activeTab === "voice" && (
-              <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+              <div className="no-scrollbar flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto py-1 pr-0.5 sm:gap-2 md:overflow-visible">
                 <button
                   type="button"
                   onClick={() => setActiveTab("help")}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#FDECEA] px-2.5 text-[12px] font-semibold text-[#B42318] ring-1 ring-red-900/15 transition-colors hover:bg-[#FADBD8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] sm:px-3"
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#FDECEA] px-3 text-[12px] font-semibold text-[#B42318] ring-1 ring-red-900/15 transition-colors hover:bg-[#FADBD8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] max-md:h-9 max-md:text-[14px]"
                 >
                   <Phone className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span className="whitespace-nowrap">{t("help.callForHelpBtn")}</span>
                 </button>
-                {activeTopic === "records" &&
-                  (loadedCase ||
-                    messages.some((m) => m.kind === "case-card")) && (
+
+                {/* Phone-only More menu button */}
+                <button
+                  type="button"
+                  onClick={() => setMoreMenuOpen((v) => !v)}
+                  aria-expanded={moreMenuOpen}
+                  aria-label={t("nav.settings")}
+                  className="kyr-tap-44 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:hidden"
+                >
+                  <MoreVertical className="h-4 w-4" strokeWidth={1.75} />
+                </button>
+
+                <div className="hidden items-center gap-2 md:flex">
+                  {activeTopic === "records" &&
+                    (loadedCase ||
+                      messages.some((m) => m.kind === "case-card")) && (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={hideCaseNames}
+                        onClick={() => setHideCaseNames((v) => !v)}
+                        className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                          hideCaseNames
+                            ? "bg-[#1F3A8A] text-white"
+                            : "bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] hover:text-[#0F172A]"
+                        }`}
+                      >
+                        {hideCaseNames ? (
+                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        <span>
+                          {hideCaseNames ? "Names hidden" : "Hide names"}
+                        </span>
+                      </button>
+                    )}
+                  {wakeEngineTier !== null && wakeEngineTier !== "none" && (
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={hideCaseNames}
-                      onClick={() => setHideCaseNames((v) => !v)}
-                      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] sm:px-3 ${
-                        hideCaseNames
-                          ? "bg-[#1F3A8A] text-white"
+                      aria-checked={handsFree.snapshot.enabled}
+                      onClick={handleHandsFreeToggle}
+                      title={ui.handsFreeTooltip}
+                      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                        handsFree.snapshot.enabled
+                          ? "bg-[#E8EDF9] text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
                           : "bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] hover:text-[#0F172A]"
                       }`}
                     >
-                      {hideCaseNames ? (
-                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      {handsFree.snapshot.enabled && (
+                        <span
+                          className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#B42318]"
+                          aria-hidden="true"
+                        />
                       )}
-                      <span>
-                        {hideCaseNames ? "Names hidden" : "Hide names"}
-                      </span>
-                    </button>
-                  )}
-                {wakeEngineTier !== null && wakeEngineTier !== "none" && (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={handsFree.snapshot.enabled}
-                    onClick={handleHandsFreeToggle}
-                    title={ui.handsFreeTooltip}
-                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] sm:px-3 ${
-                      handsFree.snapshot.enabled
-                        ? "bg-[#E8EDF9] text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
-                        : "bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] hover:text-[#0F172A]"
-                    }`}
-                  >
-                    {handsFree.snapshot.enabled && (
-                      <span
-                        className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#B42318]"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <Mic className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                    <span className="whitespace-nowrap">
-                      <span className="sm:hidden">
-                        {handsFree.snapshot.enabled
-                          ? "Hands-free: On"
-                          : "Hands-free"}
-                      </span>
-                      <span className="hidden sm:inline">
+                      <Mic className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                      <span className="whitespace-nowrap">
                         {handsFree.snapshot.enabled
                           ? "Hands-free: On"
                           : "Hands-free: Off"}
                       </span>
+                    </button>
+                  )}
+
+                  {wakeEngineTier === "none" && (
+                    <span className="hidden text-[12px] text-[#475569] md:inline">
+                      {t("chat.handsFreeUnavailableBar")}
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    aria-pressed={autoSpeak}
+                    onClick={() => setAutoSpeak((prev) => !prev)}
+                    title={t("chat.voiceRepliesOn")}
+                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                      autoSpeak
+                        ? "bg-[#E8EDF9] text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
+                        : "bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    {autoSpeak ? (
+                      <Volume2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    ) : (
+                      <VolumeX className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    )}
+                    <span>
+                      {autoSpeak ? "Voice replies: On" : "Voice replies: Off"}
                     </span>
                   </button>
-                )}
 
-                {wakeEngineTier === "none" && (
-                  <span className="hidden text-[12px] text-[#475569] md:inline">
-                    {t("chat.handsFreeUnavailableBar")}
-                  </span>
-                )}
-
-                <button
-                  type="button"
-                  aria-pressed={autoSpeak}
-                  onClick={() => setAutoSpeak((prev) => !prev)}
-                  title={t("chat.voiceRepliesOn")}
-                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] sm:px-3 ${
-                    autoSpeak
-                      ? "bg-[#E8EDF9] text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
-                      : "bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] hover:text-[#0F172A]"
-                  }`}
-                >
-                  {autoSpeak ? (
-                    <Volume2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  ) : (
-                    <VolumeX className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  {!isStandalone && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void promptInstall().then((opened) => {
+                          if (!opened) {
+                            showToast(t("chat.pwaInstallHint"));
+                          }
+                        });
+                      }}
+                      title={t("chat.pwaInstallApp")}
+                      aria-label={t("chat.pwaInstallApp")}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#1F3A8A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+                    >
+                      <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    </button>
                   )}
-                  <span className="hidden sm:inline">
-                    {autoSpeak ? "Voice replies: On" : "Voice replies: Off"}
-                  </span>
-                </button>
+                </div>
 
                 <button
                   type="button"
                   onClick={() => startNewChat(activeTopic)}
                   aria-label={t("nav.newChat")}
                   title={t("nav.newChat")}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] text-[#0F172A] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:hidden"
+                  className="kyr-tap-44 flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] text-[#0F172A] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:hidden"
                 >
                   <Plus className="h-5 w-5" strokeWidth={1.75} />
                 </button>
@@ -2970,7 +3151,7 @@ function KyrWorkspace() {
                       >
                         <h1
                           lang={languageCode}
-                          className="text-[26px] font-semibold leading-[1.35] tracking-normal text-[#0F172A] md:text-[30px]"
+                          className="text-[26px] font-semibold leading-[1.35] tracking-normal text-[#0F172A] max-md:text-[24px] md:text-[30px]"
                         >
                           {ui.heroTitle}
                         </h1>
@@ -2984,9 +3165,9 @@ function KyrWorkspace() {
                         </p>
 
                         {/* Central Mic + Symmetrical Waveform Bars */}
-                        <div className="mt-7 flex items-center justify-center gap-6 sm:gap-8">
+                        <div className="mt-6 flex items-center justify-center gap-5 sm:gap-6">
                           {renderWaveformBars(
-                            [12, 18, 28, 16, 36, 46, 26, 18, 32, 20, 14],
+                            [12, 22, 34, 48, 34, 22, 12],
                             "wl"
                           )}
 
@@ -3024,8 +3205,6 @@ function KyrWorkspace() {
                                   : ui.tapToSpeak
                               }
                               style={{
-                                width: 96,
-                                height: 96,
                                 boxShadow:
                                   voiceUiState === "listening"
                                     ? "0 0 0 12px #FEE2E2, 0 12px 30px rgba(180,35,24,0.28)"
@@ -3033,7 +3212,7 @@ function KyrWorkspace() {
                                     ? "0 0 0 12px #F1F5F9, 0 12px 30px rgba(15,23,42,0.12)"
                                     : "0 0 0 12px #E8EDF9, 0 12px 30px rgba(31,58,138,0.28)",
                               }}
-                              className={`relative flex items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1F3A8A] disabled:opacity-80 ${
+                              className={`kyr-orb-size relative flex items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1F3A8A] disabled:opacity-80 ${
                                 voiceUiState === "listening"
                                   ? "bg-[#B42318] text-white hover:bg-[#911B12]"
                                   : voiceUiState === "thinking"
@@ -3043,27 +3222,27 @@ function KyrWorkspace() {
                             >
                               {voiceUiState === "listening" ? (
                                 <Square
-                                  className="h-8 w-8 fill-current"
+                                  className="h-7 w-7 fill-current sm:h-8 sm:w-8"
                                   strokeWidth={1.75}
                                 />
                               ) : voiceUiState === "thinking" ? (
                                 <Loader2
-                                  className="h-9 w-9 animate-spin"
+                                  className="h-8 w-8 animate-spin sm:h-9 sm:w-9"
                                   strokeWidth={1.75}
                                 />
                               ) : voiceUiState === "speaking" ? (
                                 <Volume2
-                                  className="h-9 w-9 animate-pulse"
+                                  className="h-8 w-8 animate-pulse sm:h-9 sm:w-9"
                                   strokeWidth={1.75}
                                 />
                               ) : (
-                                <Mic className="h-9 w-9" strokeWidth={1.75} />
+                                <Mic className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.75} />
                               )}
                             </motion.button>
                           </div>
 
                           {renderWaveformBars(
-                            [14, 20, 32, 18, 26, 46, 36, 16, 28, 18, 12],
+                            [12, 22, 34, 48, 34, 22, 12],
                             "wr"
                           )}
                         </div>
@@ -3143,22 +3322,6 @@ function KyrWorkspace() {
 
                           return (
                             <div className="mt-3 w-full max-w-[540px] text-center">
-                              <div className="flex flex-wrap items-center justify-center gap-2 text-[12px] text-[#6B6860]">
-                                <span>
-                                  {t("settings.micLabel")}: {activeLabel}
-                                </span>
-                                <button
-                                  type="button"
-                                  aria-expanded={advancedMicOpen}
-                                  onClick={() =>
-                                    setAdvancedMicOpen((prev) => !prev)
-                                  }
-                                  className="font-medium text-[#1F3A8A] underline hover:text-[#172D6B]"
-                                >
-                                  {advancedMicOpen ? "Hide advanced" : "Advanced"}
-                                </button>
-                              </div>
-
                               {deviceNotice && (
                                 <p className="mt-1.5 text-[12px] text-[#92400E]">
                                   {deviceNotice}
@@ -3196,32 +3359,28 @@ function KyrWorkspace() {
                                 <div className="mt-3 rounded-2xl bg-white p-3.5 text-left shadow-2xs ring-1 ring-slate-900/[0.06]">
                                   <div className="flex flex-wrap items-center gap-2">
                                       <label
+                                        id="handsfree-mic-label"
                                         htmlFor="handsfree-mic-select"
                                         className="text-[12px] font-semibold text-[#475569]"
                                       >
                                         {t("settings.micLabel")}
                                       </label>
-                                      <select
+                                      <Select
                                         id="handsfree-mic-select"
+                                        ariaLabel={t("settings.micLabel")}
+                                        ariaLabelledBy="handsfree-mic-label"
                                         value={manualMicOverrideId || ""}
-                                        onChange={(e) =>
-                                          handleSelectMic(e.target.value)
-                                        }
-                                        className="min-w-0 flex-1 rounded-full bg-[#FAFAF9] px-3 py-1.5 text-[12px] font-medium text-[#0F172A] ring-1 ring-slate-900/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                                      >
-                                        <option value="">
-                                          {t("results.statusAny")}
-                                        </option>
-                                      {scoredCandidates.map((c) => (
-                                        <option
-                                          key={c.deviceId}
-                                          value={c.deviceId}
-                                        >
-                                          {c.label}
-                                          {c.isSystemDefault ? " (Default)" : ""}
-                                        </option>
-                                      ))}
-                                    </select>
+                                        chevronClassName="h-3.5 w-3.5"
+                                        options={[
+                                          { value: "", label: t("results.statusAny") },
+                                          ...scoredCandidates.map((c) => ({
+                                            value: c.deviceId,
+                                            label: `${c.label}${c.isSystemDefault ? " (Default)" : ""}`,
+                                          })),
+                                        ]}
+                                        onChange={(val) => handleSelectMic(val)}
+                                        triggerClassName="min-w-0 flex-1 rounded-full bg-[#FAFAF9] px-3 py-1.5 text-[12px] font-medium text-[#0F172A] ring-1 ring-slate-900/10"
+                                      />
                                     <button
                                       type="button"
                                       onClick={() => void handleRunMicTest()}
@@ -3263,7 +3422,7 @@ function KyrWorkspace() {
                         })()}
 
                         {/* 3 Feature / Trust Pills */}
-                        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 max-md:no-scrollbar max-md:-mx-2 max-md:max-w-full max-md:flex-nowrap max-md:justify-start max-md:overflow-x-auto max-md:px-2 max-md:pb-1 max-md:snap-x">
                           <button
                             type="button"
                             aria-pressed={autoSpeak}
@@ -3603,10 +3762,10 @@ function KyrWorkspace() {
                                   transition={{ duration: 0.16 }}
                                   className="flex w-full justify-end"
                                 >
-                                  <div className="group ml-auto flex max-w-[85%] flex-col items-end gap-1">
+                                  <div className="group ml-auto flex max-w-[85%] flex-col items-end gap-1 md:max-w-[70%]">
                                     <div
                                       lang={languageCode}
-                                      className={`w-full rounded-2xl bg-[#E8EDF9] px-4 py-3 text-[16px] text-[#0F172A] shadow-2xs ${
+                                      className={`kyr-break-anywhere w-full rounded-2xl bg-[#E8EDF9] px-4 py-3 text-[16px] text-[#0F172A] shadow-2xs ${
                                         isIndic ? "indic-reading" : ""
                                       }`}
                                     >
@@ -3632,7 +3791,7 @@ function KyrWorkspace() {
                                         }
                                         aria-label={t("a11y.copyMessage")}
                                         title={t("chat.copy")}
-                                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#E7E4DD]/60 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+                                        className="kyr-tap-44-sm flex h-7 w-7 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#E7E4DD]/60 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] max-md:h-8 max-md:w-8"
                                       >
                                         {copiedId === msg.id ? (
                                           <Check
@@ -3655,7 +3814,7 @@ function KyrWorkspace() {
                                         }}
                                         aria-label={t("chat.edit")}
                                         title={t("chat.edit")}
-                                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#E7E4DD]/60 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-30"
+                                        className="kyr-tap-44-sm flex h-7 w-7 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#E7E4DD]/60 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-30 max-md:h-8 max-md:w-8"
                                       >
                                         <Pencil
                                           className="h-3.5 w-3.5"
@@ -3703,7 +3862,7 @@ function KyrWorkspace() {
                                             <a
                                               key={h.number}
                                               href={`tel:${h.number}`}
-                                              className="mr-2 inline-block underline"
+                                              className="mr-2 mt-1.5 inline-flex min-h-[44px] items-center rounded-full bg-white px-3 text-[13px] font-bold text-[#B42318] ring-1 ring-red-900/15 hover:bg-red-50"
                                             >
                                               {translate(
                                                 msg.replyLanguage || uiLanguage,
@@ -3897,6 +4056,16 @@ function KyrWorkspace() {
                                     </div>
                                   </div>
 
+                                  {/* Local Law Source Line (only when a local law file was used) */}
+                                  {msg.usedLocalLaw && !msg.isDemo && (
+                                    <p className="text-[12px] text-[#475569]">
+                                      {t("chat.localLawSource", {
+                                        title: msg.usedLocalLaw.title,
+                                        date: msg.usedLocalLaw.lastVerified,
+                                      })}
+                                    </p>
+                                  )}
+
                                   {/* Collapsed Sources */}
                                   <details className="rounded-2xl bg-white px-4 py-2.5 text-[14px] text-[#475569] shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
                                     <summary className="cursor-pointer font-semibold text-[#0F172A] focus-visible:outline-none">
@@ -3993,7 +4162,7 @@ function KyrWorkspace() {
                                       }
                                       aria-label={t("chat.copy")}
                                       title={t("chat.copy")}
-                                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#475569] shadow-2xs ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
+                                      className="kyr-tap-44-sm inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#475569] shadow-2xs ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] max-md:h-8 max-md:w-8"
                                     >
                                       {copiedId === msg.id ? (
                                         <Check
@@ -4023,7 +4192,7 @@ function KyrWorkspace() {
                                         }
                                         aria-label={t("chat.shareWhatsApp")}
                                         title={t("chat.shareWhatsApp")}
-                                        className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#475569] shadow-2xs ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
+                                        className="kyr-tap-44-sm inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#475569] shadow-2xs ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] max-md:h-8 max-md:w-8"
                                       >
                                         <Share2
                                           className="h-5 w-5"
@@ -4189,7 +4358,10 @@ function KyrWorkspace() {
 
               {activeTab === "privacy" && (
                 <div className="py-4">
-                  <PrivacyPanel onClearSession={executeClearData} />
+                  <PrivacyPanel
+                    onClearSession={executeClearData}
+                    countersEnabled={Boolean(health.countersEnabled)}
+                  />
                 </div>
               )}
 
@@ -4296,8 +4468,8 @@ function KyrWorkspace() {
           </div>
         )}
 
-        {/* Dev-only Hands-free Debug Overlay */}
-        {showDebugOverlay && handsFree.snapshot.enabled && (() => {
+        {/* Dev-only Hands-free & Latency Debug Overlay */}
+        {showDebugOverlay && (handsFree.snapshot.enabled || debugTimings.stopToSttMs !== null || debugTimings.sttToAnswerMs !== null || debugTimings.answerToFirstAudioMs !== null) && (() => {
           const defaultCand =
             scoredCandidates.find((c) => c.isSystemDefault) ??
             scoredCandidates[0] ??
@@ -4352,14 +4524,114 @@ function KyrWorkspace() {
                   err: {handsFree.snapshot.debug.lastError}
                 </div>
               )}
+              <div className="mt-1 border-t border-white/10 pt-1 text-[10px] text-emerald-300">
+                <div>
+                  stop-&gt;STT:{" "}
+                  {debugTimings.stopToSttMs !== null
+                    ? `${debugTimings.stopToSttMs}ms`
+                    : "—"}
+                </div>
+                <div>
+                  STT-&gt;answer:{" "}
+                  {debugTimings.sttToAnswerMs !== null
+                    ? `${debugTimings.sttToAnswerMs}ms`
+                    : "—"}
+                </div>
+                <div>
+                  answer-&gt;firstAudio:{" "}
+                  {debugTimings.answerToFirstAudioMs !== null
+                    ? `${debugTimings.answerToFirstAudioMs}ms`
+                    : "—"}
+                </div>
+                <div>overflow: {overflowCount}</div>
+              </div>
             </div>
           );
         })()}
 
+        {/* Phone-only More Options Sheet */}
+        {moreMenuOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 p-3 md:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("nav.settings")}
+            onClick={() => setMoreMenuOpen(false)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setMoreMenuOpen(false);
+            }}
+          >
+            <div
+              className="kyr-safe-bottom w-full max-w-sm space-y-2 rounded-2xl bg-white p-4 shadow-xl ring-1 ring-slate-900/10"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {wakeEngineTier !== null && wakeEngineTier !== "none" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleHandsFreeToggle();
+                    setMoreMenuOpen(false);
+                  }}
+                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[14px] font-medium text-[#0F172A]"
+                >
+                  <span>{t("chat.handsFreeShort")}</span>
+                  <span className="font-semibold text-[#1F3A8A]">
+                    {handsFree.snapshot.enabled ? "On" : "Off"}
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoSpeak((prev) => !prev);
+                  setMoreMenuOpen(false);
+                }}
+                className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[14px] font-medium text-[#0F172A]"
+              >
+                <span>{t("settings.spokenReplies")}</span>
+                <span className="font-semibold text-[#1F3A8A]">
+                  {autoSpeak ? "On" : "Off"}
+                </span>
+              </button>
+              {activeTopic === "records" &&
+                (loadedCase || messages.some((m) => m.kind === "case-card")) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHideCaseNames((v) => !v);
+                      setMoreMenuOpen(false);
+                    }}
+                    className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[14px] font-medium text-[#0F172A]"
+                  >
+                    <span>{t("records.hideNames")}</span>
+                    <span className="font-semibold text-[#1F3A8A]">
+                      {hideCaseNames ? "On" : "Off"}
+                    </span>
+                  </button>
+                )}
+              {!isStandalone && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    void promptInstall().then((opened) => {
+                      if (!opened) showToast(t("chat.pwaInstallHint"));
+                    });
+                  }}
+                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[14px] font-medium text-[#1F3A8A]"
+                >
+                  <span>{t("chat.pwaInstallApp")}</span>
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Toast */}
         <div
           aria-live="polite"
-          className="pointer-events-none fixed right-4 bottom-4 z-50"
+          className="kyr-safe-bottom pointer-events-none fixed right-4 bottom-24 z-50 max-w-[calc(100vw-2rem)]"
         >
           {toastMsg && (
             <div className="rounded-2xl bg-[#0F172A] px-4 py-2.5 text-[14px] font-medium text-white shadow-lg">
@@ -4381,7 +4653,9 @@ export default function HomePage() {
         </div>
       }
     >
-      <KyrWorkspace />
+      <ErrorBoundary>
+        <KyrWorkspace />
+      </ErrorBoundary>
     </Suspense>
   );
 }

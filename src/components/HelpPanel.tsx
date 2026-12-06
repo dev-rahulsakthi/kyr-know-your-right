@@ -77,7 +77,7 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
                   type="button"
                   onClick={() => void handleCopy(item.number)}
                   aria-label={`${t("help.copyNumber")}: ${item.number}`}
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[14px] font-semibold text-[#475569] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[14px] font-semibold text-[#475569] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
                 >
                   <Copy className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                   <span>{t("chat.copy")}</span>
@@ -93,7 +93,7 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
             href="https://nalsa.gov.in"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 font-semibold text-[#1F3A8A] hover:underline"
+            className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-[#1F3A8A] hover:underline"
           >
             <span>NALSA</span>
             <ExternalLink

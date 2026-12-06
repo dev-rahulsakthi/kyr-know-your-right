@@ -15,6 +15,13 @@
   --accent-soft: #e8edf9;
   --danger-fg: #b42318;
   --danger-bg: #fdecea;
+  --kyr-vvh: 100vh;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --kyr-vvh: 100dvh;
+  }
 }
 
 html {
@@ -41,6 +48,16 @@ body {
 .kyr-h-screen {
   min-height: 100vh;
   min-height: 100dvh;
+}
+
+.kyr-shell-height {
+  min-height: 100vh;
+  min-height: var(--kyr-vvh);
+}
+
+.kyr-orb-size {
+  width: 96px;
+  height: 96px;
 }
 
 .kyr-scroll-region {
@@ -82,6 +99,69 @@ body {
   display: none;
 }
 
+/* Mobile-only (< 768px) adaptations — desktop rules remain untouched */
+@media (max-width: 767px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1rem);
+  }
+
+  .kyr-safe-top {
+    padding-top: max(0.25rem, env(safe-area-inset-top));
+  }
+
+  .kyr-safe-bottom {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  .kyr-orb-size {
+    width: 84px;
+    height: 84px;
+  }
+
+  .kyr-tap-44 {
+    position: relative;
+  }
+  .kyr-tap-44::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+  }
+
+  .kyr-tap-44-sm {
+    position: relative;
+  }
+  .kyr-tap-44-sm::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+
+  .kyr-break-anywhere {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
+/* Landscape phone compaction */
+@media (max-height: 500px) and (orientation: landscape) {
+  .kyr-landscape-compact-header {
+    min-height: 44px !important;
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+  .kyr-orb-size {
+    width: 72px;
+    height: 72px;
+  }
+}
+
 @keyframes kyr-wave {
   0%,
   100% {
@@ -97,15 +177,32 @@ body {
   transform-origin: center;
 }
 
+@keyframes kyr-wave-idle {
+  0%,
+  100% {
+    transform: scaleY(0.72);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.kyr-wave-idle {
+  animation: kyr-wave-idle 2.6s ease-in-out infinite;
+  transform-origin: center;
+}
+
 @keyframes kyr-calm-breathe {
   0%,
   100% {
-    transform: scale(1);
-    opacity: 0.38;
+    transform: scale(1.18);
+    opacity: 0.35;
   }
   50% {
-    transform: scale(1.16);
-    opacity: 0.14;
+    transform: scale(1.42);
+    opacity: 0.08;
   }
 }
 
@@ -115,6 +212,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .kyr-wave-bar,
+  .kyr-wave-idle,
   .kyr-calm-idle,
   .animate-pulse {
     animation: none;

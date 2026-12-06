@@ -12,9 +12,13 @@ import {
 
 interface PrivacyPanelProps {
   onClearSession?: () => void;
+  countersEnabled?: boolean;
 }
 
-export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
+export default function PrivacyPanel({
+  onClearSession,
+  countersEnabled = false,
+}: PrivacyPanelProps) {
   const { t, uiLanguage } = useLanguage();
   const isDraft =
     LEGAL_REVIEW_STATUS === "draft" || TRANSLATION_REVIEW_STATUS === "draft";
@@ -71,7 +75,34 @@ export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
             <h3 className="mb-2 text-[16px] font-semibold text-[#0F172A]">
               {t("privacy.dataFlowTitle")}
             </h3>
-            <div className="overflow-x-auto rounded-xl border border-[#E7E4DD]">
+            {/* Stacked cards below 640px (sm) */}
+            <div className="space-y-3 md:hidden">
+              {dataFlowRows.map((row) => (
+                <div
+                  key={row.service}
+                  className="rounded-xl border border-[#E7E4DD] bg-[#FAFAF9] p-3.5 text-[13px]"
+                >
+                  <div className="font-semibold text-[#0F172A]">
+                    {row.service}
+                  </div>
+                  <div className="mt-1.5">
+                    <span className="font-semibold text-[#475569]">
+                      {t("privacy.colReceives")}:{" "}
+                    </span>
+                    <span>{row.receives}</span>
+                  </div>
+                  <div className="mt-1">
+                    <span className="font-semibold text-[#475569]">
+                      {t("privacy.colWhy")}:{" "}
+                    </span>
+                    <span>{row.why}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Table from md (768px) up */}
+            <div className="hidden overflow-x-auto rounded-xl border border-[#E7E4DD] md:block">
               <table className="w-full text-left text-[13px]">
                 <thead className="bg-[#FAFAF9] text-[#0F172A]">
                   <tr>
@@ -114,6 +145,9 @@ export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
                 {t("privacy.localPrefsBody")}
               </p>
               <p className="mt-1.5 text-[14px]">
+                {t("privacy.offlineCacheNote")}
+              </p>
+              <p className="mt-1.5 text-[14px]">
                 <a
                   href="https://ecourtsindia.com/privacy"
                   target="_blank"
@@ -128,6 +162,13 @@ export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
           </div>
 
           <p className="text-[12px] text-[#6B6860]">
+            {t("privacy.countersStatusLabel")}:{" "}
+            {countersEnabled
+              ? t("privacy.countersStatusOn")
+              : t("privacy.countersStatusOff")}
+          </p>
+
+          <p className="text-[12px] text-[#6B6860]">
             {t("privacy.lastReviewedLabel", { date: PRIVACY_LAST_REVIEWED })}
           </p>
         </div>
@@ -137,7 +178,7 @@ export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
             <button
               type="button"
               onClick={onClearSession}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#FAFAF9] px-4 text-[14px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#FDECEA] hover:text-[#B42318] hover:ring-red-900/15"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#FAFAF9] px-4 text-[14px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#FDECEA] hover:text-[#B42318] hover:ring-red-900/15"
             >
               <Trash2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
               <span>{t("privacy.clearSessionBtn")}</span>

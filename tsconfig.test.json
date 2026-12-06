@@ -16,6 +16,13 @@
     "tests/small-improvements.test.ts",
     "tests/voice-language.test.ts",
     "tests/stop-speaking.test.ts",
-    "tests/wake-reliability.test.ts"
+    "tests/wake-reliability.test.ts",
+    "tests/reliability.test.ts",
+    "tests/knowledge.test.ts",
+    "tests/accuracy.test.ts",
+    "tests/voice-quality.test.ts",
+    "tests/pwa.test.ts",
+    "tests/counters.test.ts",
+    "tests/search-match.test.ts"
   ]
 }

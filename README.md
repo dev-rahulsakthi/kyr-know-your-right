@@ -42,7 +42,19 @@ Users can also look up a real **CNR (Case Number Record)** or search public Dist
 
 ## Architecture
 
-See [docs/architecture.md](docs/architecture.md) for the full one-page data-flow diagram and [docs/security-notes.md](docs/security-notes.md) for security controls and known gaps. Additional docs: [docs/accessibility.md](docs/accessibility.md), [docs/cost-per-conversation.md](docs/cost-per-conversation.md), [docs/deploy.md](docs/deploy.md), and [docs/demo-day-checklist.md](docs/demo-day-checklist.md).
+See [docs/architecture.md](docs/architecture.md) for the full one-page data-flow diagram and [docs/security-notes.md](docs/security-notes.md) for security controls and known gaps. Additional docs: [docs/accessibility.md](docs/accessibility.md), [docs/cost-per-conversation.md](docs/cost-per-conversation.md), [docs/deploy.md](docs/deploy.md), [docs/voice-setup.md](docs/voice-setup.md), and [docs/demo-day-checklist.md](docs/demo-day-checklist.md).
+
+## Offline Shell (PWA)
+
+KYR can be installed as a Progressive Web App (`public/manifest.webmanifest` + `public/sw.js`). The service worker caches only KYR's own static app pages and `/offline.html` (which displays verified free legal aid and emergency helplines). It never caches `/api/` responses, questions, audio, or case numbers.
+
+## Opt-in Aggregate Usage Counters
+
+By default, KYR records zero analytics. For pilot deployments, operators can opt in by setting `KYR_COUNTERS=on` and a bearer token `KYR_STATS_TOKEN` (plus optional `KYR_COUNTERS_DIR`). Only anonymous daily event totals (`chat_turn`, `chat_demo`, `chat_emergency`, `stt_request`, `tts_request`, `case_lookup`, `records_search`, `local_law_hit`, `ai_fallback`, `error_5xx`) are counted in memory and flushed at most once per minute — no IPs, User-Agents, cookies, questions, names, or CNRs are ever stored. `GET /api/stats` requires `Authorization: Bearer <KYR_STATS_TOKEN>` (returning `404` when `KYR_STATS_TOKEN` is unset) and suppresses buckets under 5 when the day's total is under 20.
+
+## Responsive & Accessibility Tests
+
+Run `npm run test:responsive` locally (outside a restricted sandbox) to verify viewports from `320x568` to `2560x1440`, landscape phones (`844x390`), 200% zoom, keyboard-on-screen (`390x400`), all 5 languages, and `>= 44x44px` touch targets across Chromium, Firefox, and WebKit (kept separate from `npm run verify` due to multi-browser runtime).
 
 - **Frontend**: Next.js 15 (App Router), TypeScript, Tailwind CSS (mobile-first, large fonts, high contrast).
   - Client-side `AudioContext` + WAV encoder converts microphone audio to 16 kHz mono WAV (max 29s) before sending to `/api/stt`.

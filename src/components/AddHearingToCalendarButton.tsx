@@ -61,14 +61,14 @@ export default function AddHearingToCalendarButton({
       <button
         type="button"
         onClick={handleDownload}
-        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25 transition-colors hover:bg-[#E8EDF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25 transition-colors hover:bg-[#E8EDF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
       >
         <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{t("caseStatus.addToCalendar")}</span>
       </button>
 
       {cnr && cnr !== "WITHHELD" && cnr.length >= 4 && (
-        <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 text-[12px] text-[#475569]">
+        <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-[12px] text-[#475569]">
           <input
             type="checkbox"
             checked={includeLast4}

@@ -286,11 +286,10 @@ export default function CaseStatusPanel({
                 aria-label={
                   listeningCnr ? t("chat.stopRecording") : t("chat.startVoice")
                 }
-                className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 ${
-                  listeningCnr
+                className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 ${listeningCnr
                     ? "border-[#B42318] bg-[#FDECEA] text-[#B42318]"
                     : "border-[#E7E4DD] bg-[#FBFAF7] text-[#1F3A8A] hover:bg-[#E8EDF9]"
-                }`}
+                  }`}
               >
                 {listeningCnr ? (
                   <Square className="h-5 w-5" strokeWidth={1.75} />
@@ -329,7 +328,7 @@ export default function CaseStatusPanel({
             <button
               type="button"
               onClick={() => void lookupCnr(cnrInput)}
-              className="flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-[8px] border border-[#B42318] bg-white px-3 text-[14px] font-semibold text-[#B42318] hover:bg-[#FDECEA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+              className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[8px] border border-[#B42318] bg-white px-3 text-[14px] font-semibold text-[#B42318] hover:bg-[#FDECEA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
             >
               <RefreshCw className="h-5 w-5" strokeWidth={1.75} />
               <span>{t("chat.retry")}</span>
@@ -351,11 +350,10 @@ export default function CaseStatusPanel({
                   {loadedCase.cnr}
                 </h3>
                 <span
-                  className={`rounded-full px-3 py-0.5 text-[14px] font-semibold ${
-                    loadedCase.is_disposed
+                  className={`rounded-full px-3 py-0.5 text-[14px] font-semibold ${loadedCase.is_disposed
                       ? "border border-[#E7E4DD] bg-[#FBFAF7] text-[#6B6860]"
                       : "bg-[#E8EDF9] text-[#1F3A8A]"
-                  }`}
+                    }`}
                 >
                   {formatStatusLabel(loadedCase.status)}
                 </span>
@@ -462,8 +460,8 @@ export default function CaseStatusPanel({
                     <div className="text-[14px] font-semibold tabular-nums text-[#6B6860]">
                       {h.date
                         ? formatHumanDate(h.date, uiLanguage, {
-                            includeRelative: false,
-                          })
+                          includeRelative: false,
+                        })
                         : t("caseCard.notRecorded")}
                     </div>
                     <div className="text-[14px] font-medium text-[#1B1A17]">

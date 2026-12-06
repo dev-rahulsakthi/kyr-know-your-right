@@ -332,7 +332,7 @@ export default function CaseDetailsCard({
             type="button"
             onClick={onToggleCollapse}
             aria-expanded="true"
-            className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full bg-[#FAFAF9] px-3 text-[12px] font-semibold text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full bg-[#FAFAF9] px-3 text-[12px] font-semibold text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
           >
             <span>{t("caseCard.collapse")}</span>
             <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -385,7 +385,7 @@ export default function CaseDetailsCard({
       </div>
 
       {/* 3. Key facts grid */}
-      <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-xl bg-[#FAFAF9] p-3 ring-1 ring-slate-900/[0.05]">
           <p className="text-[12px] font-medium text-[#6B6860]">
             {t("caseCard.filed")}
@@ -444,7 +444,7 @@ export default function CaseDetailsCard({
                 type="button"
                 disabled={refreshing}
                 onClick={() => setConfirmRefresh(true)}
-                className="inline-flex min-h-[30px] items-center gap-1 rounded-full bg-white px-2.5 text-[12px] font-semibold text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25 hover:bg-[#E8EDF9]"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-white px-3 text-[12px] font-semibold text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25 hover:bg-[#E8EDF9]"
               >
                 <RefreshCw className="h-3 w-3" aria-hidden="true" />
                 <span>{t("caseCard.refreshBtn")}</span>
@@ -841,7 +841,7 @@ export default function CaseDetailsCard({
           <button
             type="button"
             onClick={onListenExplanation}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
           >
             <Volume2 className="h-4 w-4" aria-hidden="true" />
             <span>{t("records.listenBtn")}</span>
@@ -852,7 +852,7 @@ export default function CaseDetailsCard({
           type="button"
           disabled={disableCopySummary}
           onClick={() => void handleCopySummary()}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] disabled:cursor-not-allowed disabled:opacity-45"
         >
           {copiedSummary ? (
             <Check className="h-4 w-4 text-[#1F3A8A]" aria-hidden="true" />
@@ -870,7 +870,7 @@ export default function CaseDetailsCard({
           type="button"
           disabled={refreshing}
           onClick={() => setConfirmRefresh(true)}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#1F3A8A] ring-1 ring-[#1F3A8A]/20 hover:bg-[#E8EDF9] disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#1F3A8A] ring-1 ring-[#1F3A8A]/20 hover:bg-[#E8EDF9] disabled:opacity-50"
         >
           <RefreshCw
             className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}

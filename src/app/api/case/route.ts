@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { EcourtsApiError, fetchCaseByCnr, refreshCaseByCnr } from "@/lib/ecourts";
+import { recordCounterEvent } from "@/lib/counters";
 
 export async function GET(req: NextRequest) {
   if (!process.env.ECOURTS_API_KEY?.trim()) {
@@ -32,6 +33,7 @@ export async function GET(req: NextRequest) {
       includeProvisions,
       bypassCache,
     });
+    recordCounterEvent("case_lookup");
     return NextResponse.json({ case: normalizedCase });
   } catch (err) {
     if (err instanceof EcourtsApiError) {

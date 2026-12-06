@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LanguageCode } from "@/lib/types";
 import { CONFIRMED_BULBUL_V3_SPEAKER_SET } from "@/lib/voices";
+import { HttpClientError, outboundFetch } from "@/lib/http";
+import { recordCounterEvent } from "@/lib/counters";
 
 const SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech";
 const MAX_CHARS = 2500;
@@ -88,7 +90,7 @@ export async function POST(req: NextRequest) {
     const audios: string[] = [];
 
     for (const chunk of chunks) {
-      const response = await fetch(SARVAM_TTS_URL, {
+      const response = await outboundFetch(SARVAM_TTS_URL, {
         method: "POST",
         headers: {
           "api-subscription-key": apiKey,
@@ -101,6 +103,7 @@ export async function POST(req: NextRequest) {
           speaker,
           pace,
         }),
+        timeoutMs: 20_000,
       });
 
       if (!response.ok) {
@@ -126,10 +129,21 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    recordCounterEvent("tts_request");
     return NextResponse.json({ audios });
-  } catch {
+  } catch (err) {
+    recordCounterEvent("error_5xx");
+    if (err instanceof HttpClientError) {
+      return NextResponse.json(
+        {
+          error: "Sarvam TTS is temporarily unavailable. Falling back to device speech.",
+          fallback: true,
+        },
+        { status: err.status }
+      );
+    }
     return NextResponse.json(
-      { error: "Could not generate speech. Please try again." },
+      { error: "Could not generate speech. Please try again.", fallback: true },
       { status: 500 }
     );
   }

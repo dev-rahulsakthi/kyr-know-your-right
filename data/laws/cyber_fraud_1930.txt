@@ -1,0 +1,21 @@
+Title: Cyber Fraud & National Cyber Crime Reporting
+Source-URL: https://cybercrime.gov.in
+Last-Verified: 2026-12-06
+Review-Status: draft_unreviewed
+Tags: cyber, fraud, upi, scam, online, 1930, bank, hacking, phishing
+
+CYBER FRAUD & ONLINE CRIME REPORTING (INDIA)
+
+Official Channels (Ministry of Home Affairs / I4C):
+1. Immediate Financial Fraud Helpline: 1930
+   - 24/7 toll-free national helpline for unauthorized UPI, card, or net-banking transactions.
+   - Quick reporting logs the incident in the Citizen Financial Cyber Fraud Reporting and Management System (CFCFRMS) to alert banks and wallets to freeze the transaction trail.
+2. Official Portal: cybercrime.gov.in
+   - File a formal online complaint for financial fraud, identity theft, hacking, phishing, or online harassment.
+   - Save the Acknowledgement / Complaint Number to track status.
+
+What to keep ready & immediate steps:
+- Call 1930 immediately if money was debited.
+- Contact your bank to block compromised cards, UPI IDs, or net banking, and submit a written complaint at your branch.
+- Keep Transaction ID / UTR / UPI reference number, exact date, time, amount, and screenshots.
+- For free legal aid, call NALSA at 15100.

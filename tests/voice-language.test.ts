@@ -123,8 +123,8 @@ test("STT route maps Sarvam response to { transcript, detectedLanguage, language
   assert.equal(hi.json.languageProbability, 0.92);
 
   const unsupported = await callSttWithMockFetch("unknown", {
-    transcript: "ગુજરાતી",
-    language_code: "gu-IN",
+    transcript: "മലയാളം",
+    language_code: "ml-IN",
     language_probability: 0.95,
   });
   assert.equal(unsupported.status, 200);

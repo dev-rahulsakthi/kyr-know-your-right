@@ -102,6 +102,12 @@ export interface TranslationCatalog {
     micStateStopped: string;
     stop: string;
     stopSpeaking: string;
+    tenSecondsLeft: string;
+    recordingLimitReached: string;
+    pwaUpdateAvailable: string;
+    pwaReload: string;
+    pwaInstallApp: string;
+    pwaInstallHint: string;
     stoppedAnnouncement: string;
     waitingForWake: string;
     wakeHeard: string;
@@ -110,6 +116,7 @@ export interface TranslationCatalog {
     switchAppLangPrompt: string;
     switchBtn: string;
     dismissSwitch: string;
+    localLawSource: string;
     replyingIn: string;
     langNames: Record<LanguageCode, string>;
   };
@@ -352,6 +359,10 @@ export interface TranslationCatalog {
     listenForWake: string;
     handsFreeExplain: string;
     handsFreeUnavailable: string;
+    handsFreeEngineLabel: string;
+    enginePicovoice: string;
+    engineBrowser: string;
+    engineUnavailable: string;
     micSection: string;
     micLabel: string;
     micTestBtn: string;
@@ -416,12 +427,16 @@ export interface TranslationCatalog {
     googleSpeechWhy: string;
     localPrefsTitle: string;
     localPrefsBody: string;
+    offlineCacheNote: string;
     aboutTitle: string;
     aboutBody: string;
     draftNotice: string;
     architectureLink: string;
     securityLink: string;
     clearSessionBtn: string;
+    countersStatusLabel: string;
+    countersStatusOn: string;
+    countersStatusOff: string;
   };
   notFound: {
     code: string;
@@ -450,6 +465,15 @@ export interface TranslationCatalog {
     CHAT_BUSY: string;
     CHAT_NETWORK: string;
     GENERIC: string;
+    STT_UNAVAILABLE: string;
+    TTS_FALLBACK: string;
+    AI_UNAVAILABLE: string;
+    ECOURTS_CHECK_OFFICIAL: string;
+    SERVICE_DOWN_NOTICE: string;
+    TRY_AGAIN: string;
+    ERROR_BOUNDARY_TITLE: string;
+    ERROR_BOUNDARY_BODY: string;
+    RELOAD_PAGE: string;
   };
   toasts: {
     copied: string;
@@ -518,5 +542,18 @@ export interface TranslationCatalog {
       generic_hearing: { title: string; items: string[] };
     };
     topics: Record<TopicId, { title: string; items: string[] }>;
+  };
+  dropdown: {
+    searchStates: string;
+    searchDistricts: string;
+    searchCaseTypes: string;
+    searchPlaceholder: string;
+    clearSearch: string;
+    noMatches: string;
+    noMatchesHint: string;
+    loading: string;
+    chooseStateFirst: string;
+    resultsCount: string;
+    close: string;
   };
 }

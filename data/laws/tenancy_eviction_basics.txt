@@ -1,0 +1,26 @@
+Title: Tenancy and Eviction Basics (Varies by State)
+Source-URL: https://mohua.gov.in
+Last-Verified: 2026-12-06
+Review-Status: draft_unreviewed
+Tags: rent, tenant, landlord, eviction, deposit, house, lease, notice
+
+TENANCY AND EVICTION BASICS (INDIA)
+
+Important note:
+- Rent and tenancy laws in India vary by state. Check your state's Rent Control Act or whether your state has adopted the Model Tenancy Act, 2021.
+
+Key provisions under the Model Tenancy Act, 2021 (where adopted by the state):
+1. Security Deposit (Chapter III, Clause 11):
+   - Residential: capped at a maximum of 2 months' rent.
+   - Commercial: capped at a maximum of 6 months' rent.
+   - Refund: Clause 11(2) provides for refund on the day vacant possession is handed over, subject to deductions for unpaid rent or utility bills.
+2. Grounds for Eviction (Chapter V):
+   - Non-payment of rent for more than 2 consecutive months after notice.
+   - Misuse of premises despite written notice to stop.
+   - Unauthorized subletting or structural damage without written consent.
+3. Authorities:
+   - Rent Authority, Rent Court, and Rent Tribunal (where the Act is notified by the state).
+
+General steps people usually take:
+- Keep a written rent agreement, rent receipts, and bank/UPI transfer proof.
+- For free legal help, call NALSA at 15100.

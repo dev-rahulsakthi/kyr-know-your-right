@@ -116,12 +116,23 @@ export function pickBrowserVoice(
   }
 
   const langPrefix = languageCode.split("-")[0].toLowerCase();
-  const langVoices = voices.filter(
-    (v) =>
-      v.lang.toLowerCase() === languageCode.toLowerCase() ||
-      v.lang.toLowerCase().startsWith(`${langPrefix}-`) ||
-      v.lang.toLowerCase() === langPrefix
-  );
+  const exactLang = languageCode.toLowerCase();
+  const langVoices = voices
+    .filter(
+      (v) =>
+        v.lang.toLowerCase() === exactLang ||
+        v.lang.toLowerCase().startsWith(`${langPrefix}-`) ||
+        v.lang.toLowerCase() === langPrefix
+    )
+    .sort((a, b) => {
+      const aExact = a.lang.toLowerCase() === exactLang ? 0 : 1;
+      const bExact = b.lang.toLowerCase() === exactLang ? 0 : 1;
+      if (aExact !== bExact) return aExact - bExact;
+      const aLocal = a.localService ? 0 : 1;
+      const bLocal = b.localService ? 0 : 1;
+      if (aLocal !== bLocal) return aLocal - bLocal;
+      return a.name.localeCompare(b.name);
+    });
 
   if (langVoices.length === 0) {
     return { voice: undefined, hasLanguageVoice: false, genderMatched: false };

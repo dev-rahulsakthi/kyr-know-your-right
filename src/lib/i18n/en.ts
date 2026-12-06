@@ -150,6 +150,12 @@ export const enCatalog: TranslationCatalog = {
     micStateStopped: "Stopped listening.",
     stop: "Stop",
     stopSpeaking: "Stop speaking",
+    tenSecondsLeft: "10 seconds left",
+    recordingLimitReached: "I stopped at 30 seconds. You can tap the mic and continue.",
+    pwaUpdateAvailable: "Update available",
+    pwaReload: "Reload",
+    pwaInstallApp: "Install app",
+    pwaInstallHint: "Use your browser's Install icon in the address bar or menu to install KYR.",
     stoppedAnnouncement: "Stopped",
     waitingForWake: "Waiting for 'Hey Kural'",
     wakeHeard: "Hey Kural heard",
@@ -158,6 +164,8 @@ export const enCatalog: TranslationCatalog = {
     switchAppLangPrompt: "Switch app language to {language}?",
     switchBtn: "Switch",
     dismissSwitch: "Dismiss",
+    localLawSource:
+      "Source: {title}, last verified: {date} (draft, not yet reviewed by a lawyer)",
     replyingIn: "Replying in {language}",
     langNames: {
       "en-IN": "English",
@@ -440,6 +448,10 @@ export const enCatalog: TranslationCatalog = {
     handsFreeExplain:
       "KYR listens for 'Hey Kural' while this tab is open. In Chrome, the browser may send this audio to Google's speech service to detect the phrase. KYR does not store audio.",
     handsFreeUnavailable: "Not available in this browser",
+    handsFreeEngineLabel: "Hands-free engine",
+    enginePicovoice: "on-device (Picovoice)",
+    engineBrowser: "browser (Chrome speech service)",
+    engineUnavailable: "not available",
     micSection: "Microphone",
     micLabel: "Select microphone",
     micTestBtn: "Test microphone",
@@ -506,6 +518,8 @@ export const enCatalog: TranslationCatalog = {
     googleSpeechReceives: "Wake-phrase audio in Chrome hands-free mode",
     googleSpeechWhy: "To detect 'Hey Kural'",
     localPrefsTitle: "Only language and voice settings are saved",
+    offlineCacheNote:
+      "This app saves only its own pages on your device so it loads faster and shows emergency helplines offline. Questions, audio, and case numbers are never cached.",
     localPrefsBody:
       "Your browser stores only your language and voice preferences on this device. No tracking cookies or analytics are used.",
     aboutTitle: "About KYR (Know Your Right)",
@@ -516,6 +530,9 @@ export const enCatalog: TranslationCatalog = {
     architectureLink: "Architecture overview",
     securityLink: "Security notes",
     clearSessionBtn: "Clear my data",
+    countersStatusLabel: "Anonymous daily pilot counters",
+    countersStatusOn: "On (daily event totals only, no personal data)",
+    countersStatusOff: "Off on this server",
   },
   notFound: {
     code: "404",
@@ -557,6 +574,17 @@ export const enCatalog: TranslationCatalog = {
     CHAT_BUSY: "The AI service is busy right now. Try again in a moment.",
     CHAT_NETWORK: "Network error. Check your connection and try again.",
     GENERIC: "Something went wrong. Please try again.",
+    STT_UNAVAILABLE: "Voice recognition is unavailable, you can type instead",
+    TTS_FALLBACK: "Using device voice because Sarvam voice is unavailable",
+    AI_UNAVAILABLE:
+      "AI service is temporarily unavailable. For free legal aid call NALSA 15100 or emergency 112.",
+    ECOURTS_CHECK_OFFICIAL: "Please check ecourts.gov.in",
+    SERVICE_DOWN_NOTICE: "A service is temporarily unavailable.",
+    TRY_AGAIN: "Try again",
+    ERROR_BOUNDARY_TITLE: "Something went wrong",
+    ERROR_BOUNDARY_BODY:
+      "Your typed text is safe. You can reload the page or call a helpline below.",
+    RELOAD_PAGE: "Reload page",
   },
   toasts: {
     copied: "Copied",
@@ -767,5 +795,18 @@ export const enCatalog: TranslationCatalog = {
         ],
       },
     },
+  },
+  dropdown: {
+    searchStates: "Search states",
+    searchDistricts: "Search districts",
+    searchCaseTypes: "Search case types",
+    searchPlaceholder: "Search...",
+    clearSearch: "Clear search",
+    noMatches: "No matches",
+    noMatchesHint: "Clear your search to see all options.",
+    loading: "Loading...",
+    chooseStateFirst: "Choose a state first",
+    resultsCount: "{count} results",
+    close: "Close",
   },
 };

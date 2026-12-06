@@ -150,6 +150,12 @@ export const bnCatalog: TranslationCatalog = {
     micStateStopped: "শোনা বন্ধ হয়েছে।",
     stop: "থামান",
     stopSpeaking: "বলা থামান",
+    tenSecondsLeft: "10 সেকেন্ড বাকি",
+    recordingLimitReached: "30 সেকেন্ডে থামানো হয়েছে। আপনি মাইক চেপে আবার বলতে পারেন।",
+    pwaUpdateAvailable: "নতুন আপডেট উপলব্ধ",
+    pwaReload: "রিলোড করুন",
+    pwaInstallApp: "অ্যাপ ইনস্টল করুন",
+    pwaInstallHint: "KYR ইনস্টল করতে আপনার ব্রাউজারের অ্যাড্রেস বার বা মেনুতে ইনস্টল আইকন ব্যবহার করুন।",
     stoppedAnnouncement: "থামানো হয়েছে",
     waitingForWake: "'Hey Kural'-এর জন্য অপেক্ষা করা হচ্ছে",
     wakeHeard: "Hey Kural শোনা গেছে",
@@ -158,6 +164,8 @@ export const bnCatalog: TranslationCatalog = {
     switchAppLangPrompt: "অ্যাপের ভাষা {language}-এ পরিবর্তন করবেন?",
     switchBtn: "পরিবর্তন করুন",
     dismissSwitch: "বাদ দিন",
+    localLawSource:
+      "উৎস: {title}, সর্বশেষ যাচাই: {date} (খসড়া, এখনও আইনজীবী দ্বারা পর্যালোচিত নয়)",
     replyingIn: "{language} ভাষায় উত্তর দেওয়া হচ্ছে",
     langNames: {
       "en-IN": "ইংরেজি",
@@ -439,6 +447,10 @@ export const bnCatalog: TranslationCatalog = {
     handsFreeExplain:
       "এই ট্যাব খোলা থাকলে KYR 'Hey Kural' শোনে। Chrome-এ এই অডিও Google-এর স্পিচ সার্ভিসে পাঠানো হতে পারে। KYR অডিও সংরক্ষণ করে না।",
     handsFreeUnavailable: "এই ব্রাউজারে উপলব্ধ নয়",
+    handsFreeEngineLabel: "হ্যান্ডস-ফ্রি ইঞ্জিন",
+    enginePicovoice: "অন-ডিভাইস (পিকোভয়েস)",
+    engineBrowser: "ব্রাউজার (ক্রোম স্পিচ পরিষেবা)",
+    engineUnavailable: "উপলব্ধ নয়",
     micSection: "মাইক্রোফোন",
     micLabel: "মাইক্রোফোন বেছে নিন",
     micTestBtn: "মাইক্রোফোন পরীক্ষা করুন",
@@ -505,6 +517,8 @@ export const bnCatalog: TranslationCatalog = {
     googleSpeechReceives: "Chrome হ্যান্ডস-ফ্রি মোডে ডাক-শব্দের অডিও",
     googleSpeechWhy: "'Hey Kural' চিনতে",
     localPrefsTitle: "শুধুমাত্র ভাষা ও কণ্ঠের সেটিংস সংরক্ষিত হয়",
+    offlineCacheNote:
+      "অফলাইনে হেল্পলাইন দেখাতে এই অ্যাপ কেবল নিজের পাতাগুলো ডিভাইসে সংরক্ষণ করে। প্রশ্ন, অডিও বা মামলার নম্বর কখনো সংরক্ষিত হয় না।",
     localPrefsBody:
       "আপনার ব্রাউজার এই ডিভাইসে শুধুমাত্র আপনার ভাষা ও কণ্ঠের পছন্দ রাখে। কোনো ট্র্যাকিং কুকি বা অ্যানালিটিক্স ব্যবহার করা হয় না।",
     aboutTitle: "KYR (আপনার অধিকার জানুন) সম্পর্কে",
@@ -513,6 +527,9 @@ export const bnCatalog: TranslationCatalog = {
     draftNotice:
       "আইনি ভাষা ও অনুবাদ বিশেষজ্ঞ পর্যালোচনার জন্য অপেক্ষমাণ খসড়া। সর্বদা আইনজীবী বা NALSA 15100-এর সাথে নিশ্চিত করুন।",
     clearSessionBtn: "আমার ডেটা মুছুন",
+    countersStatusLabel: "বেনামী দৈনিক পাইলট কাউন্টার",
+    countersStatusOn: "চালু (শুধুমাত্র দৈনিক মোট সংখ্যা, কোনো ব্যক্তিগত তথ্য নয়)",
+    countersStatusOff: "এই সার্ভারে বন্ধ",
     architectureLink: "আর্কিটেকচার সংক্ষিপ্তসার",
     securityLink: "নিরাপত্তা নোট",
   },
@@ -554,6 +571,17 @@ export const bnCatalog: TranslationCatalog = {
     CHAT_BUSY: "AI পরিষেবা এখন ব্যস্ত। কিছুক্ষণ পর আবার চেষ্টা করুন।",
     CHAT_NETWORK: "নেটওয়ার্ক ত্রুটি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
     GENERIC: "কিছু ভুল হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
+    STT_UNAVAILABLE: "ভয়েস শনাক্তকরণ উপলব্ধ নয়, আপনি টাইপ করতে পারেন",
+    TTS_FALLBACK: "Sarvam ভয়েস উপলব্ধ নয়, ডিভাইসের ভয়েস ব্যবহার করা হচ্ছে",
+    AI_UNAVAILABLE:
+      "এআই পরিষেবা সাময়িকভাবে উপলব্ধ নয়। বিনামূল্যে আইনি সহায়তার জন্য NALSA 15100 বা জরুরি 112-এ কল করুন।",
+    ECOURTS_CHECK_OFFICIAL: "অনুগ্রহ করে অফিসিয়াল eCourts সাইট দেখুন",
+    SERVICE_DOWN_NOTICE: "একটি পরিষেবা সাময়িকভাবে উপলব্ধ নয়।",
+    TRY_AGAIN: "আবার চেষ্টা করুন",
+    ERROR_BOUNDARY_TITLE: "কিছু ভুল হয়েছে",
+    ERROR_BOUNDARY_BODY:
+      "আপনার টাইপ করা লেখা নিরাপদ আছে। আপনি পেজটি রিলোড করতে পারেন বা নিচের হেল্পলাইনে কল করতে পারেন।",
+    RELOAD_PAGE: "পেজ রিলোড করুন",
   },
   toasts: {
     copied: "কপি হয়েছে",
@@ -752,5 +780,18 @@ export const bnCatalog: TranslationCatalog = {
         ],
       },
     },
+  },
+  dropdown: {
+    searchStates: "রাজ্য খুঁজুন",
+    searchDistricts: "জেলা খুঁজুন",
+    searchCaseTypes: "মামলার ধরন খুঁজুন",
+    searchPlaceholder: "খুঁজুন...",
+    clearSearch: "অনুসন্ধান মুছুন",
+    noMatches: "কোনো মিল পাওয়া যায়নি",
+    noMatchesHint: "সব বিকল্প দেখতে অনুসন্ধান মুছুন।",
+    loading: "লোড হচ্ছে...",
+    chooseStateFirst: "প্রথমে রাজ্য বেছে নিন",
+    resultsCount: "{count}টি ফলাফল",
+    close: "বন্ধ করুন",
   },
 };

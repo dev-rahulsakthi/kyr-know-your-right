@@ -5,6 +5,7 @@ import {
   clearRecordsSearchCache,
   searchRecordsV2All,
 } from "@/lib/records-search";
+import { recordCounterEvent } from "@/lib/counters";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -86,6 +87,7 @@ export async function POST(req: NextRequest) {
             sendLine({ type: "page", cards, count, truncated }),
         });
         sendLine({ type: "done", data: result });
+        recordCounterEvent("records_search");
       } catch (err) {
         const { body: payload } = errorPayload(err);
         sendLine({ type: "error", ...payload });
