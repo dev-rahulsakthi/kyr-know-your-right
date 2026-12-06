@@ -25,6 +25,7 @@ export const enCatalog: TranslationCatalog = {
     collapseSidebar: "Collapse sidebar",
     expandSidebar: "Expand sidebar",
     selectLanguage: "Select language",
+    publicDemoLink: "Public link",
   },
   topics: {
     consumer: "Consumer rights",
@@ -145,6 +146,26 @@ export const enCatalog: TranslationCatalog = {
     speakingHint: "Speaking...",
     playbackBlockedTitle: "Tap Play to hear the reply",
     playReply: "Play reply",
+    micStateListening: "Listening. Speak your question now.",
+    micStateStopped: "Stopped listening.",
+    stop: "Stop",
+    stopSpeaking: "Stop speaking",
+    stoppedAnnouncement: "Stopped",
+    waitingForWake: "Waiting for 'Hey Kural'",
+    wakeHeard: "Hey Kural heard",
+    listeningStatus: "Listening...",
+    wakeErrorRetry: "I did not hear a question. Say 'Hey Kural' and ask again.",
+    switchAppLangPrompt: "Switch app language to {language}?",
+    switchBtn: "Switch",
+    dismissSwitch: "Dismiss",
+    replyingIn: "Replying in {language}",
+    langNames: {
+      "en-IN": "English",
+      "hi-IN": "Hindi",
+      "mr-IN": "Marathi",
+      "ta-IN": "Tamil",
+      "bn-IN": "Bengali",
+    },
   },
   records: {
     title: "Check my records",
@@ -389,6 +410,13 @@ export const enCatalog: TranslationCatalog = {
     sectionsLabel: "Sections cited",
     recentHearingsLabel: "Recent hearings",
     askAboutCaseBtn: "Explain this case in chat",
+    addToCalendar: "Add next hearing to calendar",
+    includeCaseIdEnding: "Include case ID ending",
+  },
+  ics: {
+    title: "Court hearing",
+    description:
+      "Stage: {stage}. Verify on ecourts.gov.in. Information only, not legal advice.",
   },
   settings: {
     title: "Settings",
@@ -401,6 +429,12 @@ export const enCatalog: TranslationCatalog = {
     voiceMale: "Male",
     playSample: "Play sample",
     playingSample: "Playing...",
+    speakingSpeed: "Speaking speed",
+    speedVerySlow: "Very slow",
+    speedSlow: "Slow",
+    speedNormal: "Normal",
+    speedFast: "Fast",
+    testVoice: "Test voice",
     handsFreeSection: "Hands-free",
     listenForWake: "Listen for 'Hey Kural'",
     handsFreeExplain:
@@ -441,6 +475,15 @@ export const enCatalog: TranslationCatalog = {
     consumerName: "National consumer helpline",
     consumerDesc: "Complaints about faulty goods or services",
     copyNumber: "Copy number",
+    callBtn: "Call",
+    callForHelpBtn: "Call for help",
+    lastVerified: "Last verified: {date}. Confirm on the official site.",
+    whenNalsa: "When you need a free lawyer or legal aid",
+    whenEmergency: "When someone is in immediate danger",
+    whenWomen: "When a woman faces violence or harassment",
+    whenChild: "When a child needs urgent protection or help",
+    whenCyber: "When you face online fraud or cybercrime",
+    whenConsumer: "When a seller refuses refund or sells defective goods",
   },
   privacy: {
     title: "Privacy and about",
@@ -470,6 +513,8 @@ export const enCatalog: TranslationCatalog = {
       "KYR by {teamName} is a voice-first legal information tool for India. Court data comes from eCourtsIndia, a private (non-government) provider of public court records.",
     draftNotice:
       "Legal wording and translations are drafts pending expert review. Always confirm with a lawyer or NALSA 15100.",
+    architectureLink: "Architecture overview",
+    securityLink: "Security notes",
     clearSessionBtn: "Clear my data",
   },
   notFound: {
@@ -594,5 +639,133 @@ export const enCatalog: TranslationCatalog = {
       "General meaning: The case is still open and has not reached a final decision.",
     disposed:
       "General meaning: The court has closed or decided this case.",
+  },
+  checklist: {
+    printBtn: "Print checklist",
+    footer: "Not sure? Ask NALSA 15100",
+    printNote:
+      "Information only, not legal advice. Prepared in your browser — nothing was saved or sent.",
+    stages: {
+      appearance: {
+        title: "What to bring: Appearance stage",
+        items: [
+          "Court summons, notice, or hearing date slip",
+          "Government photo ID (Aadhaar, Voter ID, or PAN)",
+          "Copy of the complaint, petition, or FIR",
+          "Copy of the previous court order, if any",
+          "Contact details of your lawyer or legal aid counsel",
+          "Pen and notebook to note the next date and directions",
+        ],
+      },
+      evidence: {
+        title: "What to bring: Evidence stage",
+        items: [
+          "Original documents you plan to show the court",
+          "Two photocopies of each document",
+          "Written list of witness names and contact details",
+          "Government photo ID for yourself and witnesses",
+          "Previous court orders or exhibit list, if any",
+          "Pen and notebook to record the next hearing date",
+        ],
+      },
+      arguments: {
+        title: "What to bring: Arguments stage",
+        items: [
+          "Complete case file with petition, reply, and evidence copies",
+          "Copies of key interim orders passed so far",
+          "Short written timeline of important dates and facts",
+          "Government photo ID",
+          "Contact details of your lawyer or legal aid counsel",
+        ],
+      },
+      generic_hearing: {
+        title: "What to bring: General hearing day",
+        items: [
+          "Hearing date slip or screenshot from ecourts.gov.in",
+          "Government photo ID",
+          "Copy of the main petition, complaint, or FIR",
+          "Copy of the last court order",
+          "Supporting bills, receipts, or messages related to the case",
+          "Pen and notebook for the next date",
+        ],
+      },
+    },
+    topics: {
+      consumer: {
+        title: "What to bring: Consumer complaint",
+        items: [
+          "Purchase invoice, bill, or online order receipt",
+          "Warranty card or service terms",
+          "Screenshots of messages, emails, or chats with the seller",
+          "Photos or service centre job sheet showing the defect",
+          "Copy of your written complaint sent to the seller",
+          "Bank or UPI payment proof",
+        ],
+      },
+      labour: {
+        title: "What to bring: Unpaid wages or labour issue",
+        items: [
+          "Appointment letter, work ID card, or contractor pass",
+          "Attendance register photos or shift records",
+          "Previous salary slips or bank statements showing past pay",
+          "WhatsApp, SMS, or email messages about pending wages",
+          "Copy of your written request sent to the employer",
+          "Employer name, workplace address, and period of unpaid work",
+        ],
+      },
+      women_family: {
+        title: "What to bring: Domestic violence or family help",
+        items: [
+          "Government photo ID (if safely accessible)",
+          "Medical records, prescriptions, or injury photos",
+          "Screenshots of threatening calls, messages, or emails",
+          "Marriage certificate or proof of shared household",
+          "Details of children and any urgent expenses or maintenance needs",
+          "Witness names or previous police/One Stop Centre complaint copy",
+        ],
+      },
+      police_fir: {
+        title: "What to bring: Filing an FIR",
+        items: [
+          "Written summary of what happened (date, time, place, people involved)",
+          "Government photo ID",
+          "Medical report or injury photos, if anyone was hurt",
+          "Supporting proof (messages, call logs, bills, or CCTV details)",
+          "Names and contact details of any witnesses",
+          "Copy of complaint sent to SP/DCP if police earlier refused",
+        ],
+      },
+      property: {
+        title: "What to bring: Property or tenancy issue",
+        items: [
+          "Registered sale deed, rent agreement, or allotment letter",
+          "Rent receipts, deposit proof, or bank transfer records",
+          "Electricity, water, or property tax receipts",
+          "7/12 extract, Khata, or mutation record if applicable",
+          "Photos of the property or boundary issue",
+          "Copies of any written notices sent or received",
+        ],
+      },
+      records: {
+        title: "What to bring: Checking court records",
+        items: [
+          "16-character CNR number or case number and year",
+          "State, district, and court complex name",
+          "Exact party name as written in court papers",
+          "Government photo ID if visiting a court or DLSA counter",
+          "Copy of the last order or hearing slip to verify on ecourts.gov.in",
+        ],
+      },
+      general: {
+        title: "What to bring: Free legal aid (NALSA)",
+        items: [
+          "Government photo ID",
+          "Income certificate or eligibility proof (woman, child, SC/ST, worker, disability)",
+          "Short written summary of your legal problem",
+          "All relevant bills, agreements, notices, or court papers",
+          "Previous police or department complaint copies, if any",
+        ],
+      },
+    },
   },
 };

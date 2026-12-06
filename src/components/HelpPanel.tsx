@@ -7,6 +7,7 @@ import {
   LEGAL_REVIEW_STATUS,
   TRANSLATION_REVIEW_STATUS,
 } from "@/lib/brand";
+import { HELPLINES_LAST_VERIFIED, VERIFIED_HELPLINES } from "@/lib/helplines";
 
 interface HelpPanelProps {
   onCopyNumber?: (number: string) => void;
@@ -15,38 +16,12 @@ interface HelpPanelProps {
 export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
   const { t, uiLanguage } = useLanguage();
 
-  const helplines = [
-    {
-      name: t("help.nalsaName"),
-      number: "15100",
-      purpose: t("help.nalsaDesc"),
-    },
-    {
-      name: t("help.emergencyName"),
-      number: "112",
-      purpose: t("help.emergencyDesc"),
-    },
-    {
-      name: t("help.womenName"),
-      number: "181",
-      purpose: t("help.womenDesc"),
-    },
-    {
-      name: t("help.childName"),
-      number: "1098",
-      purpose: t("help.childDesc"),
-    },
-    {
-      name: t("help.cyberName"),
-      number: "1930",
-      purpose: t("help.cyberDesc"),
-    },
-    {
-      name: t("help.consumerName"),
-      number: "1915",
-      purpose: t("help.consumerDesc"),
-    },
-  ];
+  const helplines = VERIFIED_HELPLINES.map((h) => ({
+    name: t(h.labelKey),
+    number: h.number,
+    purpose: t(h.labelKey) + " — " + t(h.whenToCallKey),
+    whenToCall: t(h.whenToCallKey),
+  }));
 
   const handleCopy = async (num: string) => {
     try {
@@ -79,21 +54,23 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
                   {item.name}
                 </h3>
                 <p className="mt-0.5 text-[14px] text-[#475569]">
-                  {item.purpose}
+                  {item.whenToCall}
                 </p>
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
                 <a
                   href={`tel:${item.number}`}
-                  className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-full bg-[#1F3A8A] px-4 text-[14px] font-semibold text-white tabular-nums shadow-xs transition-colors duration-150 hover:bg-[#172D6B] sm:flex-none"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-[#1F3A8A] px-4 text-[14px] font-semibold text-white tabular-nums shadow-xs transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 sm:flex-none"
                 >
                   <Phone
                     className="h-4 w-4 shrink-0"
                     strokeWidth={1.75}
                     aria-hidden="true"
                   />
-                  <span>{item.number}</span>
+                  <span>
+                    {t("help.callBtn")} {item.number}
+                  </span>
                 </a>
 
                 <button
@@ -110,7 +87,8 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
           ))}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3 text-[14px] text-[#475569]">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[13px] text-[#475569]">
+          <p>{t("help.lastVerified", { date: HELPLINES_LAST_VERIFIED })}</p>
           <a
             href="https://nalsa.gov.in"
             target="_blank"

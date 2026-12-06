@@ -3,7 +3,11 @@
 import React, { useState } from "react";
 import { Globe, Loader2, Mic, Play, RotateCcw, SlidersHorizontal, Volume2 } from "lucide-react";
 import { UiStrings } from "@/lib/i18n";
-import { KyrSettings, VoiceGender } from "@/lib/settings";
+import {
+  KyrSettings,
+  SPEECH_RATE_OPTIONS,
+  VoiceGender,
+} from "@/lib/settings";
 import { LANGUAGES, LanguageCode } from "@/lib/types";
 import { useLanguage } from "@/components/LanguageProvider";
 import { ScoredMicrophoneCandidate } from "@/lib/mic-select";
@@ -19,6 +23,7 @@ interface SettingsPanelProps {
   handsFreeActive: boolean;
   onToggleSpokenReplies: () => void;
   onChangeVoiceGender: (gender: VoiceGender) => void;
+  onChangeSpeechRate: (rate: number) => void;
   onPlaySample: () => Promise<SpeakResult>;
   onToggleHandsFree: () => void;
   onResetSettings: () => void;
@@ -40,6 +45,7 @@ export default function SettingsPanel({
   handsFreeActive,
   onToggleSpokenReplies,
   onChangeVoiceGender,
+  onChangeSpeechRate,
   onPlaySample,
   onToggleHandsFree,
   onResetSettings,
@@ -215,8 +221,52 @@ export default function SettingsPanel({
                 ) : (
                   <Play className="h-4 w-4 fill-current" strokeWidth={1.75} />
                 )}
-                <span>{sampleLoading ? ui.playingSample : ui.playSample}</span>
+                <span>{sampleLoading ? ui.playingSample : t("settings.testVoice")}</span>
               </button>
+            </div>
+          </div>
+
+          {/* Speaking speed */}
+          <div className="flex flex-col gap-3 py-4 first:pt-2 last:pb-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div className="min-w-0">
+              <h3 className="text-[16px] font-semibold text-[#0F172A]">
+                {t("settings.speakingSpeed")}
+              </h3>
+            </div>
+            <div
+              role="group"
+              aria-label={t("settings.speakingSpeed")}
+              className="inline-flex flex-wrap rounded-full bg-[#FAFAF9] p-1 ring-1 ring-slate-900/10"
+            >
+              {SPEECH_RATE_OPTIONS.map((opt) => {
+                const active = Math.abs(settings.speechRate - opt.value) < 0.01;
+                const labelKey =
+                  opt.id === "verySlow"
+                    ? "settings.speedVerySlow"
+                    : opt.id === "slow"
+                    ? "settings.speedSlow"
+                    : opt.id === "fast"
+                    ? "settings.speedFast"
+                    : "settings.speedNormal";
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setSampleNote(null);
+                      onChangeSpeechRate(opt.value);
+                    }}
+                    className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                      active
+                        ? "bg-[#1F3A8A] text-white shadow-xs"
+                        : "text-[#475569] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    {t(labelKey)}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

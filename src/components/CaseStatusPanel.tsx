@@ -18,6 +18,8 @@ import {
 import { renderFormattedText } from "@/lib/format";
 import { useLanguage } from "@/components/LanguageProvider";
 import { formatHumanDate } from "@/lib/records-format";
+import AddHearingToCalendarButton from "@/components/AddHearingToCalendarButton";
+import PrintableChecklistButton from "@/components/PrintableChecklistButton";
 
 interface CaseStatusPanelProps {
   languageCode: LanguageCode;
@@ -477,6 +479,17 @@ export default function CaseStatusPanel({
               </ol>
             </div>
           )}
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <AddHearingToCalendarButton
+              courtName={loadedCase.court}
+              hearingDate={loadedCase.raw_next_hearing_date || loadedCase.next_hearing}
+              stage={loadedCase.stage}
+              cnr={loadedCase.cnr}
+              isDisposed={loadedCase.is_disposed}
+            />
+            <PrintableChecklistButton mode="stage" stage={loadedCase.stage} />
+          </div>
 
           <button
             type="button"

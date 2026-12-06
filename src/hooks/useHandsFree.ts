@@ -19,7 +19,8 @@ export interface UseHandsFreeOptions {
   picovoiceAccessKey?: string;
   sendAudio: (wavBlob: Blob) => Promise<HandsFreeSendResult>;
   sendTextQuestion: (transcript: string) => Promise<HandsFreeSendResult>;
-  speakReply: (text: string) => Promise<void>;
+  speakReply: (text: string, replyLanguage?: LanguageCode) => Promise<void>;
+  onWakeDing?: () => void;
 }
 
 const INITIAL_SNAPSHOT: HandsFreeSnapshot = {
@@ -54,6 +55,7 @@ export function useHandsFree({
   sendAudio,
   sendTextQuestion,
   speakReply,
+  onWakeDing,
 }: UseHandsFreeOptions) {
   const [snapshot, setSnapshot] = useState<HandsFreeSnapshot>(INITIAL_SNAPSHOT);
 
@@ -125,7 +127,8 @@ export function useHandsFree({
       picovoiceAccessKey,
       sendAudio: (blob) => sendAudioRef.current(blob),
       sendTextQuestion: (text) => sendTextRef.current(text),
-      speakReply: (text) => speakRef.current(text),
+      speakReply: (text, replyLanguage) => speakRef.current(text, replyLanguage),
+      onWakeDing: () => onWakeDing?.(),
       onSnapshot: (next) => setSnapshot(next),
       acquireWakeLock,
       releaseWakeLock,
@@ -178,6 +181,10 @@ export function useHandsFree({
     machineRef.current?.resumeAfterManualMic();
   }, []);
 
+  const cancelSpeakingToWaiting = useCallback(() => {
+    machineRef.current?.cancelSpeakingToWaiting();
+  }, []);
+
   const stopRecording = useCallback(async () => {
     await machineRef.current?.stopRecording();
   }, []);
@@ -195,5 +202,6 @@ export function useHandsFree({
     restartForDeviceChange,
     pauseForManualMic,
     resumeAfterManualMic,
+    cancelSpeakingToWaiting,
   };
 }

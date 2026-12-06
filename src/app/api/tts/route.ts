@@ -62,6 +62,7 @@ export async function POST(req: NextRequest) {
       text?: string;
       target_language_code?: LanguageCode;
       speaker?: string;
+      pace?: number;
     };
 
     const text = body.text?.trim() || "";
@@ -71,6 +72,10 @@ export async function POST(req: NextRequest) {
     const speaker = CONFIRMED_BULBUL_V3_SPEAKER_SET.has(requestedSpeaker)
       ? requestedSpeaker
       : "shubh";
+    const pace =
+      typeof body.pace === "number" && Number.isFinite(body.pace)
+        ? Math.min(2.0, Math.max(0.5, body.pace))
+        : 1.0;
 
     if (!text) {
       return NextResponse.json(
@@ -94,6 +99,7 @@ export async function POST(req: NextRequest) {
           target_language_code: targetLanguageCode,
           model: "bulbul:v3",
           speaker,
+          pace,
         }),
       });
 

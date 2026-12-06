@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isSupportedVoiceLanguage } from "../../../lib/voice-language";
 
 const SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text";
 
@@ -17,7 +18,9 @@ export async function POST(req: NextRequest) {
   try {
     const incomingForm = await req.formData();
     const file = incomingForm.get("file");
-    const languageCode = (incomingForm.get("language_code") as string) || "en-IN";
+    const rawLang = ((incomingForm.get("language_code") as string) || "en-IN").trim();
+    const isAutoDetect = rawLang === "unknown" || rawLang === "auto";
+    const languageCode = isAutoDetect ? "unknown" : rawLang;
 
     if (!file || !(file instanceof Blob)) {
       return NextResponse.json(
@@ -57,10 +60,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const data = (await response.json()) as { transcript?: string };
+    const data = (await response.json()) as {
+      transcript?: string;
+      language_code?: string | null;
+      language_probability?: number | null;
+    };
     const transcript = (data.transcript || "").trim();
+    const detectedLanguage =
+      isAutoDetect && isSupportedVoiceLanguage(data.language_code)
+        ? data.language_code
+        : null;
+    const languageProbability =
+      isAutoDetect &&
+      typeof data.language_probability === "number" &&
+      Number.isFinite(data.language_probability)
+        ? data.language_probability
+        : null;
 
-    return NextResponse.json({ transcript });
+    return NextResponse.json({
+      transcript,
+      detectedLanguage,
+      languageProbability,
+    });
   } catch {
     return NextResponse.json(
       { error: "Could not process audio. Please try again." },

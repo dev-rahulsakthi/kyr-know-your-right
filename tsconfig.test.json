@@ -12,6 +12,10 @@
     "tests/records.test.ts",
     "tests/hands-free.test.ts",
     "tests/i18n.test.ts",
-    "tests/hardening.test.ts"
+    "tests/hardening.test.ts",
+    "tests/small-improvements.test.ts",
+    "tests/voice-language.test.ts",
+    "tests/stop-speaking.test.ts",
+    "tests/wake-reliability.test.ts"
   ]
 }

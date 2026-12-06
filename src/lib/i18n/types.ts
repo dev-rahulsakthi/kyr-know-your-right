@@ -31,6 +31,7 @@ export interface TranslationCatalog {
     collapseSidebar: string;
     expandSidebar: string;
     selectLanguage: string;
+    publicDemoLink: string;
   };
   topics: Record<TopicId, string>;
   topicChips: Record<TopicId, string[]>;
@@ -97,6 +98,20 @@ export interface TranslationCatalog {
     speakingHint: string;
     playbackBlockedTitle: string;
     playReply: string;
+    micStateListening: string;
+    micStateStopped: string;
+    stop: string;
+    stopSpeaking: string;
+    stoppedAnnouncement: string;
+    waitingForWake: string;
+    wakeHeard: string;
+    listeningStatus: string;
+    wakeErrorRetry: string;
+    switchAppLangPrompt: string;
+    switchBtn: string;
+    dismissSwitch: string;
+    replyingIn: string;
+    langNames: Record<LanguageCode, string>;
   };
   records: {
     title: string;
@@ -309,6 +324,12 @@ export interface TranslationCatalog {
     sectionsLabel: string;
     recentHearingsLabel: string;
     askAboutCaseBtn: string;
+    addToCalendar: string;
+    includeCaseIdEnding: string;
+  };
+  ics: {
+    title: string;
+    description: string;
   };
   settings: {
     title: string;
@@ -321,6 +342,12 @@ export interface TranslationCatalog {
     voiceMale: string;
     playSample: string;
     playingSample: string;
+    speakingSpeed: string;
+    speedVerySlow: string;
+    speedSlow: string;
+    speedNormal: string;
+    speedFast: string;
+    testVoice: string;
     handsFreeSection: string;
     listenForWake: string;
     handsFreeExplain: string;
@@ -359,6 +386,15 @@ export interface TranslationCatalog {
     consumerName: string;
     consumerDesc: string;
     copyNumber: string;
+    callBtn: string;
+    callForHelpBtn: string;
+    lastVerified: string;
+    whenNalsa: string;
+    whenEmergency: string;
+    whenWomen: string;
+    whenChild: string;
+    whenCyber: string;
+    whenConsumer: string;
   };
   privacy: {
     title: string;
@@ -383,6 +419,8 @@ export interface TranslationCatalog {
     aboutTitle: string;
     aboutBody: string;
     draftNotice: string;
+    architectureLink: string;
+    securityLink: string;
     clearSessionBtn: string;
   };
   notFound: {
@@ -468,5 +506,17 @@ export interface TranslationCatalog {
     judgment: string;
     pending: string;
     disposed: string;
+  };
+  checklist: {
+    printBtn: string;
+    footer: string;
+    printNote: string;
+    stages: {
+      appearance: { title: string; items: string[] };
+      evidence: { title: string; items: string[] };
+      arguments: { title: string; items: string[] };
+      generic_hearing: { title: string; items: string[] };
+    };
+    topics: Record<TopicId, { title: string; items: string[] }>;
   };
 }

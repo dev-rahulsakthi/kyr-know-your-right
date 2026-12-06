@@ -42,6 +42,8 @@ Users can also look up a real **CNR (Case Number Record)** or search public Dist
 
 ## Architecture
 
+See [docs/architecture.md](docs/architecture.md) for the full one-page data-flow diagram and [docs/security-notes.md](docs/security-notes.md) for security controls and known gaps. Additional docs: [docs/accessibility.md](docs/accessibility.md), [docs/cost-per-conversation.md](docs/cost-per-conversation.md), [docs/deploy.md](docs/deploy.md), and [docs/demo-day-checklist.md](docs/demo-day-checklist.md).
+
 - **Frontend**: Next.js 15 (App Router), TypeScript, Tailwind CSS (mobile-first, large fonts, high contrast).
   - Client-side `AudioContext` + WAV encoder converts microphone audio to 16 kHz mono WAV (max 29s) before sending to `/api/stt`.
   - Browser Web Speech API (`SpeechRecognition` & `speechSynthesis`) fallback when `SARVAM_API_KEY` is absent.
@@ -139,6 +141,7 @@ npm run secrets:check
 ## Known Limitations
 
 - **30-Second Voice Limit**: Sarvam's real-time STT endpoint accepts up to 30 seconds of audio; the recorder automatically stops at 29 seconds.
+- **On-device wake word (Picovoice) is not bundled**: Chrome speech recognition is used and may need 'Hey Kural' to be repeated.
 - **Browser Web Speech Fallback**: When `SARVAM_API_KEY` is not set, speech recognition/synthesis depends on browser support (best in Chrome/Edge).
 - **eCourtsIndia Record Freshness**: Public court records from eCourtsIndia may be delayed; verify critical dates on `ecourts.gov.in`.
 - **Draft Review Status**: Legal summaries and non-English translations are currently in draft status pending formal legal and native-speaker review.

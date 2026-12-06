@@ -160,6 +160,22 @@ export default function PrivacyPanel({ onClearSession }: PrivacyPanelProps) {
           {t("privacy.aboutBody", { teamName: TEAM_NAME })}
         </p>
 
+        <p className="mt-2 text-[13px] text-[#475569]">
+          <span className="font-semibold text-[#0F172A]">
+            {t("privacy.architectureLink")}:
+          </span>{" "}
+          <code className="rounded bg-[#FAFAF9] px-1.5 py-0.5 text-[12px]">
+            {"docs/architecture.md"}
+          </code>{" "}
+          ·{" "}
+          <span className="font-semibold text-[#0F172A]">
+            {t("privacy.securityLink")}:
+          </span>{" "}
+          <code className="rounded bg-[#FAFAF9] px-1.5 py-0.5 text-[12px]">
+            {"docs/security-notes.md"}
+          </code>
+        </p>
+
         {isDraft && (
           <p className="mt-3 rounded-xl bg-[#FFFBEB] px-4 py-3 text-[13px] font-medium text-[#92400E] ring-1 ring-amber-900/10">
             {t("privacy.draftNotice")}

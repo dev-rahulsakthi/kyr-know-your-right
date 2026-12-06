@@ -10,8 +10,10 @@
     "lint": "tsc --noEmit && npm run i18n:check",
     "i18n:check": "node scripts/find-hardcoded-strings.mjs",
     "secrets:check": "node scripts/check-secrets.mjs",
-    "test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/records.test.js .test-dist/tests/hands-free.test.js .test-dist/tests/i18n.test.js .test-dist/tests/hardening.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/records.test.js .test-dist/tests/hands-free.test.js .test-dist/tests/i18n.test.js .test-dist/tests/hardening.test.js .test-dist/tests/small-improvements.test.js .test-dist/tests/voice-language.test.js .test-dist/tests/stop-speaking.test.js .test-dist/tests/wake-reliability.test.js",
     "test:e2e": "playwright test",
+    "test:a11y": "playwright test tests/e2e/a11y.spec.ts",
+    "cost:estimate": "node scripts/cost-estimate.mjs",
     "verify": "npm run typecheck && npm run i18n:check && npm run secrets:check && npm test && npm run build"
   },
   "dependencies": {
@@ -27,6 +29,7 @@
     "sarvamai": "^1.1.23"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^22.13.0",

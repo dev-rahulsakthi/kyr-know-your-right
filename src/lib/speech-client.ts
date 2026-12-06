@@ -1,6 +1,6 @@
 import { LanguageCode } from "./types";
 import { getCapabilities } from "./capabilities";
-import { VoiceGender } from "./settings";
+import { VoiceGender, clampSpeechRate } from "./settings";
 import {
   SAMPLE_SENTENCES,
   getSarvamSpeakerForGender,
@@ -10,6 +10,8 @@ import {
 let currentAudio: HTMLAudioElement | null = null;
 let playbackCancelled = false;
 let audioUnlocked = false;
+let activeTtsAbort: AbortController | null = null;
+let activePlaybackResolve: (() => void) | null = null;
 const sampleAudioCache = new Map<string, string[]>();
 
 export interface SpeakResult {
@@ -54,6 +56,15 @@ export function unlockAudioPlayback(): void {
 
 export function stopSpeaking(): void {
   playbackCancelled = true;
+  if (activeTtsAbort) {
+    activeTtsAbort.abort();
+    activeTtsAbort = null;
+  }
+  if (activePlaybackResolve) {
+    const resolve = activePlaybackResolve;
+    activePlaybackResolve = null;
+    resolve();
+  }
   if (currentAudio) {
     currentAudio.pause();
     currentAudio.currentTime = 0;
@@ -90,28 +101,32 @@ async function playSingleBase64Wav(
     }
     const audio = getReusableAudioElement();
     const objectUrl = base64ToWavBlobUrl(base64);
+    let settled = false;
     const cleanup = () => {
       URL.revokeObjectURL(objectUrl);
     };
+    const finish = (blocked: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (activePlaybackResolve === stopResolve) {
+        activePlaybackResolve = null;
+      }
+      cleanup();
+      resolve({ blocked });
+    };
+    const stopResolve = () => finish(false);
+    activePlaybackResolve = stopResolve;
+
     audio.src = objectUrl;
     audio.load();
-    audio.onended = () => {
-      cleanup();
-      resolve({ blocked: false });
-    };
-    audio.onerror = () => {
-      cleanup();
-      resolve({ blocked: false });
-    };
+    audio.onended = () => finish(false);
+    audio.onerror = () => finish(false);
     audio
       .play()
       .then(() => {
         // playing normally; onended will resolve
       })
-      .catch(() => {
-        cleanup();
-        resolve({ blocked: true });
-      });
+      .catch(() => finish(true));
   });
 }
 
@@ -137,7 +152,8 @@ async function waitForVoices(timeoutMs = 500): Promise<SpeechSynthesisVoice[]> {
 export async function speakWithBrowser(
   text: string,
   languageCode: LanguageCode,
-  gender: VoiceGender = "female"
+  gender: VoiceGender = "female",
+  speechRate = 1.0
 ): Promise<{ noDeviceVoice: boolean; genderMismatch: boolean }> {
   if (!getCapabilities().speechSynthesis || playbackCancelled) {
     return { noDeviceVoice: true, genderMismatch: false };
@@ -185,9 +201,21 @@ export async function speakWithBrowser(
     if (matchedVoice) {
       utterance.voice = matchedVoice;
     }
-    utterance.rate = 0.95;
-    utterance.onend = () => resolve({ noDeviceVoice: false, genderMismatch });
-    utterance.onerror = () => resolve({ noDeviceVoice: true, genderMismatch });
+    utterance.rate = clampSpeechRate(speechRate);
+    let settled = false;
+    const finish = (noDeviceVoice: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (activePlaybackResolve === stopResolve) {
+        activePlaybackResolve = null;
+      }
+      resolve({ noDeviceVoice, genderMismatch });
+    };
+    const stopResolve = () => finish(false);
+    activePlaybackResolve = stopResolve;
+
+    utterance.onend = () => finish(false);
+    utterance.onerror = () => finish(playbackCancelled ? false : true);
     try {
       window.speechSynthesis.resume();
     } catch {
@@ -201,13 +229,15 @@ export async function speakText(
   text: string,
   languageCode: LanguageCode,
   useSarvam: boolean,
-  gender: VoiceGender = "female"
+  gender: VoiceGender = "female",
+  speechRate = 1.0
 ): Promise<SpeakResult> {
   stopSpeaking();
   playbackCancelled = false;
+  const rate = clampSpeechRate(speechRate);
 
   if (!useSarvam) {
-    const res = await speakWithBrowser(text, languageCode, gender);
+    const res = await speakWithBrowser(text, languageCode, gender, rate);
     return {
       usedFallback: true,
       noDeviceVoice: res.noDeviceVoice,
@@ -216,15 +246,23 @@ export async function speakText(
   }
 
   try {
+    activeTtsAbort = new AbortController();
     const res = await fetch("/api/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: activeTtsAbort.signal,
       body: JSON.stringify({
         text,
         target_language_code: languageCode,
         speaker: getSarvamSpeakerForGender(gender),
+        pace: rate,
       }),
     });
+    activeTtsAbort = null;
+
+    if (playbackCancelled) {
+      return { usedFallback: false };
+    }
 
     if (!res.ok) {
       const isPermanent =
@@ -232,7 +270,12 @@ export async function speakText(
         res.status === 402 ||
         res.status === 403 ||
         res.status === 503;
-      const browserRes = await speakWithBrowser(text, languageCode, gender);
+      const browserRes = await speakWithBrowser(
+        text,
+        languageCode,
+        gender,
+        rate
+      );
       return {
         usedFallback: true,
         permanentFallback: isPermanent,
@@ -243,7 +286,12 @@ export async function speakText(
 
     const data = (await res.json()) as { audios?: string[] };
     if (!Array.isArray(data.audios) || data.audios.length === 0) {
-      const browserRes = await speakWithBrowser(text, languageCode, gender);
+      const browserRes = await speakWithBrowser(
+        text,
+        languageCode,
+        gender,
+        rate
+      );
       return {
         usedFallback: true,
         noDeviceVoice: browserRes.noDeviceVoice,
@@ -260,7 +308,16 @@ export async function speakText(
     }
     return { usedFallback: false };
   } catch {
-    const browserRes = await speakWithBrowser(text, languageCode, gender);
+    activeTtsAbort = null;
+    if (playbackCancelled) {
+      return { usedFallback: false };
+    }
+    const browserRes = await speakWithBrowser(
+      text,
+      languageCode,
+      gender,
+      rate
+    );
     return {
       usedFallback: true,
       noDeviceVoice: browserRes.noDeviceVoice,
@@ -271,19 +328,21 @@ export async function speakText(
 
 /**
  * Plays a short sample sentence in the chosen language and voice gender,
- * caching Sarvam WAV chunks in memory per language+gender to save credits.
+ * caching Sarvam WAV chunks in memory per language+gender+rate to save credits.
  */
 export async function playSampleVoice(
   languageCode: LanguageCode,
   useSarvam: boolean,
-  gender: VoiceGender
+  gender: VoiceGender,
+  speechRate = 1.0
 ): Promise<SpeakResult> {
   stopSpeaking();
   playbackCancelled = false;
+  const rate = clampSpeechRate(speechRate);
   const text = SAMPLE_SENTENCES[languageCode] || SAMPLE_SENTENCES["en-IN"];
 
   if (!useSarvam) {
-    const res = await speakWithBrowser(text, languageCode, gender);
+    const res = await speakWithBrowser(text, languageCode, gender, rate);
     return {
       usedFallback: true,
       noDeviceVoice: res.noDeviceVoice,
@@ -291,7 +350,7 @@ export async function playSampleVoice(
     };
   }
 
-  const cacheKey = `${languageCode}:${gender}`;
+  const cacheKey = `${languageCode}:${gender}:${rate}`;
   const cached = sampleAudioCache.get(cacheKey);
   if (cached && cached.length > 0) {
     for (const chunk of cached) {
@@ -305,15 +364,23 @@ export async function playSampleVoice(
   }
 
   try {
+    activeTtsAbort = new AbortController();
     const res = await fetch("/api/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: activeTtsAbort.signal,
       body: JSON.stringify({
         text,
         target_language_code: languageCode,
         speaker: getSarvamSpeakerForGender(gender),
+        pace: rate,
       }),
     });
+    activeTtsAbort = null;
+
+    if (playbackCancelled) {
+      return { usedFallback: false };
+    }
 
     if (!res.ok) {
       const isPermanent =
@@ -321,7 +388,12 @@ export async function playSampleVoice(
         res.status === 402 ||
         res.status === 403 ||
         res.status === 503;
-      const browserRes = await speakWithBrowser(text, languageCode, gender);
+      const browserRes = await speakWithBrowser(
+        text,
+        languageCode,
+        gender,
+        rate
+      );
       return {
         usedFallback: true,
         permanentFallback: isPermanent,
@@ -332,7 +404,12 @@ export async function playSampleVoice(
 
     const data = (await res.json()) as { audios?: string[] };
     if (!Array.isArray(data.audios) || data.audios.length === 0) {
-      const browserRes = await speakWithBrowser(text, languageCode, gender);
+      const browserRes = await speakWithBrowser(
+        text,
+        languageCode,
+        gender,
+        rate
+      );
       return {
         usedFallback: true,
         noDeviceVoice: browserRes.noDeviceVoice,
@@ -350,7 +427,7 @@ export async function playSampleVoice(
     }
     return { usedFallback: false };
   } catch {
-    const browserRes = await speakWithBrowser(text, languageCode, gender);
+    const browserRes = await speakWithBrowser(text, languageCode, gender, rate);
     return {
       usedFallback: true,
       noDeviceVoice: browserRes.noDeviceVoice,

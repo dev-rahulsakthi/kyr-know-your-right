@@ -24,6 +24,8 @@ import {
 } from "@/lib/records-format";
 import { lookupGlossaryMeaning } from "@/lib/legal-glossary";
 import { CaseRecord, LanguageCode } from "@/lib/types";
+import AddHearingToCalendarButton from "@/components/AddHearingToCalendarButton";
+import PrintableChecklistButton from "@/components/PrintableChecklistButton";
 
 interface CaseDetailsCardProps {
   caseRecord: CaseRecord;
@@ -876,6 +878,16 @@ export default function CaseDetailsCard({
           />
           <span>{t("caseCard.refreshFromCourtBtn")}</span>
         </button>
+
+        <AddHearingToCalendarButton
+          courtName={caseRecord.court}
+          hearingDate={caseRecord.raw_next_hearing_date || caseRecord.next_hearing}
+          stage={caseRecord.stage}
+          cnr={caseRecord.cnr}
+          isDisposed={caseRecord.is_disposed}
+        />
+
+        <PrintableChecklistButton mode="stage" stage={caseRecord.stage} />
       </div>
     </section>
   );

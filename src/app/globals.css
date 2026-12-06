@@ -124,3 +124,29 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+.kyr-print-only {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .kyr-print-only,
+  .kyr-print-only * {
+    visibility: visible;
+  }
+  .kyr-print-only {
+    display: block !important;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 24px;
+    background: #ffffff;
+    color: #000000;
+    font-size: 16pt;
+    line-height: 1.5;
+  }
+}

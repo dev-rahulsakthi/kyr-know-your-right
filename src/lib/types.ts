@@ -143,6 +143,8 @@ export interface SessionChat {
   messages: ChatMessage[];
   loadedCase: CaseRecord | null;
   hiddenCaseContext?: Record<string, unknown> | null;
+  chatLanguage?: LanguageCode | null;
+  switchChipDismissed?: boolean;
 }
 
 export interface ChatAttachmentMeta {
@@ -164,6 +166,7 @@ export interface ChatMessage {
   usedLawFallback?: boolean;
   emergency?: boolean;
   selfHarm?: boolean;
+  replyLanguage?: LanguageCode;
   sources?: AnswerSource[];
   timestamp: number;
 }

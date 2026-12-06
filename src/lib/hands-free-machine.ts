@@ -56,7 +56,7 @@ export interface HandsFreeSnapshot {
   debug: HandsFreeDebugInfo;
 }
 
-export const HANDOVER_PRE_RECORD_MS = 400;
+export const HANDOVER_PRE_RECORD_MS = 0;
 export const HANDOVER_POST_SPEAK_MS = 500;
 export const FOLLOW_UP_SECONDS = 6;
 export const MAX_CONSECUTIVE_EMPTY_CAPTURES = 2;
@@ -64,6 +64,7 @@ export const MAX_CONSECUTIVE_EMPTY_CAPTURES = 2;
 export interface HandsFreeSendResult {
   ok: boolean;
   reply?: string;
+  replyLanguage?: LanguageCode;
   filterRejected?: boolean;
 }
 
@@ -74,7 +75,7 @@ export interface HandsFreeMachineDeps {
   picovoiceAccessKey?: string;
   sendAudio: (wavBlob: Blob) => Promise<HandsFreeSendResult>;
   sendTextQuestion: (transcript: string) => Promise<HandsFreeSendResult>;
-  speakReply: (text: string) => Promise<void>;
+  speakReply: (text: string, replyLanguage?: LanguageCode) => Promise<void>;
   onSnapshot: (snapshot: HandsFreeSnapshot) => void;
   // Injectable dependencies for unit testing
   createWakeController?: Parameters<typeof createWakeWordController>[0] extends infer O
@@ -92,6 +93,7 @@ export interface HandsFreeMachineDeps {
   checkMicPermission?: () => Promise<"granted" | "denied" | "prompt" | "unknown">;
   acquireWakeLock?: () => Promise<void>;
   releaseWakeLock?: () => Promise<void>;
+  onWakeDing?: () => void;
   preRecordDelayMs?: number;
   postSpeakDelayMs?: number;
   followUpSeconds?: number;
@@ -266,6 +268,7 @@ export interface HandsFreeMachine {
   handleVisibilityChange: (hidden: boolean) => Promise<void>;
   pauseForManualMic: () => Promise<void>;
   resumeAfterManualMic: () => void;
+  cancelSpeakingToWaiting: () => void;
   getSnapshot: () => HandsFreeSnapshot;
 }
 
@@ -446,16 +449,19 @@ export function createHandsFreeMachine(
     statusMessage = "Heard 'Hey Kural'";
     permissionHint = null;
     emit();
+    deps.onWakeDing?.();
 
-    // Handover step (a): abort recognizer, wait for its "end" event, play chime, wait 400ms, then start recorder
+    // Handover step (a): abort recognizer, wait for its "end" event, then start recorder immediately
     await stopWake(true);
     if (gen !== generation || state !== "WAKE_HEARD") return;
 
     await playChime();
     if (gen !== generation || state !== "WAKE_HEARD") return;
 
-    await sleep(preRecordDelayMs);
-    if (gen !== generation || state !== "WAKE_HEARD") return;
+    if (preRecordDelayMs > 0) {
+      await sleep(preRecordDelayMs);
+      if (gen !== generation || state !== "WAKE_HEARD") return;
+    }
 
     await startCapture(false, gen);
   };
@@ -618,7 +624,7 @@ export function createHandsFreeMachine(
       return;
     }
 
-    await speakAndFollowUp(res.reply, gen);
+    await speakAndFollowUp(res.reply, gen, res.replyLanguage);
   };
 
   const sendAndSpeakText = async (transcript: string, expectedGen: number) => {
@@ -641,17 +647,21 @@ export function createHandsFreeMachine(
       return;
     }
 
-    await speakAndFollowUp(res.reply, gen);
+    await speakAndFollowUp(res.reply, gen, res.replyLanguage);
   };
 
-  const speakAndFollowUp = async (reply: string, expectedGen: number) => {
+  const speakAndFollowUp = async (
+    reply: string,
+    expectedGen: number,
+    replyLanguage?: LanguageCode
+  ) => {
     if (expectedGen !== generation) return;
     const gen = ++generation;
     state = "SPEAKING";
     statusMessage = "Speaking...";
     emit();
 
-    await deps.speakReply(reply);
+    await deps.speakReply(reply, replyLanguage);
     if (gen !== generation) return;
 
     // Wait 500ms after speech ends before reopening mic/follow-up
@@ -738,6 +748,13 @@ export function createHandsFreeMachine(
     enterWaiting(false);
   };
 
+  const cancelSpeakingToWaiting = () => {
+    if (state !== "SPEAKING") return;
+    ++generation;
+    lastError = null;
+    enterWaiting(false);
+  };
+
   const stopRecording = async () => {
     if (
       (state !== "RECORDING" && state !== "FOLLOW_UP") ||
@@ -771,6 +788,7 @@ export function createHandsFreeMachine(
     handleVisibilityChange,
     pauseForManualMic,
     resumeAfterManualMic,
+    cancelSpeakingToWaiting,
     getSnapshot: () => ({
       state,
       enabled: state !== "OFF",

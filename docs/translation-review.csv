@@ -438,3 +438,31 @@ glossary.judgement,General meaning: The stage when the court is scheduled to pro
 glossary.judgment,General meaning: The stage when the court is scheduled to pronounce its final decision.,सामान्य अर्थ: वह चरण जब अदालत अपना अंतिम फैसला सुनाने वाली है।,सामान्य अर्थ: न्यायालय अंतिम निर्णय सुनावणार असलेला टप्पा.,பொதுவான பொருள்: நீதிமன்றம் இறுதித் தீர்ப்பை அறிவிக்கத் திட்டமிடப்பட்ட நிலை.,সাধারণ অর্থ: যে ধাপে আদালত চূড়ান্ত রায় ঘোষণা করবেন।,"legal wording, needs human review",draft
 glossary.pending,General meaning: The case is still open and has not reached a final decision.,सामान्य अर्थ: मामला अभी खुला है और अंतिम निर्णय नहीं हुआ है।,सामान्य अर्थ: खटला अद्याप सुरू आहे आणि अंतिम निर्णय झालेला नाही.,"பொதுவான பொருள்: வழக்கு இன்னும் நிலுவையில் உள்ளது, இறுதித் தீர்ப்பு வரவில்லை.",সাধারণ অর্থ: মামলাটি এখনও চলছে এবং চূড়ান্ত রায় হয়নি।,"legal wording, needs human review",draft
 glossary.disposed,General meaning: The court has closed or decided this case.,सामान्य अर्थ: अदालत ने यह मामला बंद या तय कर दिया है।,सामान्य अर्थ: न्यायालयाने हा खटला बंद किंवा निकाली काढला आहे.,பொதுவான பொருள்: நீதிமன்றம் இந்த வழக்கை முடித்துத் தீர்ப்பளித்துவிட்டது.,সাধারণ অর্থ: আদালত এই মামলাটি নিষ্পত্তি বা বন্ধ করেছেন।,"legal wording, needs human review",draft
+
+settings.speakingSpeed,Speaking speed,बोलने की गति,बोलण्याचा वेग,பேசும் வேகம்,বলার গতি,new speaking speed control,draft
+settings.speedVerySlow,Very slow,बहुत धीमी,खूप हळू,மிக மெதுவாக,খুব ধীর,,draft
+settings.speedSlow,Slow,धीमी,हळू,மெதுவாக,ধীর,,draft
+settings.speedNormal,Normal,सामान्य,सामान्य,சாதாரணம்,স্বাভাবিক,,draft
+settings.speedFast,Fast,तेज़,वेगवान,வேகமாக,দ্রুত,,draft
+settings.testVoice,Test voice,आवाज़ जांचें,आवाज तपासा,குரலைச் சோதி,ভয়েস পরীক্ষা করুন,,draft
+help.callBtn,Call,कॉल करें,कॉल करा,அழை,কল করুন,,draft
+help.callForHelpBtn,Call for help,मदद के लिए कॉल करें,मदतीसाठी कॉल करा,உதவிக்கு அழைக்கவும்,সাহায্যের জন্য কল করুন,,draft
+help.lastVerified,"Last verified: {date}. Confirm on the official site.","अंतिम जांच: {date}। आधिकारिक वेबसाइट पर पुष्टि करें।","शेवटची तपासणी: {date}. अधिकृत वेबसाइटवर खात्री करा.","கடைசியாக சரிபார்க்கப்பட்டது: {date}. அதிகாரப்பூர்வ தளத்தில் உறுதிசெய்யவும்.","সর্বশেষ যাচাই: {date}। অফিসিয়াল সাইটে নিশ্চিত করুন।",,draft
+caseStatus.addToCalendar,Add next hearing to calendar,अगली सुनवाई कैलेंडर में जोड़ें,पुढील सुनावणी कॅलेंडरमध्ये जोडा,அடுத்த விசாரணையை நாட்காட்டியில் சேர்,পরবর্তী শুনানি ক্যালেন্ডারে যোগ করুন,,draft
+caseStatus.includeCaseIdEnding,Include case ID ending,केस आईडी के अंतिम 4 अंक शामिल करें,खटला क्रमांकाचे शेवटचे ४ अंक जोडा,வழக்கு எண்ணின் கடைசி 4 இலக்கங்களைச் சேர்,মামলা আইডির শেষ ৪টি সংখ্যা যোগ করুন,,draft
+checklist.printBtn,Print checklist,चेकलिस्ट प्रिंट करें,चेकलिस्ट प्रिंट करा,பட்டியலை அச்சிடு,চেকলিস্ট প্রিন্ট করুন,,draft
+checklist.footer,Not sure? Ask NALSA 15100,समझ न आए? NALSA 15100 पर पूछें,खात्री नाही? NALSA 15100 वर विचारा,உறுதியாகத் தெரியவில்லையா? NALSA 15100-ஐக் கேளுங்கள்,নিশ্চিত নন? NALSA 15100-এ জিজ্ঞাসা করুন,,draft
+chat.replyingIn,"Replying in {language}","{language} में जवाब दे रहे हैं","{language} मध्ये उत्तर देत आहे","{language} மொழியில் பதிலளிக்கிறது","{language} ভাষায় উত্তর দেওয়া হচ্ছে",,draft
+chat.heardLanguage,"Heard: {language}","सुना गया: {language}","ऐकले: {language}","கேட்டது: {language}","শোনা হয়েছে: {language}",,draft
+settings.speakIn,Speak in,बोलने की भाषा,बोलण्याची भाषा,பேசும் மொழி,কথা বলার ভাষা,,draft
+settings.voiceLanguageAuto,Auto-detect,अपने-आप पहचानें,आपोआप ओळखा,தானாகக் கண்டறி,স্বয়ংক্রিয় শনাক্তকরণ,,draft
+chat.stop,Stop,रोकें,थांबवा,நிறுத்து,থামান,,draft
+chat.stopSpeaking,Stop speaking,बोलना रोकें,बोलणे थांबवा,பேசுவதை நிறுத்து,বলা থামান,,draft
+chat.stoppedAnnouncement,Stopped,रुक गया,थांबवले,நிறுத்தப்பட்டது,থামানো হয়েছে,,draft
+chat.waitingForWake,"Waiting for 'Hey Kural'","'Hey Kural' की प्रतीक्षा में","'Hey Kural' ची प्रतीक्षा करत आहे","'Hey Kural' சொல்லுக்காகக் காத்திருக்கிறது","'Hey Kural'-এর জন্য অপেক্ষা করা হচ্ছে",,draft
+chat.wakeHeard,Hey Kural heard,Hey Kural सुना गया,Hey Kural ऐकले,Hey Kural கேட்டது,Hey Kural শোনা গেছে,,draft
+chat.listeningStatus,Listening...,सुन रहा हूँ...,ऐकत आहे...,கேட்கிறது...,শুনছি...,,draft
+chat.wakeErrorRetry,"I did not hear a question. Say 'Hey Kural' and ask again.","मुझे कोई सवाल नहीं सुनाई दिया। 'Hey Kural' बोलकर फिर पूछें।","मला प्रश्न ऐकू आला नाही. 'Hey Kural' म्हणून पुन्हा विचारा.","கேள்வி கேட்கவில்லை. 'Hey Kural' என்று சொல்லி மீண்டும் கேளுங்கள்.","কোনো প্রশ্ন শোনা যায়নি। 'Hey Kural' বলে আবার জিজ্ঞাসা করুন।",,draft
+chat.switchAppLangPrompt,"Switch app language to {language}?","क्या ऐप की भाषा {language} में बदलें?","अॅपची भाषा {language} मध्ये बदलायची का?","செயலி மொழியை {language} ஆக மாற்றவா?","অ্যাপের ভাষা {language}-এ পরিবর্তন করবেন?",,draft
+chat.switchBtn,Switch,बदलें,बदला,மாற்று,পরিবর্তন করুন,,draft
+chat.dismissSwitch,Dismiss,बंद करें,बंद करा,மூடு,বাদ দিন,,draft

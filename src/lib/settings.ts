@@ -5,10 +5,28 @@ import { LANGUAGES, LanguageCode } from "./types";
 
 export type VoiceGender = "female" | "male";
 
+export const SPEECH_RATE_MIN = 0.5;
+export const SPEECH_RATE_MAX = 2.0;
+
+export const SPEECH_RATE_OPTIONS = [
+  { id: "verySlow", value: 0.75 },
+  { id: "slow", value: 0.85 },
+  { id: "normal", value: 1.0 },
+  { id: "fast", value: 1.2 },
+] as const;
+
+export function clampSpeechRate(rate: unknown): number {
+  if (typeof rate !== "number" || !Number.isFinite(rate)) {
+    return 1.0;
+  }
+  return Math.min(SPEECH_RATE_MAX, Math.max(SPEECH_RATE_MIN, rate));
+}
+
 export interface KyrSettings {
   handsFreeDefault: boolean;
   voiceReplies: boolean;
   voiceGender: VoiceGender;
+  speechRate: number;
   handsFreeConsentGiven: boolean;
   uiLanguage: LanguageCode;
 }
@@ -19,6 +37,7 @@ export const DEFAULT_SETTINGS: KyrSettings = {
   handsFreeDefault: true,
   voiceReplies: true,
   voiceGender: "female",
+  speechRate: 1.0,
   handsFreeConsentGiven: false,
   uiLanguage: "hi-IN",
 };
@@ -35,6 +54,11 @@ export function validateSettings(raw: unknown): KyrSettings {
   }
   const rec = raw as Record<string, unknown>;
 
+  const resolvedUiLanguage: LanguageCode =
+    typeof rec.uiLanguage === "string" && VALID_LANG_CODES.has(rec.uiLanguage)
+      ? (rec.uiLanguage as LanguageCode)
+      : DEFAULT_SETTINGS.uiLanguage;
+
   return {
     handsFreeDefault:
       typeof rec.handsFreeDefault === "boolean"
@@ -48,14 +72,15 @@ export function validateSettings(raw: unknown): KyrSettings {
       rec.voiceGender === "female" || rec.voiceGender === "male"
         ? rec.voiceGender
         : DEFAULT_SETTINGS.voiceGender,
+    speechRate:
+      typeof rec.speechRate === "number" && Number.isFinite(rec.speechRate)
+        ? clampSpeechRate(rec.speechRate)
+        : DEFAULT_SETTINGS.speechRate,
     handsFreeConsentGiven:
       typeof rec.handsFreeConsentGiven === "boolean"
         ? rec.handsFreeConsentGiven
         : DEFAULT_SETTINGS.handsFreeConsentGiven,
-    uiLanguage:
-      typeof rec.uiLanguage === "string" && VALID_LANG_CODES.has(rec.uiLanguage)
-        ? (rec.uiLanguage as LanguageCode)
-        : DEFAULT_SETTINGS.uiLanguage,
+    uiLanguage: resolvedUiLanguage,
   };
 }
 

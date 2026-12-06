@@ -1,6 +1,7 @@
 /**
  * Wake-word detection and continuous SpeechRecognition controller for Hands-free mode.
  * Runs strictly in the browser; never sends wake-listening audio to KYR servers or Sarvam.
+ * Indic-script wake phrases below need native-speaker review.
  */
 
 export const WAKE_PHRASES: readonly string[] = [
@@ -35,8 +36,62 @@ export const FILLER_PHRASES: readonly string[] = [
 
 export const MIN_HANDS_FREE_WORDS = 3;
 
+export const INDIC_WAKE_PHRASES: readonly string[] = [
+  "हे कुरल",
+  "हे कुराल",
+  "हेय कुरल",
+  "ஹே குறள்",
+  "ஹே குரல்",
+  "ஹேய் குறள்",
+  "হে কুরাল",
+  "হেই কুরাল",
+];
+
+const GREETING_TOKENS = new Set([
+  "hey",
+  "hay",
+  "hi",
+  "hello",
+  "ok",
+  "okay",
+  "a",
+  "ay",
+  "he",
+]);
+
+const KURAL_FUZZY_RE =
+  /^(k|c|q|ch)(u|oo|o|a|i)(r|rr|d)(a|aa|u|e|i)?(l|ll|lu)$/;
+
+function levenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  const dp: number[] = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const tmp = dp[j];
+      if (a[i - 1] === b[j - 1]) {
+        dp[j] = prev;
+      } else {
+        dp[j] = 1 + Math.min(prev, dp[j], dp[j - 1]);
+      }
+      prev = tmp;
+    }
+  }
+  return dp[n];
+}
+
+export function isKuralLikeToken(token: string): boolean {
+  if (!token || token.length < 3) return false;
+  if (token === "kyr" || token === "kural") return true;
+  if (KURAL_FUZZY_RE.test(token)) return true;
+  if (token.length >= 4 && levenshtein(token, "kural") <= 2) return true;
+  return false;
+}
+
 export const WAKE_DEBOUNCE_MS = 2000;
-export const WAKE_RESTART_BASE_MS = 250;
+export const WAKE_RESTART_BASE_MS = 150;
 export const WAKE_RESTART_MAX_MS = 2000;
 export const WAKE_MAX_NETWORK_RETRIES = 3;
 
@@ -102,6 +157,32 @@ export function matchesWakePhrase(
     const pattern = new RegExp(`(?:^|\\s)${escapeRegex(phrase)}(?:$|\\s)`);
     if (pattern.test(normalized)) {
       return phrase;
+    }
+  }
+  return null;
+}
+
+/**
+ * Fuzzy wake-word matcher:
+ * - Checks exact WAKE_PHRASES and INDIC_WAKE_PHRASES within the first 6 words
+ * - Checks a greeting token directly followed by a kural-like token within the first 6 words
+ */
+export function matchesWakePhraseFuzzy(
+  transcript: string,
+  phrases: readonly string[] = WAKE_PHRASES
+): string | null {
+  const normalized = normalizeTranscript(transcript);
+  if (!normalized) return null;
+
+  const words = normalized.split(" ").filter(Boolean).slice(0, 6);
+  const headText = words.join(" ");
+
+  const exact = matchesWakePhrase(headText, [...phrases, ...INDIC_WAKE_PHRASES]);
+  if (exact) return exact;
+
+  for (let i = 0; i < words.length - 1; i++) {
+    if (GREETING_TOKENS.has(words[i]) && isKuralLikeToken(words[i + 1])) {
+      return `${words[i]} ${words[i + 1]}`;
     }
   }
   return null;
@@ -295,11 +376,11 @@ export function createWakeWordController(
       for (let i = startIdx; i < event.results.length; i++) {
         const result = event.results[i];
         if (!result) continue;
-        const altCount = result.length ?? 5;
+        const altCount = Math.min(result.length ?? 5, 5);
         for (let alt = 0; alt < altCount; alt++) {
           const transcript = result[alt]?.transcript || "";
           if (!transcript) continue;
-          const matched = matchesWakePhrase(transcript, phrases);
+          const matched = matchesWakePhraseFuzzy(transcript, phrases);
           if (matched) {
             const now = Date.now();
             if (now - lastWakeAt < debounceMs) {
