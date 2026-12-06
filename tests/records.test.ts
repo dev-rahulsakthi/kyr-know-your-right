@@ -1024,8 +1024,8 @@ test("Full details mode, stale-date labels, and filter bar min-w-0 are wired", (
   );
   assert.ok(recordsPanelSrc.includes('handleOpenCase(card, "details")'));
   assert.ok(recordsPanelSrc.includes('handleOpenCase(card, "explain")'));
-  assert.ok(recordsPanelSrc.includes("Last listed"));
-  assert.ok(recordsPanelSrc.includes("Date has passed"));
+  assert.ok(recordsPanelSrc.includes('t("results.lastListedLabel")'));
+  assert.ok(recordsPanelSrc.includes('t("results.dateHasPassed")'));
   assert.ok(!recordsPanelSrc.includes("min-w-[max-content]"));
 
   const pageSrc = fs.readFileSync(

@@ -70,8 +70,9 @@ export function formatHumanDate(
 
   if (diffDays >= 0 && diffDays <= 30) {
     const rel = formatRelativeDaysLocalized(diffDays, languageCode);
-    const capitalized = rel.charAt(0).toUpperCase() + rel.slice(1);
-    return `${formatted} (${capitalized})`;
+    const label =
+      diffDays <= 1 ? rel.charAt(0).toUpperCase() + rel.slice(1) : rel;
+    return `${formatted} (${label})`;
   }
   return formatted;
 }

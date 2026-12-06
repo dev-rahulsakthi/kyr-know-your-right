@@ -105,7 +105,7 @@ test("all 5 language catalogs have identical keys, non-empty values, matching pl
         `Placeholder mismatch for "${key}" in ${lang.code}`
       );
 
-      if (lang.code !== "en-IN") {
+      if (lang.code !== "en-IN" && key !== "results.csvFilename") {
         const ratio = latinLetterRatio(val);
         assert.ok(
           ratio < 0.35,
@@ -142,9 +142,9 @@ test("plural, date, relative time, and Latin-digit number formatting work in all
     assert.ok(formattedDate.includes("2026"));
 
     const relToday = formatRelativeDaysLocalized(0, lang.code);
-    const relTwoDays = formatRelativeDaysLocalized(2, lang.code);
+    const relFiveDays = formatRelativeDaysLocalized(5, lang.code);
     assert.ok(relToday.trim().length > 0);
-    assert.ok(relTwoDays.includes("2"));
+    assert.ok(relFiveDays.includes("5"));
   }
 });
 

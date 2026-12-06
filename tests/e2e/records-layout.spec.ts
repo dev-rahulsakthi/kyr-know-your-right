@@ -313,4 +313,25 @@ test.describe("App shell layout & Check my records", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
   });
+
+  test("pseudo-locale ?lang=xx wraps visible UI strings and 5-language layout has no horizontal overflow", async ({
+    page,
+  }) => {
+    await page.goto("http://localhost:3000/?lang=xx");
+    await expect(page.getByRole("heading").first()).toContainText("[[");
+    await expect(page.getByRole("button", { name: /\[\[/ }).first()).toBeVisible();
+
+    for (const lang of ["en-IN", "hi-IN", "mr-IN", "ta-IN", "bn-IN"]) {
+      await page.goto(`http://localhost:3000/?lang=${lang}`);
+      const expectedShort = lang.split("-")[0];
+      await expect(page.locator("html")).toHaveAttribute("lang", expectedShort);
+      for (const width of [390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        const overflowX = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+        );
+        expect(overflowX).toBe(false);
+      }
+    }
+  });
 });
