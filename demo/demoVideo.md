@@ -13,12 +13,12 @@
 KYR is built around a **voice-first, privacy-first** pipeline so citizens who struggle with English or legal jargon can speak naturally and hear plain-language answers:
 
 1. **Voice Input (`src/lib/audio-recorder.ts` + `src/app/api/stt/route.ts`)**
-   - Captures **16 kHz mono PCM WAV** in the browser (with echo cancellation, noise suppression, and 29-second auto-stop).
+   - Captures **16 kHz mono PCM WAV** in the browser (with echo cancellation, noise suppression, and no recording time cutoff).
    - Sends audio to **Sarvam AI (`saaras:v3`)** for Indian-language speech-to-text across 5 languages (`en-IN`, `hi-IN`, `mr-IN`, `ta-IN`, `bn-IN`).
    - **Resilience:** Automatically falls back to the browser's **Web Speech API (`SpeechRecognition`)** if the Sarvam key is missing, rate-limited, or quota-exhausted (`401/402/403/429`).
 2. **Legal Reasoning & Live Grounding (`src/app/api/chat/route.ts` + `src/lib/llm.ts` + `src/lib/ecourts.ts`)**
    - Grounds answers with live **eCourtsIndia Partner API** data (16-char CNR lookup, `/v2/search`, cause lists, and Acts/Sections) plus curated topic action guides.
-   - Multi-provider LLM waterfall: **Groq (`qwen/qwen3.8-27b`)** → **Google Gemini** (stateless Interactions API & multimodal `generateContent`) → **Anthropic Claude (`claude-sonnet-5-5`)** → offline statutory summaries (`src/lib/demo-responses.ts`).
+   - Multi-provider LLM waterfall: **Groq (`qwen/qwen3.8-27b`)** → **Google Gemini** (stateless Interactions API & multimodal `generateContent`) → **Anthropic Claude (`claude-sonnet-5-5`)** → labelled local reference summaries (`data/laws/*.txt`).
 3. **Voice Output (`src/app/api/tts/route.ts` + `src/lib/speech-client.ts`)**
    - Converts plain-language replies into natural speech using **Sarvam AI (`bulbul:v3`, speaker `shubh`)** with sentence-boundary chunking (`<= 2500` chars).
    - **Resilience:** Automatically falls back to client-side `window.speechSynthesis` if Sarvam TTS is unavailable, and supports a top-right **Voice replies: On/Off** toggle.

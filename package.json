@@ -12,7 +12,7 @@
     "secrets:check": "node scripts/check-secrets.mjs",
     "preflight": "node scripts/preflight.mjs",
     "accuracy": "node scripts/run-accuracy.mjs",
-    "test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/records.test.js .test-dist/tests/hands-free.test.js .test-dist/tests/i18n.test.js .test-dist/tests/hardening.test.js .test-dist/tests/small-improvements.test.js .test-dist/tests/voice-language.test.js .test-dist/tests/stop-speaking.test.js .test-dist/tests/wake-reliability.test.js .test-dist/tests/reliability.test.js .test-dist/tests/knowledge.test.js .test-dist/tests/accuracy.test.js .test-dist/tests/voice-quality.test.js .test-dist/tests/pwa.test.js .test-dist/tests/counters.test.js .test-dist/tests/search-match.test.js .test-dist/tests/fallback.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/records.test.js .test-dist/tests/hands-free.test.js .test-dist/tests/i18n.test.js .test-dist/tests/hardening.test.js .test-dist/tests/small-improvements.test.js .test-dist/tests/voice-language.test.js .test-dist/tests/stop-speaking.test.js .test-dist/tests/wake-reliability.test.js .test-dist/tests/reliability.test.js .test-dist/tests/knowledge.test.js .test-dist/tests/accuracy.test.js .test-dist/tests/voice-quality.test.js .test-dist/tests/pwa.test.js .test-dist/tests/counters.test.js .test-dist/tests/search-match.test.js .test-dist/tests/fallback.test.js .test-dist/tests/voice-guided.test.js",
     "test:e2e": "playwright test",
     "test:a11y": "playwright test tests/e2e/a11y.spec.ts",
     "test:responsive": "playwright test tests/e2e/responsive.spec.ts",

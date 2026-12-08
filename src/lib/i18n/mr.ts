@@ -225,6 +225,28 @@ export const mrCatalog: TranslationCatalog = {
     findMyCasesBtn: "माझे खटले शोधा",
     searchingText: "न्यायालयीन नोंदी शोधत आहे... ({count} जुळण्या)",
     loadingStates: "राज्ये आणि जिल्हे लोड होत आहेत...",
+    voiceNameMicLabel: "पूर्ण नाव बोला",
+    voiceAskName: "कृपया शोधण्यासाठी पूर्ण नाव बोला, किंवा रद्द म्हणा.",
+    voiceNameTooShort:
+      "कृपया किमान ३ अक्षरांचे पूर्ण नाव बोला, किंवा रद्द म्हणा.",
+    voiceAskState: "राज्याचे नाव बोला, किंवा सर्व राज्यांसाठी सोडा म्हणा.",
+    voiceStateNotFound:
+      "ते राज्य सापडले नाही. कृपया राज्याचे नाव पुन्हा बोला, किंवा सोडा म्हणा.",
+    voiceAskDistrict: "जिल्ह्याचे नाव बोला, किंवा सर्व जिल्ह्यांसाठी सोडा म्हणा.",
+    voiceDistrictNotFound:
+      "तो जिल्हा सापडला नाही. कृपया जिल्ह्याचे नाव पुन्हा बोला, किंवा सोडा म्हणा.",
+    voiceAskConsent:
+      "हे तुमचे स्वतःचे नाव आहे का, की कोणाचे तरी परवानगीने? माझे नाव, दुसऱ्याचे नाव, किंवा रद्द म्हणा.",
+    voiceConsentUnclear:
+      "कृपया माझे नाव, परवानगीने दुसऱ्याचे नाव, किंवा रद्द म्हणा.",
+    voiceConfirmDetails:
+      "{name}{locationPart} शोधण्यासाठी तयार आहे. शोधण्यासाठी होय, बदलण्यासाठी नाही, किंवा रद्द म्हणा.",
+    voiceLocationState: ", {state} मध्ये",
+    voiceLocationStateDistrict: ", {district}, {state} मध्ये",
+    voiceConfirmUnclear: "शोधण्यासाठी होय, बदलण्यासाठी नाही, किंवा रद्द म्हणा.",
+    voiceResultsSummary:
+      "{count} संभाव्य जुळणारे खटले सापडले. हे सारख्या नावाच्या इतर लोकांचेही असू शकतात.",
+    voiceResultsNone: "कोणतेही जुळणारे खटले सापडले नाहीत.",
     retryBtn: "पुन्हा प्रयत्न करा",
     hideNames: "नावे लपवा",
     namesHidden: "नावे लपवली आहेत",
@@ -423,6 +445,24 @@ export const mrCatalog: TranslationCatalog = {
     calendarOutlook: "आउटलुक",
     calendarDownloadIcs: ".ics फाइल डाउनलोड करा",
     calendarPopupBlocked: "पॉप-अप ब्लॉक असल्यामुळे .ics फाइल डाउनलोड केली आहे.",
+    voiceAskCnr: "कृपया तुमचा १६-अक्षरी सीएनआर क्रमांक बोला, किंवा रद्द म्हणा.",
+    voiceCnrMissing:
+      "मला {cnr} ऐकू आले, ज्यामध्ये {missing} अक्षरे कमी आहेत. कृपया पूर्ण १६-अक्षरी क्रमांक बोला, किंवा रद्द म्हणा.",
+    voiceCnrTooLong:
+      "त्यात १६ पेक्षा जास्त अक्षरे होती. कृपया १६-अक्षरी क्रमांक पुन्हा बोला, किंवा रद्द म्हणा.",
+    voiceCnrInvalid:
+      "हा १६-अक्षरी सीएनआर स्वरूपाशी जुळत नाही. कृपया पुन्हा प्रयत्न करा, किंवा रद्द म्हणा.",
+    voiceConfirmCnr:
+      "मला {spokenCnr} ऐकू आले. पुष्टीसाठी होय, दुरुस्तीसाठी नाही, किंवा रद्द म्हणा.",
+    voiceAskConsent:
+      "कृपया हा तुमचा स्वतःचा खटला आहे किंवा तुमच्याकडे परवानगी आहे याची पुष्टी करा. शोधण्यासाठी होय म्हणा, किंवा रद्द म्हणा.",
+    voiceConsentUnclear:
+      "परवानगीची पुष्टी करण्यासाठी स्पष्ट होय म्हणा, किंवा रद्द म्हणा.",
+    voiceCancelled: "रद्द केले.",
+    voiceSummaryWithNext:
+      "{court} येथे {caseType}. स्थिती: {status}. टप्पा: {stage}. पुढील सुनावणी: {nextHearing}.",
+    voiceSummaryNoNext:
+      "{court} येथे {caseType}. स्थिती: {status}. टप्पा: {stage}.",
   },
   ics: {
     title: "न्यायालयीन सुनावणी",
@@ -512,7 +552,8 @@ export const mrCatalog: TranslationCatalog = {
     colService: "सेवा",
     colReceives: "काय मिळते",
     colWhy: "का",
-    sarvamReceives: "आवाज ऑडिओ आणि उत्तराचा मजकूर",
+    sarvamReceives:
+      "आवाज ऑडिओ (बोललेली नावे आणि सीएनआरसह) आणि उत्तराचा मजकूर",
     sarvamWhy: "बोलण्यातून मजकूर आणि मजकुरातून आवाज",
     aiReceives: "तुमचा प्रश्न आणि नावाशिवाय खटल्याची माहिती (नावे किंवा CNR नाहीत)",
     aiWhy: "सोप्या भाषेत उत्तर लिहिण्यासाठी",

@@ -225,6 +225,28 @@ export const enCatalog: TranslationCatalog = {
     findMyCasesBtn: "Find my cases",
     searchingText: "Searching court records... ({count} matches so far)",
     loadingStates: "Loading states and districts...",
+    voiceNameMicLabel: "Speak full name",
+    voiceAskName: "Please say the full name you want to search, or say cancel.",
+    voiceNameTooShort:
+      "Please say a full name of at least 3 letters, or say cancel.",
+    voiceAskState: "Say the state name, or say skip for all states.",
+    voiceStateNotFound:
+      "I could not match that state. Say the state name again, or say skip.",
+    voiceAskDistrict: "Say the district name, or say skip for all districts.",
+    voiceDistrictNotFound:
+      "I could not match that district. Say the district name again, or say skip.",
+    voiceAskConsent:
+      "Is this your own name, or someone else's name with their permission? Say my own name, someone else with permission, or cancel.",
+    voiceConsentUnclear:
+      "Please say my own name, someone else with permission, or cancel.",
+    voiceConfirmDetails:
+      "Ready to search for {name}{locationPart}. Say yes to search, no to re-enter, or cancel.",
+    voiceLocationState: ", in {state}",
+    voiceLocationStateDistrict: ", in {district}, {state}",
+    voiceConfirmUnclear: "Say yes to search, no to change, or cancel.",
+    voiceResultsSummary:
+      "Found {count} possible matching cases. These may belong to other people with a similar name.",
+    voiceResultsNone: "No matching cases were found.",
     retryBtn: "Retry",
     hideNames: "Hide names",
     namesHidden: "Names hidden",
@@ -424,6 +446,24 @@ export const enCatalog: TranslationCatalog = {
     calendarOutlook: "Outlook",
     calendarDownloadIcs: "Download .ics file",
     calendarPopupBlocked: "Popup was blocked, so the .ics file was downloaded instead.",
+    voiceAskCnr: "Please tell your CNR number.",
+    voiceCnrMissing:
+      "I heard {cnr}, which is missing {missing} characters. Please say the full 16-character CNR, or say cancel.",
+    voiceCnrTooLong:
+      "That had more than 16 characters. Please say your 16-character CNR again, or say cancel.",
+    voiceCnrInvalid:
+      "That does not match a 16-character CNR format. Please try again, or say cancel.",
+    voiceConfirmCnr:
+      "I heard {spokenCnr}. Say yes to confirm, no to correct it, or cancel.",
+    voiceAskConsent:
+      "Please confirm this is your own case or you have permission to check it. Say yes to search, or say cancel.",
+    voiceConsentUnclear:
+      "I need a clear yes to confirm permission, or say cancel.",
+    voiceCancelled: "Cancelled.",
+    voiceSummaryWithNext:
+      "{caseType} at {court}. Status: {status}. Stage: {stage}. Next hearing: {nextHearing}.",
+    voiceSummaryNoNext:
+      "{caseType} at {court}. Status: {status}. Stage: {stage}.",
   },
   ics: {
     title: "Court hearing",
@@ -513,7 +553,8 @@ export const enCatalog: TranslationCatalog = {
     colService: "Service",
     colReceives: "What it receives",
     colWhy: "Why",
-    sarvamReceives: "Voice audio and answer text",
+    sarvamReceives:
+      "Voice audio (including spoken names and CNRs) and answer text",
     sarvamWhy: "Speech to text and text to speech",
     aiReceives: "Your question and non-name case facts (no names or CNRs)",
     aiWhy: "To write a plain-language answer",

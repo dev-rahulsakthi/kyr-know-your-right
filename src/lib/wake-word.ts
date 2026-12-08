@@ -6,6 +6,15 @@
 
 export const WAKE_PHRASES: readonly string[] = [
   "hey kural",
+  "hey kurl",
+  "hey carol",
+  "hey kurel",
+  "hey koral",
+  "hey keral",
+  "hey kerala",
+  "hey gural",
+  "hey kurul",
+  "hey quarrel",
   "ok kural",
   "okay kural",
   "hello kural",
@@ -91,7 +100,7 @@ export function isKuralLikeToken(token: string): boolean {
 }
 
 export const WAKE_DEBOUNCE_MS = 2000;
-export const WAKE_RESTART_BASE_MS = 150;
+export const WAKE_RESTART_BASE_MS = 50;
 export const WAKE_RESTART_MAX_MS = 2000;
 export const WAKE_MAX_NETWORK_RETRIES = 3;
 
@@ -329,9 +338,13 @@ export function createWakeWordController(
     recognition.onerror = null;
     recognition.onend = null;
     try {
-      recognition.stop();
+      if (typeof recognition.abort === "function") {
+        recognition.abort();
+      } else {
+        recognition.stop();
+      }
     } catch {
-      // ignore stop errors when already ended
+      // ignore abort/stop errors when already ended
     }
     recognition = null;
   };
@@ -363,6 +376,7 @@ export function createWakeWordController(
     instance.lang = "en-IN";
     instance.maxAlternatives = 5;
 
+    let sessionHadError = false;
     instance.onresult = (event) => {
       options.onEvent?.("result");
       if (!active || fatalStop) return;
@@ -376,11 +390,17 @@ export function createWakeWordController(
       for (let i = startIdx; i < event.results.length; i++) {
         const result = event.results[i];
         if (!result) continue;
+        const prevTranscript =
+          i > 0 ? event.results[i - 1]?.[0]?.transcript?.trim() || "" : "";
         const altCount = Math.min(result.length ?? 5, 5);
         for (let alt = 0; alt < altCount; alt++) {
           const transcript = result[alt]?.transcript || "";
           if (!transcript) continue;
-          const matched = matchesWakePhraseFuzzy(transcript, phrases);
+          const matched =
+            matchesWakePhraseFuzzy(transcript, phrases) ??
+            (prevTranscript
+              ? matchesWakePhraseFuzzy(`${prevTranscript} ${transcript}`, phrases)
+              : null);
           if (matched) {
             const now = Date.now();
             if (now - lastWakeAt < debounceMs) {
@@ -417,6 +437,7 @@ export function createWakeWordController(
       }
 
       if (err === "network") {
+        sessionHadError = true;
         networkRetryCount += 1;
         if (networkRetryCount > maxNetworkRetries) {
           fatalStop = true;
@@ -433,6 +454,9 @@ export function createWakeWordController(
         return;
       }
 
+      if (err && err !== "no-speech") {
+        sessionHadError = true;
+      }
       // "no-speech" and "aborted" restart quietly via onend/backoff
     };
 
@@ -440,6 +464,11 @@ export function createWakeWordController(
       options.onEvent?.("end");
       recognition = null;
       if (!active || fatalStop) return;
+      if (!sessionHadError) {
+        restartBackoffMs = restartBaseMs;
+        scheduleRestart(restartBaseMs);
+        return;
+      }
       const delay = Math.min(restartBackoffMs, restartMaxMs);
       restartBackoffMs = Math.min(restartBackoffMs * 2, restartMaxMs);
       scheduleRestart(delay);

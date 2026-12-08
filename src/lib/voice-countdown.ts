@@ -10,8 +10,17 @@ export interface CountdownState {
 
 export function getCountdownState(
   secondsElapsed: number,
-  isRecording: boolean
+  isRecording: boolean,
+  maxSeconds = RECORDING_MAX_SECONDS
 ): CountdownState {
+  if (maxSeconds <= 0) {
+    return {
+      showCountdown: false,
+      secondsLeft: 0,
+      progressPct: 100,
+      announceTenSecondsLeft: false,
+    };
+  }
   if (!isRecording || secondsElapsed < RECORDING_COUNTDOWN_START_SEC) {
     return {
       showCountdown: false,

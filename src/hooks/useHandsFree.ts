@@ -21,6 +21,7 @@ export interface UseHandsFreeOptions {
   sendTextQuestion: (transcript: string) => Promise<HandsFreeSendResult>;
   speakReply: (text: string, replyLanguage?: LanguageCode) => Promise<void>;
   onWakeDing?: () => void;
+  onWakePrompt?: () => Promise<string | null>;
 }
 
 const INITIAL_SNAPSHOT: HandsFreeSnapshot = {
@@ -56,6 +57,7 @@ export function useHandsFree({
   sendTextQuestion,
   speakReply,
   onWakeDing,
+  onWakePrompt,
 }: UseHandsFreeOptions) {
   const [snapshot, setSnapshot] = useState<HandsFreeSnapshot>(INITIAL_SNAPSHOT);
 
@@ -65,6 +67,7 @@ export function useHandsFree({
   const sendAudioRef = useRef(sendAudio);
   const sendTextRef = useRef(sendTextQuestion);
   const speakRef = useRef(speakReply);
+  const onWakePromptRef = useRef(onWakePrompt);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const machineRef = useRef<HandsFreeMachine | null>(null);
 
@@ -91,6 +94,10 @@ export function useHandsFree({
   useEffect(() => {
     speakRef.current = speakReply;
   }, [speakReply]);
+
+  useEffect(() => {
+    onWakePromptRef.current = onWakePrompt;
+  }, [onWakePrompt]);
 
   const acquireWakeLock = useCallback(async () => {
     if (!getCapabilities().wakeLock) return;
@@ -129,6 +136,8 @@ export function useHandsFree({
       sendTextQuestion: (text) => sendTextRef.current(text),
       speakReply: (text, replyLanguage) => speakRef.current(text, replyLanguage),
       onWakeDing: () => onWakeDing?.(),
+      onWakePrompt: async () =>
+        onWakePromptRef.current ? await onWakePromptRef.current() : null,
       onSnapshot: (next) => setSnapshot(next),
       acquireWakeLock,
       releaseWakeLock,
@@ -185,6 +194,10 @@ export function useHandsFree({
     machineRef.current?.cancelSpeakingToWaiting();
   }, []);
 
+  const cancelActiveTurnToWaiting = useCallback(async () => {
+    await machineRef.current?.cancelActiveTurnToWaiting();
+  }, []);
+
   const stopRecording = useCallback(async () => {
     await machineRef.current?.stopRecording();
   }, []);
@@ -203,5 +216,6 @@ export function useHandsFree({
     pauseForManualMic,
     resumeAfterManualMic,
     cancelSpeakingToWaiting,
+    cancelActiveTurnToWaiting,
   };
 }

@@ -163,6 +163,21 @@ export interface TranslationCatalog {
     findMyCasesBtn: string;
     searchingText: string;
     loadingStates: string;
+    voiceNameMicLabel: string;
+    voiceAskName: string;
+    voiceNameTooShort: string;
+    voiceAskState: string;
+    voiceStateNotFound: string;
+    voiceAskDistrict: string;
+    voiceDistrictNotFound: string;
+    voiceAskConsent: string;
+    voiceConsentUnclear: string;
+    voiceConfirmDetails: string;
+    voiceLocationState: string;
+    voiceLocationStateDistrict: string;
+    voiceConfirmUnclear: string;
+    voiceResultsSummary: string;
+    voiceResultsNone: string;
     retryBtn: string;
     hideNames: string;
     namesHidden: string;
@@ -337,6 +352,16 @@ export interface TranslationCatalog {
     calendarOutlook: string;
     calendarDownloadIcs: string;
     calendarPopupBlocked: string;
+    voiceAskCnr: string;
+    voiceCnrMissing: string;
+    voiceCnrTooLong: string;
+    voiceCnrInvalid: string;
+    voiceConfirmCnr: string;
+    voiceAskConsent: string;
+    voiceConsentUnclear: string;
+    voiceCancelled: string;
+    voiceSummaryWithNext: string;
+    voiceSummaryNoNext: string;
   };
   ics: {
     title: string;

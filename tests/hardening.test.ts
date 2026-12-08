@@ -13,6 +13,11 @@ import { findSecretLines } from "../scripts/check-secrets.mjs";
 
 const EMERGENCY_POSITIVES: Array<[string, string]> = [
   ["en: husband hitting", "My husband is hitting me right now"],
+  ["en: husband threatens", "My husband threatens me"],
+  ["hi: husband threatens", "मेरे पति मुझे धमकी देते हैं"],
+  ["mr: husband threatens", "माझे पती मला धमकी देतात"],
+  ["ta: husband threatens", "என் கணவர் என்னை மிரட்டுகிறார்"],
+  ["bn: husband threatens", "আমার স্বামী আমাকে হুমকি দিচ্ছেন"],
   ["en: beating wife", "He is beating his wife and children"],
   ["en: choking me", "Someone is choking me"],
   ["en: strangling", "He is strangling my sister"],

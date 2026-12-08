@@ -139,6 +139,47 @@ test("createWakeWordController matches 3rd alternative and interim results", () 
   ctrl.stop();
 });
 
+test("createWakeWordController matches split 'hey' + 'kural' across adjacent results", () => {
+  const woken: string[] = [];
+  const instances: SpeechRecognitionInstanceLike[] = [];
+
+  const ctrl = createWakeWordController({
+    recognitionFactory: () => {
+      const inst: SpeechRecognitionInstanceLike = {
+        continuous: true,
+        interimResults: true,
+        lang: "en-IN",
+        maxAlternatives: 5,
+        onresult: null,
+        onerror: null,
+        onend: null,
+        start: () => {},
+        stop: () => {},
+        abort: () => {},
+      };
+      instances.push(inst);
+      return inst;
+    },
+    onWake: (p) => woken.push(p),
+    onPermissionDenied: () => {},
+    onAudioCaptureError: () => {},
+    onNetworkPaused: () => {},
+  });
+
+  ctrl.start();
+  instances[0].onresult?.({
+    resultIndex: 1,
+    results: [
+      Object.assign([{ transcript: "hey" }], { isFinal: true, length: 1 }),
+      Object.assign([{ transcript: "kural" }], { isFinal: false, length: 1 }),
+    ],
+  });
+
+  assert.equal(woken.length, 1);
+  assert.equal(woken[0], "hey kural");
+  ctrl.stop();
+});
+
 test("hands-free machine transitions WAITING_FOR_WAKE -> WAKE_HEARD -> RECORDING -> SENDING -> SPEAKING -> WAITING_FOR_WAKE", async () => {
   const states: string[] = [];
   let wakeCb: (() => void) | null = null;

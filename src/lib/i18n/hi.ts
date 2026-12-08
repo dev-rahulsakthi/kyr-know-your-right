@@ -225,6 +225,28 @@ export const hiCatalog: TranslationCatalog = {
     findMyCasesBtn: "मेरे केस खोजें",
     searchingText: "अदालती रिकॉर्ड खोजे जा रहे हैं... ({count} मिलान)",
     loadingStates: "राज्य और जिले लोड हो रहे हैं...",
+    voiceNameMicLabel: "पूरा नाम बोलें",
+    voiceAskName: "कृपया खोजने के लिए पूरा नाम बोलें, या रद्द कहें।",
+    voiceNameTooShort:
+      "कृपया कम से कम 3 अक्षरों का पूरा नाम बोलें, या रद्द कहें।",
+    voiceAskState: "राज्य का नाम बोलें, या सभी राज्यों के लिए स्किप कहें।",
+    voiceStateNotFound:
+      "वह राज्य नहीं मिल सका। कृपया राज्य का नाम फिर से बोलें, या स्किप कहें।",
+    voiceAskDistrict: "जिले का नाम बोलें, या सभी जिलों के लिए स्किप कहें।",
+    voiceDistrictNotFound:
+      "वह जिला नहीं मिल सका। कृपया जिले का नाम फिर से बोलें, या स्किप कहें।",
+    voiceAskConsent:
+      "क्या यह आपका अपना नाम है, या किसी और का नाम उनकी अनुमति से? मेरा नाम, किसी और का नाम, या रद्द कहें।",
+    voiceConsentUnclear:
+      "कृपया मेरा नाम, किसी और का नाम अनुमति के साथ, या रद्द कहें।",
+    voiceConfirmDetails:
+      "{name}{locationPart} खोजने के लिए तैयार। खोजने के लिए हाँ, बदलने के लिए नहीं, या रद्द कहें।",
+    voiceLocationState: ", {state} में",
+    voiceLocationStateDistrict: ", {district}, {state} में",
+    voiceConfirmUnclear: "खोजने के लिए हाँ, बदलने के लिए नहीं, या रद्द कहें।",
+    voiceResultsSummary:
+      "{count} संभावित मिलते-जुलते मामले मिले। ये समान नाम वाले अन्य लोगों के भी हो सकते हैं।",
+    voiceResultsNone: "कोई मिलता-जुलता मामला नहीं मिला।",
     retryBtn: "फिर से कोशिश करें",
     hideNames: "नाम छिपाएं",
     namesHidden: "नाम छिपे हैं",
@@ -423,6 +445,24 @@ export const hiCatalog: TranslationCatalog = {
     calendarOutlook: "आउटलुक",
     calendarDownloadIcs: ".ics फ़ाइल डाउनलोड करें",
     calendarPopupBlocked: "पॉप-अप ब्लॉक था, इसलिए .ics फ़ाइल डाउनलोड की गई है।",
+    voiceAskCnr: "कृपया अपना 16-अक्षरों का सीएनआर नंबर बोलें, या रद्द कहें।",
+    voiceCnrMissing:
+      "मुझे {cnr} सुनाई दिया, जिसमें {missing} अक्षर कम हैं। कृपया पूरा 16-अक्षरों का नंबर बोलें, या रद्द कहें।",
+    voiceCnrTooLong:
+      "उसमें 16 से अधिक अक्षर थे। कृपया 16-अक्षरों का नंबर फिर से बोलें, या रद्द कहें।",
+    voiceCnrInvalid:
+      "यह 16-अक्षरों के सीएनआर प्रारूप से मेल नहीं खाता। कृपया फिर से बोलें, या रद्द कहें।",
+    voiceConfirmCnr:
+      "मैंने {spokenCnr} सुना। पुष्टि के लिए हाँ, सुधारने के लिए नहीं, या रद्द कहें।",
+    voiceAskConsent:
+      "कृपया पुष्टि करें कि यह आपका अपना मामला है या आपके पास अनुमति है। खोजने के लिए हाँ कहें, या रद्द कहें।",
+    voiceConsentUnclear:
+      "अनुमति की पुष्टि के लिए स्पष्ट हाँ कहें, या रद्द कहें।",
+    voiceCancelled: "रद्द कर दिया गया।",
+    voiceSummaryWithNext:
+      "{court} में {caseType}। स्थिति: {status}। चरण: {stage}। अगली सुनवाई: {nextHearing}।",
+    voiceSummaryNoNext:
+      "{court} में {caseType}। स्थिति: {status}। चरण: {stage}।",
   },
   ics: {
     title: "अदालती सुनवाई",
@@ -512,7 +552,8 @@ export const hiCatalog: TranslationCatalog = {
     colService: "सेवा",
     colReceives: "क्या प्राप्त होता है",
     colWhy: "क्यों",
-    sarvamReceives: "आवाज़ ऑडियो और उत्तर का टेक्स्ट",
+    sarvamReceives:
+      "आवाज़ ऑडियो (बोले गए नाम और सीएनआर सहित) और उत्तर का टेक्स्ट",
     sarvamWhy: "आवाज़ से टेक्स्ट और टेक्स्ट से आवाज़",
     aiReceives: "आपका सवाल और बिना नाम के केस तथ्य (कोई नाम या CNR नहीं)",
     aiWhy: "सरल भाषा में उत्तर लिखने के लिए",

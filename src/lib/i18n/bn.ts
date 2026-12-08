@@ -225,6 +225,28 @@ export const bnCatalog: TranslationCatalog = {
     findMyCasesBtn: "আমার মামলা খুঁজুন",
     searchingText: "আদালতের রেকর্ড খোঁজা হচ্ছে... ({count}টি মিল)",
     loadingStates: "রাজ্য ও জেলা লোড হচ্ছে...",
+    voiceNameMicLabel: "পুরো নাম বলুন",
+    voiceAskName: "খুঁজতে চাওয়া পুরো নামটি বলুন, অথবা বাতিল বলুন।",
+    voiceNameTooShort:
+      "অনুগ্রহ করে কমপক্ষে ৩ অক্ষরের পুরো নাম বলুন, অথবা বাতিল বলুন।",
+    voiceAskState: "রাজ্যের নাম বলুন, অথবা সব রাজ্যের জন্য বাদ দিন বলুন।",
+    voiceStateNotFound:
+      "সেই রাজ্যটি মেলেনি। রাজ্যের নাম আবার বলুন, অথবা বাদ দিন বলুন।",
+    voiceAskDistrict: "জেলার নাম বলুন, অথবা সব জেলার জন্য বাদ দিন বলুন।",
+    voiceDistrictNotFound:
+      "সেই জেলাটি মেলেনি। জেলার নাম আবার বলুন, অথবা বাদ দিন বলুন।",
+    voiceAskConsent:
+      "এটি কি আপনার নিজের নাম, নাকি অনুমতি নিয়ে অন্য কারও নাম? আমার নাম, অন্য কারও নাম, অথবা বাতিল বলুন।",
+    voiceConsentUnclear:
+      "অনুগ্রহ করে আমার নাম, অনুমতি নিয়ে অন্য কারও নাম, অথবা বাতিল বলুন।",
+    voiceConfirmDetails:
+      "{name}{locationPart} খুঁজতে প্রস্তুত। খুঁজতে হ্যাঁ, পরিবর্তন করতে না, অথবা বাতিল বলুন।",
+    voiceLocationState: ", {state}-এ",
+    voiceLocationStateDistrict: ", {district}, {state}-এ",
+    voiceConfirmUnclear: "খুঁজতে হ্যাঁ, পরিবর্তন করতে না, অথবা বাতিল বলুন।",
+    voiceResultsSummary:
+      "{count}টি সম্ভাব্য মিল পাওয়া গেছে। এগুলি একই নামের অন্য মানুষেরও হতে পারে।",
+    voiceResultsNone: "কোনো মিল পাওয়া যায়নি।",
     retryBtn: "আবার চেষ্টা করুন",
     hideNames: "নাম লুকান",
     namesHidden: "নাম লুকানো হয়েছে",
@@ -423,6 +445,24 @@ export const bnCatalog: TranslationCatalog = {
     calendarOutlook: "আউটলুক",
     calendarDownloadIcs: ".ics ফাইল ডাউনলোড করুন",
     calendarPopupBlocked: "পপ-আপ ব্লক থাকায় .ics ফাইল ডাউনলোড করা হয়েছে।",
+    voiceAskCnr: "অনুগ্রহ করে আপনার ১৬-অক্ষরের সিএনআর নম্বর বলুন, অথবা বাতিল বলুন।",
+    voiceCnrMissing:
+      "আমি {cnr} শুনেছি, যেখানে {missing}টি অক্ষর কম আছে। অনুগ্রহ করে পুরো ১৬-অক্ষরের নম্বর বলুন, অথবা বাতিল বলুন।",
+    voiceCnrTooLong:
+      "এতে ১৬টির বেশি অক্ষর ছিল। অনুগ্রহ করে ১৬-অক্ষরের নম্বর আবার বলুন, অথবা বাতিল বলুন।",
+    voiceCnrInvalid:
+      "এটি ১৬-অক্ষরের সিএনআর ফরম্যাটের সাথে মিলছে না। আবার চেষ্টা করুন, অথবা বাতিল বলুন।",
+    voiceConfirmCnr:
+      "আমি {spokenCnr} শুনেছি। নিশ্চিত করতে হ্যাঁ, সংশোধন করতে না, অথবা বাতিল বলুন।",
+    voiceAskConsent:
+      "অনুগ্রহ করে নিশ্চিত করুন এটি আপনার নিজের মামলা বা আপনার অনুমতি আছে। খুঁজতে হ্যাঁ বলুন, অথবা বাতিল বলুন।",
+    voiceConsentUnclear:
+      "অনুমতি নিশ্চিত করতে স্পষ্ট হ্যাঁ বলুন, অথবা বাতিল বলুন।",
+    voiceCancelled: "বাতিল করা হয়েছে।",
+    voiceSummaryWithNext:
+      "{court}-এ {caseType}। অবস্থা: {status}। পর্যায়: {stage}। পরবর্তী শুনানি: {nextHearing}।",
+    voiceSummaryNoNext:
+      "{court}-এ {caseType}। অবস্থা: {status}। পর্যায়: {stage}।",
   },
   ics: {
     title: "আদালতের শুনানি",
@@ -512,7 +552,8 @@ export const bnCatalog: TranslationCatalog = {
     colService: "পরিষেবা",
     colReceives: "কী পায়",
     colWhy: "কেন",
-    sarvamReceives: "ভয়েস অডিও এবং উত্তরের লেখা",
+    sarvamReceives:
+      "ভয়েস অডিও (বলা নাম এবং সিএনআর সহ) এবং উত্তরের লেখা",
     sarvamWhy: "কথা থেকে লেখা এবং লেখা থেকে কথা",
     aiReceives: "আপনার প্রশ্ন ও নামহীন মামলার তথ্য (নাম বা CNR নয়)",
     aiWhy: "সহজ ভাষায় উত্তর লিখতে",

@@ -4,7 +4,7 @@
  */
 
 const TARGET_SAMPLE_RATE = 16000;
-export const MAX_RECORDING_SECONDS = 29;
+export const MAX_RECORDING_SECONDS = 0; // 0 = no time limit
 export const VAD_VOLUME_THRESHOLD = 0.02;
 export const VAD_SILENCE_STOP_MS = 1500;
 export const VAD_NO_SPEECH_TIMEOUT_MS = 6000;
@@ -210,7 +210,9 @@ export async function startWavRecording(
     }
     stopped = true;
     clearInterval(tickInterval);
-    clearTimeout(autoStopTimer);
+    if (autoStopTimer !== null) {
+      clearTimeout(autoStopTimer);
+    }
     if (vadInterval) {
       clearInterval(vadInterval);
       vadInterval = null;
@@ -274,12 +276,15 @@ export async function startWavRecording(
     }, 80);
   }
 
-  const autoStopTimer = setTimeout(async () => {
-    if (!stopped) {
-      const blob = await finalize();
-      onAutoStop(blob);
-    }
-  }, MAX_RECORDING_SECONDS * 1000);
+  const autoStopTimer =
+    MAX_RECORDING_SECONDS > 0
+      ? setTimeout(async () => {
+          if (!stopped) {
+            const blob = await finalize();
+            onAutoStop(blob);
+          }
+        }, MAX_RECORDING_SECONDS * 1000)
+      : null;
 
   return {
     stop: finalize,
@@ -525,11 +530,14 @@ export async function startMediaRecorderVadCapture(
     }
   }, 80);
 
-  const maxTimer = setTimeout(() => {
-    if (!finalized) {
-      void finish("max-duration");
-    }
-  }, maxSeconds * 1000);
+  const maxTimer =
+    maxSeconds > 0
+      ? setTimeout(() => {
+          if (!finalized) {
+            void finish("max-duration");
+          }
+        }, maxSeconds * 1000)
+      : null;
 
   const finish = async (
     reason: MediaRecorderVadResult["reason"]
@@ -538,7 +546,9 @@ export async function startMediaRecorderVadCapture(
     finalized = true;
     clearInterval(tickInterval);
     clearInterval(vadInterval);
-    clearTimeout(maxTimer);
+    if (maxTimer !== null) {
+      clearTimeout(maxTimer);
+    }
     options.onVolume?.(0);
 
     const inputRate = audioCtx.sampleRate;

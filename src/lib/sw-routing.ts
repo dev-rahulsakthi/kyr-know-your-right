@@ -1,4 +1,4 @@
-export const SW_CACHE_NAME = "kyr-shell-v1";
+export const SW_CACHE_NAME = "kyr-shell-v2";
 
 export const SW_PRECACHE_URLS = [
   "/",

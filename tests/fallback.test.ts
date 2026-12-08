@@ -30,6 +30,7 @@ test("(a) no AI key + matching wage question returns local law summary + helplin
     assert.equal(res.provider, "local");
     assert.equal(res.isFallback, true);
     assert.ok(res.usedLocalLaw, "expected usedLocalLaw metadata");
+    assert.match(res.text, /Reference summary/i);
     assert.match(res.text, /Wages/i);
     assert.match(res.text, /15100/);
     assert.match(res.text, /112/);

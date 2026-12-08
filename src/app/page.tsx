@@ -92,6 +92,7 @@ import {
   selectWakeEngineTier,
 } from "@/lib/wake-engine";
 import { useHandsFree } from "@/hooks/useHandsFree";
+import type { ScreenVoiceHandler } from "@/lib/voice-guided";
 import Select from "@/components/ui/Select";
 import { deriveVoiceUiState } from "@/lib/hands-free-machine";
 import {
@@ -337,6 +338,8 @@ function KyrWorkspace() {
     useLanguage();
   const { isStandalone, promptInstall } = usePwaInstall();
   const [activeTab, setActiveTab] = useState<AppTab>("voice");
+  const activeTabRef = useRef<AppTab>("voice");
+  const caseVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
   const [activeTopic, setActiveTopic] = useState<TopicId>("general");
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -377,6 +380,8 @@ function KyrWorkspace() {
   const [recordsClearSignal, setRecordsClearSignal] = useState(0);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
+  const [editingListening, setEditingListening] = useState(false);
+  const editingStopRef = useRef<(() => Promise<void>) | null>(null);
   const [attachedFile, setAttachedFile] = useState<{
     name: string;
     mimeType: string;
@@ -913,6 +918,49 @@ function KyrWorkspace() {
     return { ok: true };
   };
 
+  const handleExplainLoadedCaseInChat = () => {
+    if (!loadedCase) {
+      setActiveTab("voice");
+      return;
+    }
+    const chatId = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const cardMsgId = `case-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const sanitized = sanitizeCaseForAi(loadedCase);
+    const hiddenJson = buildCaseExplainPayloadJson(
+      loadedCase
+    ) as unknown as Record<string, unknown>;
+    const cardMsg: ChatMessage = {
+      id: cardMsgId,
+      role: "assistant",
+      kind: "case-card",
+      text: "",
+      caseCard: loadedCase,
+      timestamp: Date.now(),
+    };
+    setActiveChatId(chatId);
+    setActiveTopic("records");
+    setActiveTab("voice");
+    setLoadedCase(sanitized);
+    setHiddenCaseContext(hiddenJson);
+    setCaseCardLoadingId(null);
+    setMessages([cardMsg]);
+    setErrorMsg(null);
+    setServiceDownNotice(null);
+    setLastFailedQuestion(null);
+    setTextInput("");
+    setVoiceState("idle");
+    setDrawerOpen(false);
+    syncSessionChat(chatId, "records", [cardMsg], sanitized, hiddenJson);
+    void askQuestion("Explain this case", [cardMsg], {
+      caseContextOverride: sanitized,
+      topicOverride: "records",
+      caseExplain: true,
+      hiddenCaseContext: hiddenJson,
+      displayLabel: "Explain this case",
+      chatIdOverride: chatId,
+    });
+  };
+
   const handleStopSpeaking = () => {
     stopSpeaking();
     setVoiceState("idle");
@@ -1285,6 +1333,23 @@ function KyrWorkspace() {
         data.detectedLanguage,
         data.languageProbability
       ).language;
+
+      if (fromHandsFree && activeTabRef.current === "case") {
+        if (hasEmergencySignal(transcript)) {
+          caseVoiceHandlerRef.current?.cancel();
+          setActiveTab("voice");
+          return await askQuestion(transcript, undefined, {
+            fromHandsFree: true,
+            replyLanguage,
+            sttDoneAt,
+          });
+        }
+        const handler = caseVoiceHandlerRef.current;
+        if (handler) {
+          return await handler.onTranscript(transcript, replyLanguage);
+        }
+      }
+
       const nextChatLang = computeNextChatLanguage(replyLanguage, languageCode);
       if (nextChatLang !== chatLanguage) {
         setSwitchChipDismissed(false);
@@ -1369,6 +1434,26 @@ function KyrWorkspace() {
     picovoiceAccessKey: process.env.NEXT_PUBLIC_PICOVOICE_ACCESS_KEY,
     sendAudio: (wavBlob) => processSarvamAudio(wavBlob, true),
     sendTextQuestion: async (transcript) => {
+      if (activeTabRef.current === "case") {
+        const replyLanguage = resolveReplyLanguage(
+          transcript,
+          null,
+          null
+        ).language;
+        if (hasEmergencySignal(transcript)) {
+          caseVoiceHandlerRef.current?.cancel();
+          setActiveTab("voice");
+          return await askQuestion(transcript, undefined, {
+            fromHandsFree: true,
+            replyLanguage,
+          });
+        }
+        const handler = caseVoiceHandlerRef.current;
+        if (handler) {
+          return await handler.onTranscript(transcript, replyLanguage);
+        }
+      }
+
       const filtered = filterHandsFreeTranscript(transcript);
       if (!filtered.accepted) {
         return { ok: false, filterRejected: true };
@@ -1390,7 +1475,21 @@ function KyrWorkspace() {
     },
     speakReply: (reply, replyLanguage) => handleSpeak(reply, replyLanguage),
     onWakeDing: playWakeDing,
+    onWakePrompt: async () => {
+      if (activeTabRef.current === "case") {
+        return caseVoiceHandlerRef.current?.onWake() ?? null;
+      }
+      return null;
+    },
   });
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+    caseVoiceHandlerRef.current?.cancel();
+    stopSpeaking();
+    void handsFree.cancelActiveTurnToWaiting();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   const enableHandsFree = () => {
     setHandsFreeConsentAccepted(true);
@@ -1539,6 +1638,101 @@ function KyrWorkspace() {
       return;
     }
     enableHandsFree();
+  };
+
+  const stopEditVoice = async () => {
+    const stopFn = editingStopRef.current;
+    editingStopRef.current = null;
+    if (stopFn) {
+      await stopFn();
+    } else {
+      setEditingListening(false);
+    }
+  };
+
+  const handleEditVoiceToggle = async () => {
+    if (editingListening) {
+      await stopEditVoice();
+      return;
+    }
+
+    unlockAudioPlayback();
+    setErrorMsg(null);
+    if (!isSecureContextOk) {
+      setErrorMsg("Microphone needs a secure connection (HTTPS)");
+      return;
+    }
+
+    setEditingListening(true);
+    let pausedHandsFree = false;
+    if (handsFree.snapshot.enabled) {
+      pausedHandsFree = true;
+      await handsFree.pauseForManualMic();
+    }
+
+    const cleanup = () => {
+      setEditingListening(false);
+      editingStopRef.current = null;
+      if (pausedHandsFree) {
+        pausedHandsFree = false;
+        handsFree.resumeAfterManualMic();
+      }
+    };
+
+    const transcribeBlob = async (blob: Blob) => {
+      try {
+        const formData = new FormData();
+        formData.append("file", blob, "edit.wav");
+        formData.append("language_code", languageCode);
+        const res = await fetch("/api/stt", { method: "POST", body: formData });
+        const data = (await res.json()) as { transcript?: string };
+        const text = (data.transcript || "").trim();
+        if (res.ok && text) {
+          setEditingText(text);
+        }
+      } catch {
+        // keep existing edit text if transcription fails
+      } finally {
+        cleanup();
+      }
+    };
+
+    if (health.sarvamConfigured && !forceBrowserVoice) {
+      try {
+        const handle = await startWavRecording(async (blob) => {
+          editingStopRef.current = null;
+          await transcribeBlob(blob);
+        });
+        editingStopRef.current = async () => {
+          const blob = await handle.stop();
+          await transcribeBlob(blob);
+        };
+      } catch {
+        cleanup();
+      }
+      return;
+    }
+
+    if (isWebSpeechSupported()) {
+      const handle = startBrowserSpeechRecognition(
+        languageCode,
+        (transcript) => {
+          const text = (transcript || "").trim();
+          if (text) {
+            setEditingText(text);
+          }
+          cleanup();
+        },
+        () => cleanup()
+      );
+      editingStopRef.current = async () => {
+        handle?.stop();
+        cleanup();
+      };
+      return;
+    }
+
+    cleanup();
   };
 
   const handleMicToggle = async () => {
@@ -1714,7 +1908,9 @@ function KyrWorkspace() {
       case "listening":
         return (health.sarvamConfigured && !forceBrowserVoice) ||
           isHandsFreeRecording
-          ? `Listening, speak now (${activeSecondsElapsed}s / ${MAX_RECORDING_SECONDS}s)`
+          ? MAX_RECORDING_SECONDS > 0
+            ? `Listening, speak now (${activeSecondsElapsed}s / ${MAX_RECORDING_SECONDS}s)`
+            : `Listening, speak now (${activeSecondsElapsed}s)`
           : "Listening, tap to stop";
       case "thinking":
         return "Thinking";
@@ -1887,7 +2083,7 @@ function KyrWorkspace() {
             <button
               type="button"
               onClick={() => startNewChat(activeTopic)}
-              aria-label={ui.newChat}
+              aria-label={`KYR — ${ui.newChat}`}
               title={ui.newChat}
               aria-current={activeKey === "new_chat" ? "page" : undefined}
               className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
@@ -2003,7 +2199,7 @@ function KyrWorkspace() {
               startNewChat(activeTopic);
               if (isDrawer) setDrawerOpen(false);
             }}
-            aria-label={ui.newChat}
+            aria-label={`KYR — ${ui.newChat}`}
             className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2.5 rounded-[8px] px-2 text-left transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
           >
             <img
@@ -2579,7 +2775,11 @@ function KyrWorkspace() {
 
             {voiceUiState === "listening" &&
               (() => {
-                const cd = getCountdownState(activeSecondsElapsed, true);
+                const cd = getCountdownState(
+                  activeSecondsElapsed,
+                  true,
+                  MAX_RECORDING_SECONDS,
+                );
                 if (!cd.showCountdown) return null;
                 return (
                   <div className="flex flex-col items-end gap-1">
@@ -2941,8 +3141,8 @@ function KyrWorkspace() {
               )}
             </div>
 
-            {activeTab === "voice" && (
-              <div className="no-scrollbar flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto py-1 pr-0.5 sm:gap-2 md:overflow-visible">
+            <div className="no-scrollbar flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto py-1 pr-0.5 sm:gap-2 md:overflow-visible">
+              {activeTab !== "help" && (
                 <button
                   type="button"
                   onClick={() => setActiveTab("help")}
@@ -2951,6 +3151,7 @@ function KyrWorkspace() {
                   <Phone className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span className="whitespace-nowrap">{t("help.callForHelpBtn")}</span>
                 </button>
+              )}
 
                 {/* Phone-only More menu button */}
                 <button
@@ -3062,17 +3263,18 @@ function KyrWorkspace() {
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => startNewChat(activeTopic)}
-                  aria-label={t("nav.newChat")}
-                  title={t("nav.newChat")}
-                  className="kyr-tap-44 flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] text-[#0F172A] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:hidden"
-                >
-                  <Plus className="h-5 w-5" strokeWidth={1.75} />
-                </button>
+                {activeTab === "voice" && (
+                  <button
+                    type="button"
+                    onClick={() => startNewChat(activeTopic)}
+                    aria-label={t("nav.newChat")}
+                    title={t("nav.newChat")}
+                    className="kyr-tap-44 flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] text-[#0F172A] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:hidden"
+                  >
+                    <Plus className="h-5 w-5" strokeWidth={1.75} />
+                  </button>
+                )}
               </div>
-            )}
           </header>
 
           {/* Workspace */}
@@ -3689,6 +3891,7 @@ function KyrWorkspace() {
                                   if (!nextText || voiceState === "thinking") {
                                     return;
                                   }
+                                  void stopEditVoice();
                                   const prior = messages.slice(0, msgIndex);
                                   setEditingMessageId(null);
                                   setEditingText("");
@@ -3717,6 +3920,7 @@ function KyrWorkspace() {
                                             e.preventDefault();
                                             submitEdit();
                                           } else if (e.key === "Escape") {
+                                            void stopEditVoice();
                                             setEditingMessageId(null);
                                             setEditingText("");
                                           }
@@ -3726,28 +3930,64 @@ function KyrWorkspace() {
                                           isIndic ? "indic-reading" : ""
                                         }`}
                                       />
-                                      <div className="mt-2 flex items-center justify-end gap-2">
+                                      <div className="mt-2 flex items-center justify-between gap-2">
                                         <button
                                           type="button"
-                                          onClick={() => {
-                                            setEditingMessageId(null);
-                                            setEditingText("");
-                                          }}
-                                          className="rounded-full px-3 py-1.5 text-[13px] font-medium text-[#475569] transition-colors hover:bg-[#F3F1EB] hover:text-[#0F172A]"
-                                        >
-                                          {ui.cancel}
-                                        </button>
-                                        <button
-                                          type="button"
-                                          disabled={
-                                            !editingText.trim() ||
-                                            voiceState === "thinking"
+                                          onClick={() =>
+                                            void handleEditVoiceToggle()
                                           }
-                                          onClick={submitEdit}
-                                          className="rounded-full bg-[#1F3A8A] px-3.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#172D6B] disabled:bg-slate-200 disabled:text-slate-400"
+                                          aria-label={
+                                            editingListening
+                                              ? t("chat.stopRecording")
+                                              : t("chat.startVoice")
+                                          }
+                                          title={
+                                            editingListening
+                                              ? t("chat.stopRecording")
+                                              : t("chat.startVoice")
+                                          }
+                                          className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
+                                            editingListening
+                                              ? "animate-pulse border-[#B91C1C] bg-[#FEE2E2] text-[#B91C1C]"
+                                              : "border-[#E7E4DD] bg-[#FBFAF7] text-[#1F3A8A] hover:bg-[#E8EDF9]"
+                                          }`}
                                         >
-                                          {t("chat.save")}
+                                          {editingListening ? (
+                                            <Square
+                                              className="h-3.5 w-3.5 fill-current"
+                                              aria-hidden="true"
+                                            />
+                                          ) : (
+                                            <Mic
+                                              className="h-4 w-4"
+                                              aria-hidden="true"
+                                            />
+                                          )}
                                         </button>
+                                        <div className="flex items-center gap-2">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              void stopEditVoice();
+                                              setEditingMessageId(null);
+                                              setEditingText("");
+                                            }}
+                                            className="rounded-full px-3 py-1.5 text-[13px] font-medium text-[#475569] transition-colors hover:bg-[#F3F1EB] hover:text-[#0F172A]"
+                                          >
+                                            {ui.cancel}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={
+                                              !editingText.trim() ||
+                                              voiceState === "thinking"
+                                            }
+                                            onClick={submitEdit}
+                                            className="rounded-full bg-[#1F3A8A] px-3.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#172D6B] disabled:bg-slate-200 disabled:text-slate-400"
+                                          >
+                                            {t("chat.save")}
+                                          </button>
+                                        </div>
                                       </div>
                                     </div>
                                   </div>
@@ -4064,39 +4304,6 @@ function KyrWorkspace() {
                                     </p>
                                   )}
 
-                                  {/* Collapsed Sources */}
-                                  <details className="rounded-2xl bg-white px-4 py-2.5 text-[14px] text-[#475569] shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
-                                    <summary className="cursor-pointer font-semibold text-[#0F172A] focus-visible:outline-none">
-                                      {t("chat.sourcesHeading")}
-                                    </summary>
-                                    <ul className="mt-2 space-y-1">
-                                      {msg.sources && msg.sources.length > 0 ? (
-                                        msg.sources.map((src, idx) => (
-                                          <li key={idx}>
-                                            {src.url ? (
-                                              <a
-                                                href={src.url}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="font-medium text-[#1F3A8A] underline"
-                                              >
-                                                {src.label}
-                                              </a>
-                                            ) : (
-                                              <span>{src.label}</span>
-                                            )}
-                                          </li>
-                                        ))
-                                      ) : (
-                                        <li>
-                                          {msg.usedLawFallback
-                                            ? "Local fallback legal summaries"
-                                            : "KYR legal knowledge base"}
-                                        </li>
-                                      )}
-                                    </ul>
-                                  </details>
-
                                   {/* Action Buttons */}
                                   <div className="flex items-center gap-2 pt-1">
                                     {(() => {
@@ -4310,7 +4517,90 @@ function KyrWorkspace() {
               )}
 
               {activeTab === "case" && (
-                <div className="py-4">
+                <div className="space-y-4 py-4">
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E7E4DD] bg-white/80 px-4 py-5 text-center shadow-2xs">
+                    <div className="flex items-center justify-center gap-5 sm:gap-6">
+                      {renderWaveformBars([12, 22, 34, 48, 34, 22, 12], "cwl")}
+                      <div className="relative flex items-center justify-center">
+                        {voiceUiState === "listening" && (
+                          <motion.span
+                            aria-hidden="true"
+                            initial={{ scale: 1, opacity: 0.55 }}
+                            animate={{ scale: 1.45, opacity: 0 }}
+                            transition={{
+                              repeat: Infinity,
+                              duration: 1.25,
+                              ease: "easeOut",
+                            }}
+                            className="absolute inset-0 rounded-full bg-[#B42318]/25"
+                          />
+                        )}
+                        {voiceUiState === "idle" && (
+                          <span
+                            aria-hidden="true"
+                            className="kyr-calm-idle absolute inset-0 rounded-full bg-[#1F3A8A]/25"
+                          />
+                        )}
+                        <motion.button
+                          whileHover={{ scale: 1.04 }}
+                          whileTap={{ scale: 0.96 }}
+                          type="button"
+                          onClick={() => caseVoiceHandlerRef.current?.onTapOrb?.()}
+                          disabled={voiceUiState === "thinking"}
+                          aria-label={
+                            voiceUiState === "listening"
+                              ? "Listening, tap to stop"
+                              : voiceUiState === "speaking"
+                              ? "Stop speaking"
+                              : ui.tapToSpeak
+                          }
+                          style={{
+                            boxShadow:
+                              voiceUiState === "listening"
+                                ? "0 0 0 12px #FEE2E2, 0 12px 30px rgba(180,35,24,0.28)"
+                                : voiceUiState === "thinking"
+                                ? "0 0 0 12px #F1F5F9, 0 12px 30px rgba(15,23,42,0.12)"
+                                : "0 0 0 12px #E8EDF9, 0 12px 30px rgba(31,58,138,0.28)",
+                          }}
+                          className={`kyr-orb-size relative flex items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1F3A8A] disabled:opacity-80 ${
+                            voiceUiState === "listening"
+                              ? "bg-[#B42318] text-white hover:bg-[#911B12]"
+                              : voiceUiState === "thinking"
+                              ? "bg-[#E2E8F0] text-[#0F172A]"
+                              : "bg-[#1F3A8A] text-white hover:bg-[#172D6B]"
+                          }`}
+                        >
+                          {voiceUiState === "listening" ? (
+                            <Square className="h-7 w-7 fill-current sm:h-8 sm:w-8" strokeWidth={1.75} />
+                          ) : voiceUiState === "thinking" ? (
+                            <Loader2 className="h-8 w-8 animate-spin sm:h-9 sm:w-9" strokeWidth={1.75} />
+                          ) : voiceUiState === "speaking" ? (
+                            <Volume2 className="h-8 w-8 animate-pulse sm:h-9 sm:w-9" strokeWidth={1.75} />
+                          ) : (
+                            <Mic className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.75} />
+                          )}
+                        </motion.button>
+                      </div>
+                      {renderWaveformBars([12, 22, 34, 48, 34, 22, 12], "cwr")}
+                    </div>
+                    <div
+                      aria-live="polite"
+                      lang={languageCode}
+                      className="mt-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06]"
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          voiceUiState !== "idle"
+                            ? "animate-pulse bg-[#1F3A8A]"
+                            : handsFree.snapshot.enabled &&
+                              handsFree.snapshot.state === "WAITING_FOR_WAKE"
+                            ? "animate-pulse bg-[#16A34A]"
+                            : "bg-[#2563EB]"
+                        }`}
+                      />
+                      {renderHandsFreeStatusContent(ui.tapToSpeak)}
+                    </div>
+                  </div>
                   <CaseStatusPanel
                     languageCode={languageCode}
                     sarvamConfigured={health.sarvamConfigured}
@@ -4318,7 +4608,10 @@ function KyrWorkspace() {
                     loadedCase={loadedCase}
                     onCaseLoaded={(c) => setLoadedCase(c)}
                     onSpeakText={handleSpeak}
-                    onAskAboutCase={() => setActiveTab("voice")}
+                    onAskAboutCase={handleExplainLoadedCaseInChat}
+                    voiceHandlerRef={caseVoiceHandlerRef}
+                    pauseHandsFree={handsFree.pauseForManualMic}
+                    resumeHandsFree={handsFree.resumeAfterManualMic}
                   />
                 </div>
               )}

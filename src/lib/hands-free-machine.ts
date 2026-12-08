@@ -58,7 +58,7 @@ export interface HandsFreeSnapshot {
 
 export const HANDOVER_PRE_RECORD_MS = 0;
 export const HANDOVER_POST_SPEAK_MS = 500;
-export const FOLLOW_UP_SECONDS = 6;
+export const FOLLOW_UP_SECONDS = 10;
 export const MAX_CONSECUTIVE_EMPTY_CAPTURES = 2;
 
 export interface HandsFreeSendResult {
@@ -66,6 +66,7 @@ export interface HandsFreeSendResult {
   reply?: string;
   replyLanguage?: LanguageCode;
   filterRejected?: boolean;
+  continueFollowUp?: boolean;
 }
 
 export interface HandsFreeMachineDeps {
@@ -94,6 +95,7 @@ export interface HandsFreeMachineDeps {
   acquireWakeLock?: () => Promise<void>;
   releaseWakeLock?: () => Promise<void>;
   onWakeDing?: () => void;
+  onWakePrompt?: () => Promise<string | null>;
   preRecordDelayMs?: number;
   postSpeakDelayMs?: number;
   followUpSeconds?: number;
@@ -269,6 +271,7 @@ export interface HandsFreeMachine {
   pauseForManualMic: () => Promise<void>;
   resumeAfterManualMic: () => void;
   cancelSpeakingToWaiting: () => void;
+  cancelActiveTurnToWaiting: () => Promise<void>;
   getSnapshot: () => HandsFreeSnapshot;
 }
 
@@ -305,6 +308,7 @@ export function createHandsFreeMachine(
     deps.getWakeEngineTier?.() ?? "speech-recognition";
 
   let generation = 0;
+  let pendingCleanup: Promise<void> | null = null;
   let consecutiveEmptyCaptures = 0;
   let wakeController: WakeWordController | null = null;
   let activeRecorder: MediaRecorderVadHandle | null = null;
@@ -463,6 +467,18 @@ export function createHandsFreeMachine(
       if (gen !== generation || state !== "WAKE_HEARD") return;
     }
 
+    if (deps.onWakePrompt) {
+      const promptText = await deps.onWakePrompt();
+      if (gen !== generation || state !== "WAKE_HEARD") return;
+      if (promptText) {
+        state = "SPEAKING";
+        statusMessage = "Speaking...";
+        emit();
+        await deps.speakReply(promptText);
+        if (gen !== generation) return;
+      }
+    }
+
     await startCapture(false, gen);
   };
 
@@ -518,6 +534,7 @@ export function createHandsFreeMachine(
       const handle = await startRecorder({
         deviceId: deps.getDeviceId?.() ?? null,
         noSpeechTimeoutMs: (isFollowUp ? followUpSeconds : 6) * 1000,
+        ...(isFollowUp ? { ignoreInitialMs: 150, minSpeechMs: 80 } : {}),
         onDeviceFallback: (msg) => {
           if (gen !== generation) return;
           statusMessage = msg;
@@ -624,7 +641,12 @@ export function createHandsFreeMachine(
       return;
     }
 
-    await speakAndFollowUp(res.reply, gen, res.replyLanguage);
+    await speakAndFollowUp(
+      res.reply,
+      gen,
+      res.replyLanguage,
+      res.continueFollowUp ?? true
+    );
   };
 
   const sendAndSpeakText = async (transcript: string, expectedGen: number) => {
@@ -647,13 +669,19 @@ export function createHandsFreeMachine(
       return;
     }
 
-    await speakAndFollowUp(res.reply, gen, res.replyLanguage);
+    await speakAndFollowUp(
+      res.reply,
+      gen,
+      res.replyLanguage,
+      res.continueFollowUp ?? true
+    );
   };
 
   const speakAndFollowUp = async (
     reply: string,
     expectedGen: number,
-    replyLanguage?: LanguageCode
+    replyLanguage?: LanguageCode,
+    continueFollowUp = true
   ) => {
     if (expectedGen !== generation) return;
     const gen = ++generation;
@@ -668,6 +696,11 @@ export function createHandsFreeMachine(
     await sleep(postSpeakDelayMs);
     if (gen !== generation) return;
 
+    if (!continueFollowUp) {
+      enterWaiting(false);
+      return;
+    }
+
     await startCapture(true, gen);
   };
 
@@ -679,6 +712,21 @@ export function createHandsFreeMachine(
     consecutiveEmptyCaptures = 0;
     manualMicPaused = false;
     void deps.acquireWakeLock?.();
+    if (pendingCleanup) {
+      statusMessage = "Waiting for 'Hey Kural'";
+      emit();
+      const waitGen = generation;
+      void pendingCleanup.then(() => {
+        if (
+          waitGen === generation &&
+          state === "WAITING_FOR_WAKE" &&
+          !wakeController
+        ) {
+          enterWaiting(false);
+        }
+      });
+      return;
+    }
     enterWaiting(false);
   };
 
@@ -690,9 +738,19 @@ export function createHandsFreeMachine(
     permissionHint = hint;
     secondsElapsed = 0;
     manualMicPaused = false;
-    await stopWake(false);
-    await stopRecorderIfAny();
-    await deps.releaseWakeLock?.();
+    const cleanup = (async () => {
+      await stopWake(true);
+      await stopRecorderIfAny();
+      await deps.releaseWakeLock?.();
+    })();
+    pendingCleanup = cleanup;
+    try {
+      await cleanup;
+    } finally {
+      if (pendingCleanup === cleanup) {
+        pendingCleanup = null;
+      }
+    }
     emit();
   };
 
@@ -717,6 +775,13 @@ export function createHandsFreeMachine(
   const handleVisibilityChange = async (hidden: boolean) => {
     if (state === "OFF") return;
     if (hidden) {
+      // Only pause when idle waiting for the wake word. If the user already
+      // activated "Hey Kural" and is actively listening/recording, sending,
+      // or speaking, keep the active turn running so switching browser tabs
+      // does not cut off their speech.
+      if (state !== "WAITING_FOR_WAKE") {
+        return;
+      }
       ++generation;
       state = "PAUSED";
       pauseReason = "tab-hidden";
@@ -755,6 +820,21 @@ export function createHandsFreeMachine(
     enterWaiting(false);
   };
 
+  const cancelActiveTurnToWaiting = async () => {
+    if (
+      state === "OFF" ||
+      state === "WAITING_FOR_WAKE" ||
+      state === "PAUSED"
+    ) {
+      return;
+    }
+    ++generation;
+    lastError = null;
+    consecutiveEmptyCaptures = 0;
+    await stopRecorderIfAny();
+    enterWaiting(false);
+  };
+
   const stopRecording = async () => {
     if (
       (state !== "RECORDING" && state !== "FOLLOW_UP") ||
@@ -789,6 +869,7 @@ export function createHandsFreeMachine(
     pauseForManualMic,
     resumeAfterManualMic,
     cancelSpeakingToWaiting,
+    cancelActiveTurnToWaiting,
     getSnapshot: () => ({
       state,
       enabled: state !== "OFF",

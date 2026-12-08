@@ -423,7 +423,7 @@ test("transcript filter: rejects filler/wake-only and accepts real questions", (
     "Okay",
     "ok.",
     "hmm",
-    "hey kural",
+    "Hey Kural",
     "Hey, Kural.",
     "thank you",
     "hello",
@@ -438,7 +438,7 @@ test("transcript filter: rejects filler/wake-only and accepts real questions", (
   assert.equal(real1.accepted, true);
   assert.equal(real1.cleaned, "I have not been paid for 3 months");
 
-  const real2 = filterHandsFreeTranscript("hey kural how do I file an FIR");
+  const real2 = filterHandsFreeTranscript("Hey Kural how do I file an FIR");
   assert.equal(real2.accepted, true);
   assert.equal(real2.cleaned, "how do I file an FIR");
 });
@@ -503,10 +503,10 @@ test("a) wake-word matcher: matches all configured variants, punctuation, and ex
 test("a) wake-word matcher: rejects false positives", () => {
   assert.equal(matchesWakePhrase("they are choral singers"), null);
   assert.equal(matchesWakePhrase("choral singers"), null);
-  assert.equal(matchesWakePhrase("kural is a tamil book"), null);
+  assert.equal(matchesWakePhrase("Kural is a tamil book"), null);
   assert.equal(matchesWakePhrase("coral reef"), null);
   assert.equal(matchesWakePhrase("hey"), null);
-  assert.equal(matchesWakePhrase("kural"), null);
+  assert.equal(matchesWakePhrase("Kural"), null);
   assert.equal(matchesWakePhrase("okay then"), null);
 });
 
@@ -594,7 +594,7 @@ test("b) recognizer: restarts on 'end' and handles 'no-speech', 'network', 'not-
         length: 3,
         0: { transcript: "hey curl" },
         1: { transcript: "hey cruel" },
-        2: { transcript: "hey kural" },
+        2: { transcript: "Hey Kural" },
       },
     ],
   });
@@ -858,6 +858,167 @@ test("4) tab hidden pauses and tab visible resumes automatically when mic permis
   await machine.handleVisibilityChange(false);
   assert.equal((lastSnap as HandsFreeSnapshot).state, "WAITING_FOR_WAKE");
   assert.equal((lastSnap as HandsFreeSnapshot).pauseReason, null);
+  await machine.turnOff();
+});
+
+test("4b) tab hidden does not cut off active listening/recording after wake word", async () => {
+  const instances: MockRec[] = [];
+  let stopCalled = false;
+
+  const machine = createHandsFreeMachine({
+    getLanguageCode: () => "en-IN",
+    preRecordDelayMs: 5,
+    checkMicPermission: async () => "granted",
+    recognitionFactory: () => makeMockRec(instances),
+    startRecorder: async () => ({
+      stop: async () => {
+        stopCalled = true;
+      },
+      abort: async () => {
+        stopCalled = true;
+      },
+    }),
+    sendAudio: async () => ({ ok: true, reply: "ok" }),
+    sendTextQuestion: async () => ({ ok: true, reply: "ok" }),
+    speakReply: async () => {},
+    onSnapshot: () => {},
+  });
+
+  machine.turnOn();
+  instances[0].onresult?.({
+    resultIndex: 0,
+    results: [{ isFinal: false, 0: { transcript: "hey kural" } }],
+  });
+
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(machine.getSnapshot().state, "RECORDING");
+
+  await machine.handleVisibilityChange(true);
+  assert.equal(machine.getSnapshot().state, "RECORDING");
+  assert.equal(machine.getSnapshot().pauseReason, null);
+  assert.equal(stopCalled, false);
+
+  await machine.handleVisibilityChange(false);
+  assert.equal(machine.getSnapshot().state, "RECORDING");
+  await machine.turnOff();
+});
+
+test("4c) follow-up capture uses shorter ignoreInitialMs and minSpeechMs for short confirmations", async () => {
+  const instances: MockRec[] = [];
+  const recorderOpts: Array<{ ignoreInitialMs?: number; minSpeechMs?: number }> = [];
+
+  const machine = createHandsFreeMachine({
+    getLanguageCode: () => "en-IN",
+    preRecordDelayMs: 5,
+    postSpeakDelayMs: 5,
+    followUpSeconds: 1,
+    checkMicPermission: async () => "granted",
+    recognitionFactory: () => makeMockRec(instances),
+    startRecorder: async (opts) => {
+      recorderOpts.push({
+        ignoreInitialMs: opts.ignoreInitialMs,
+        minSpeechMs: opts.minSpeechMs,
+      });
+      setTimeout(() => {
+        if (recorderOpts.length === 1) {
+          opts.onComplete({
+            wavBlob: new Blob([new Uint8Array(4096)], { type: "audio/wav" }),
+            speechDetected: true,
+            reason: "silence",
+          });
+        } else {
+          opts.onComplete({
+            wavBlob: new Blob([], { type: "audio/wav" }),
+            speechDetected: false,
+            reason: "no-speech",
+          });
+        }
+      }, 10);
+      return {
+        stop: async () => {},
+        abort: async () => {},
+      };
+    },
+    sendAudio: async () => ({
+      ok: true,
+      reply: "I heard M H P U. Say yes to confirm.",
+      continueFollowUp: true,
+    }),
+    sendTextQuestion: async () => ({ ok: true, reply: "ok" }),
+    speakReply: async () => {},
+    onSnapshot: () => {},
+  });
+
+  machine.turnOn();
+  instances[0].onresult?.({
+    resultIndex: 0,
+    results: [{ isFinal: false, 0: { transcript: "hey kural" } }],
+  });
+
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(recorderOpts.length, 2);
+  assert.equal(recorderOpts[0].ignoreInitialMs, undefined);
+  assert.equal(recorderOpts[1].ignoreInitialMs, 150);
+  assert.equal(recorderOpts[1].minSpeechMs, 80);
+  await machine.turnOff();
+});
+
+test("4d) rapid turnOff then turnOn waits for wake abort before restarting", async () => {
+  const events: string[] = [];
+  let activeRecognizers = 0;
+  let overlapOnRestart = false;
+
+  const machine = createHandsFreeMachine({
+    getLanguageCode: () => "en-IN",
+    checkMicPermission: async () => "granted",
+    recognitionFactory: () => {
+      const inst: MockRec = {
+        continuous: true,
+        interimResults: true,
+        lang: "en-IN",
+        maxAlternatives: 5,
+        onresult: null,
+        onerror: null,
+        onend: null,
+        start: () => {
+          activeRecognizers += 1;
+          if (activeRecognizers > 1) overlapOnRestart = true;
+          events.push("start");
+        },
+        stop: () => {
+          activeRecognizers = Math.max(0, activeRecognizers - 1);
+          events.push("stop");
+        },
+        abort: () => {
+          setTimeout(() => {
+            activeRecognizers = Math.max(0, activeRecognizers - 1);
+            events.push("abort-end");
+            inst.onend?.();
+          }, 25);
+        },
+      };
+      return inst;
+    },
+    sendAudio: async () => ({ ok: false }),
+    sendTextQuestion: async () => ({ ok: false }),
+    speakReply: async () => {},
+    onSnapshot: () => {},
+  });
+
+  machine.turnOn();
+  assert.equal(machine.getSnapshot().state, "WAITING_FOR_WAKE");
+  assert.deepEqual(events, ["start"]);
+
+  // Rapidly toggle off then back on without awaiting turnOff
+  const offPromise = machine.turnOff();
+  machine.turnOn();
+  assert.equal(machine.getSnapshot().state, "WAITING_FOR_WAKE");
+
+  await offPromise;
+  await new Promise((r) => setTimeout(r, 40));
+
+  assert.equal(overlapOnRestart, false);
+  assert.deepEqual(events, ["start", "abort-end", "start"]);
   await machine.turnOff();
 });
 

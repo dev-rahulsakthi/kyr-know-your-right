@@ -568,7 +568,7 @@ function buildLocalFallbackAnswer(
     const parts = [
       emergency ? helplineLine : "",
       notice ?? "",
-      `${best.title}\n\n${best.body}`,
+      `Reference summary (AI is unavailable right now — try again later for a tailored answer):\n\n${best.title}\n\n${best.body}`,
       !emergency ? helplineLine : "",
     ].filter(Boolean);
 
@@ -586,7 +586,7 @@ function buildLocalFallbackAnswer(
 
   const parts = [
     emergency ? helplineLine : "",
-    "The AI assistant is unavailable right now, and no matching local legal summary was found for this question.",
+    "AI is unavailable right now, try again later. No matching local reference summary was found for this question.",
     !emergency ? helplineLine : "",
   ].filter(Boolean);
 

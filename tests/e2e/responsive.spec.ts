@@ -19,6 +19,14 @@ const VIEWPORTS = [
 
 const LANGUAGES = ["en-IN", "hi-IN", "mr-IN", "ta-IN", "bn-IN"] as const;
 
+const LANGUAGE_LABELS: Record<(typeof LANGUAGES)[number], string> = {
+  "en-IN": "English",
+  "hi-IN": "हिन्दी",
+  "mr-IN": "मराठी",
+  "ta-IN": "தமிழ்",
+  "bn-IN": "বাংলা",
+};
+
 async function assertNoHorizontalOverflow(page: Page, label: string) {
   const result = await page.evaluate(() => {
     const sw = document.documentElement.scrollWidth;
@@ -117,7 +125,11 @@ test.describe("Responsive layout and touch-target suite", () => {
     }) => {
       await page.setViewportSize({ width: 320, height: 568 });
       await page.goto("/");
-      await page.locator("#composer-language-select").selectOption(lang);
+      await page.locator("#composer-language-select").click();
+      await page
+        .getByRole("option", { name: LANGUAGE_LABELS[lang] })
+        .first()
+        .click();
       await assertNoHorizontalOverflow(page, `${lang}-320x568`);
     });
   }

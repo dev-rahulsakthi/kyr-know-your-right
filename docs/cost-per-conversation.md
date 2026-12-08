@@ -25,7 +25,7 @@ Profiles:
 
 | Parameter | Value | Code Reference |
 | :--- | :--- | :--- |
-| `voiceQuestionSeconds` | `12` s (max `29` s) | `src/lib/audio-recorder.ts` |
+| `voiceQuestionSeconds` | `12` s (no max cutoff) | `src/lib/audio-recorder.ts` |
 | `replyChars` | `650` chars | `src/app/api/tts/route.ts` |
 | `inputTokensPerQuestion` | `1200` tokens | `src/app/api/chat/route.ts` |
 | `outputTokensPerReply` | `300` tokens | `src/app/api/chat/route.ts` |
@@ -48,4 +48,4 @@ Profiles:
 
 - **The project / team:** Self-funded for pilot/demo usage with strict rate limits and 10-minute in-memory caches.
 - **Legal aid partner (DLSA / NGO / law school clinic):** Partner funds API credits for kiosk or paralegal-assisted deployments.
-- **Sponsor / grant:** Sponsored API credits for public-interest deployments, using Demo Mode + Web Speech fallback if credits run out.
+- **Sponsor / grant:** Sponsored API credits for public-interest deployments, using labelled local reference summaries + Web Speech fallback if credits run out.

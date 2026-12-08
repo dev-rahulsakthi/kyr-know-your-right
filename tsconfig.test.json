@@ -24,6 +24,7 @@
     "tests/pwa.test.ts",
     "tests/counters.test.ts",
     "tests/search-match.test.ts",
-    "tests/fallback.test.ts"
+    "tests/fallback.test.ts",
+    "tests/voice-guided.test.ts"
   ]
 }

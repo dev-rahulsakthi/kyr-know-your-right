@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   MessageSquare,
@@ -19,6 +19,12 @@ import { renderFormattedText } from "@/lib/format";
 import { useLanguage } from "@/components/LanguageProvider";
 import { formatHumanDate } from "@/lib/records-format";
 import PrintableChecklistButton from "@/components/PrintableChecklistButton";
+import {
+  formatCnrForSpeech,
+  parseSpokenCnr,
+  parseVoiceIntent,
+  type ScreenVoiceHandler,
+} from "@/lib/voice-guided";
 
 interface CaseStatusPanelProps {
   languageCode: LanguageCode;
@@ -28,6 +34,9 @@ interface CaseStatusPanelProps {
   onCaseLoaded: (c: CaseRecord) => void;
   onSpeakText: (text: string) => Promise<void>;
   onAskAboutCase: () => void;
+  voiceHandlerRef?: React.MutableRefObject<ScreenVoiceHandler | null>;
+  pauseHandsFree?: () => Promise<void>;
+  resumeHandsFree?: () => void;
 }
 
 const CNR_REGEX = /^[A-Z]{4}[A-Z0-9]{2}[0-9]{10}$/;
@@ -48,6 +57,9 @@ export default function CaseStatusPanel({
   onCaseLoaded,
   onSpeakText,
   onAskAboutCase,
+  voiceHandlerRef,
+  pauseHandsFree,
+  resumeHandsFree,
 }: CaseStatusPanelProps) {
   const { t, uiLanguage } = useLanguage();
   const formatStatusLabel = (status: string): string => {
@@ -66,6 +78,14 @@ export default function CaseStatusPanel({
   const [recorderStop, setRecorderStop] = useState<(() => Promise<void>) | null>(
     null
   );
+  type CaseVoiceStep = "idle" | "awaiting-cnr" | "confirm-cnr" | "confirm-consent";
+  const voiceStepRef = useRef<CaseVoiceStep>("idle");
+  const cnrInputRef = useRef(cnrInput);
+  cnrInputRef.current = cnrInput;
+  const consentCheckedRef = useRef(consentChecked);
+  consentCheckedRef.current = consentChecked;
+  const recorderStopRef = useRef(recorderStop);
+  recorderStopRef.current = recorderStop;
 
   const fetchHearingPrep = async (caseRecord: CaseRecord) => {
     setLoadingPrep(true);
@@ -98,26 +118,83 @@ export default function CaseStatusPanel({
   };
 
   const buildSummaryText = (c: CaseRecord) => {
-    return `${c.case_type} · ${c.court}. ${t("caseStatus.statusLabel")}: ${formatStatusLabel(
-      c.status
-    )}. ${t("caseStatus.stageLabel")}: ${c.stage}.`;
+    const statusText = formatStatusLabel(c.status);
+    const nextDate = c.next_hearing
+      ? formatHumanDate(c.next_hearing, uiLanguage, { includeRelative: false })
+      : "";
+    const parts: string[] = [];
+
+    if (nextDate && !c.is_disposed) {
+      parts.push(
+        t("caseStatus.voiceSummaryWithNext", {
+          caseType: c.case_type,
+          court: c.court,
+          status: statusText,
+          stage: c.stage,
+          nextHearing: nextDate,
+        })
+      );
+    } else {
+      parts.push(
+        t("caseStatus.voiceSummaryNoNext", {
+          caseType: c.case_type,
+          court: c.court,
+          status: statusText,
+          stage: c.stage,
+        })
+      );
+      if (nextDate && c.is_disposed) {
+        parts.push(`${t("caseCard.decidedOn")}: ${nextDate}.`);
+      }
+    }
+
+    const petitioners =
+      c.petitioners.length > 0
+        ? c.petitioners.join(", ")
+        : t("caseCard.notAvailable");
+    const respondents =
+      c.respondents.length > 0
+        ? c.respondents.join(", ")
+        : t("caseCard.notAvailable");
+    parts.push(
+      `${t("caseStatus.partiesLabel")}: ${t("caseCard.petitionersLabel")} ${petitioners}. ${t("caseCard.respondentsLabel")} ${respondents}.`
+    );
+
+    if (c.acts_and_sections) {
+      parts.push(`${t("caseStatus.sectionsLabel")}: ${c.acts_and_sections}.`);
+    }
+
+    if (c.recent_hearings.length > 0) {
+      const latest = c.recent_hearings[0];
+      const latestDate = latest.date
+        ? formatHumanDate(latest.date, uiLanguage, { includeRelative: false })
+        : t("caseCard.notRecorded");
+      const latestPurpose = latest.purpose || t("caseCard.notSpecified");
+      const latestDetails = latest.business
+        ? `${latestDate}, ${latestPurpose}, ${latest.business}`
+        : `${latestDate}, ${latestPurpose}`;
+      parts.push(`${t("caseStatus.recentHearingsLabel")}: ${latestDetails}.`);
+    }
+
+    if (hearingPrep) {
+      parts.push(hearingPrep.replace(/[*_`#]/g, ""));
+    }
+
+    return parts.join(" ");
   };
 
-  const lookupCnr = async (value: string) => {
+  const fetchCaseRecord = async (
+    cleaned: string,
+    hasConsent: boolean
+  ): Promise<{ ok: boolean; record?: CaseRecord; errorMsg?: string }> => {
     if (!ecourtsConfigured) {
-      setError(t("errors.CONFIG_MISSING"));
-      return;
+      return { ok: false, errorMsg: t("errors.CONFIG_MISSING") };
     }
-
-    if (!consentChecked) {
-      setError(t("errors.CONSENT_REQUIRED"));
-      return;
+    if (!hasConsent) {
+      return { ok: false, errorMsg: t("errors.CONSENT_REQUIRED") };
     }
-
-    const cleaned = value.trim().toUpperCase();
     if (!cleaned || !CNR_REGEX.test(cleaned)) {
-      setError(t("caseStatus.invalidCnrError"));
-      return;
+      return { ok: false, errorMsg: t("caseStatus.invalidCnrError") };
     }
 
     setLoading(true);
@@ -130,21 +207,210 @@ export default function CaseStatusPanel({
         errorType?: string;
       };
       if (!res.ok || !data.case) {
-        setError(t("errors.CASE_LOAD_FAILED"));
-        return;
+        return { ok: false, errorMsg: t("errors.CASE_LOAD_FAILED") };
       }
-
       onCaseLoaded(data.case);
       void fetchHearingPrep(data.case);
-      await onSpeakText(buildSummaryText(data.case));
+      return { ok: true, record: data.case };
     } catch {
-      setError(t("errors.UPSTREAM_NETWORK"));
+      return { ok: false, errorMsg: t("errors.UPSTREAM_NETWORK") };
     } finally {
       setLoading(false);
     }
   };
 
-  const transcribeAndLookup = async (blob: Blob) => {
+  const lookupCnr = async (value: string) => {
+    const cleaned = value.trim().toUpperCase();
+    const res = await fetchCaseRecord(cleaned, consentCheckedRef.current);
+    if (!res.ok || !res.record) {
+      if (res.errorMsg) setError(res.errorMsg);
+      return;
+    }
+    await onSpeakText(buildSummaryText(res.record));
+  };
+
+  const processVoiceTranscript = async (
+    transcript: string
+  ): Promise<{ ok: boolean; reply: string; continueFollowUp: boolean }> => {
+    const intent = parseVoiceIntent(transcript);
+    if (intent === "cancel") {
+      voiceStepRef.current = "idle";
+      return {
+        ok: true,
+        reply: t("caseStatus.voiceCancelled"),
+        continueFollowUp: false,
+      };
+    }
+
+    const step = voiceStepRef.current;
+
+    if (step === "confirm-cnr") {
+      if (intent === "no") {
+        voiceStepRef.current = "awaiting-cnr";
+        return {
+          ok: true,
+          reply: t("caseStatus.voiceAskCnr"),
+          continueFollowUp: true,
+        };
+      }
+      if (intent === "yes") {
+        if (!consentCheckedRef.current) {
+          voiceStepRef.current = "confirm-consent";
+          return {
+            ok: true,
+            reply: t("caseStatus.voiceAskConsent"),
+            continueFollowUp: true,
+          };
+        }
+        voiceStepRef.current = "idle";
+        const res = await fetchCaseRecord(
+          cnrInputRef.current.trim().toUpperCase(),
+          true
+        );
+        if (!res.ok || !res.record) {
+          const msg = res.errorMsg || t("errors.CASE_LOAD_FAILED");
+          setError(msg);
+          return { ok: true, reply: msg, continueFollowUp: false };
+        }
+        return {
+          ok: true,
+          reply: buildSummaryText(res.record),
+          continueFollowUp: false,
+        };
+      }
+
+      const correction = parseSpokenCnr(transcript);
+      if (correction.validFormat) {
+        setCnrInput(correction.cnr);
+        return {
+          ok: true,
+          reply: t("caseStatus.voiceConfirmCnr", {
+            spokenCnr: formatCnrForSpeech(correction.cnr),
+          }),
+          continueFollowUp: true,
+        };
+      }
+
+      return {
+        ok: true,
+        reply: t("caseStatus.voiceConfirmCnr", {
+          spokenCnr: formatCnrForSpeech(cnrInputRef.current),
+        }),
+        continueFollowUp: true,
+      };
+    }
+
+    if (step === "confirm-consent") {
+      if (intent === "no") {
+        voiceStepRef.current = "idle";
+        return {
+          ok: true,
+          reply: t("caseStatus.voiceCancelled"),
+          continueFollowUp: false,
+        };
+      }
+      if (intent === "yes") {
+        setConsentChecked(true);
+        voiceStepRef.current = "idle";
+        const res = await fetchCaseRecord(
+          cnrInputRef.current.trim().toUpperCase(),
+          true
+        );
+        if (!res.ok || !res.record) {
+          const msg = res.errorMsg || t("errors.CASE_LOAD_FAILED");
+          setError(msg);
+          return { ok: true, reply: msg, continueFollowUp: false };
+        }
+        return {
+          ok: true,
+          reply: buildSummaryText(res.record),
+          continueFollowUp: false,
+        };
+      }
+      return {
+        ok: true,
+        reply: t("caseStatus.voiceConsentUnclear"),
+        continueFollowUp: true,
+      };
+    }
+
+    // Default / awaiting-cnr step
+    const parsed = parseSpokenCnr(transcript);
+    if (parsed.cnr) {
+      setCnrInput(parsed.cnr);
+    }
+    if (parsed.tooLong) {
+      voiceStepRef.current = "awaiting-cnr";
+      return {
+        ok: true,
+        reply: t("caseStatus.voiceCnrTooLong"),
+        continueFollowUp: true,
+      };
+    }
+    if (!parsed.complete) {
+      voiceStepRef.current = "awaiting-cnr";
+      return {
+        ok: true,
+        reply: t("caseStatus.voiceCnrMissing", {
+          cnr: formatCnrForSpeech(parsed.cnr) || "—",
+          missing: String(parsed.missingCount),
+        }),
+        continueFollowUp: true,
+      };
+    }
+    if (!parsed.validFormat) {
+      voiceStepRef.current = "awaiting-cnr";
+      return {
+        ok: true,
+        reply: t("caseStatus.voiceCnrInvalid"),
+        continueFollowUp: true,
+      };
+    }
+
+    voiceStepRef.current = "confirm-cnr";
+    return {
+      ok: true,
+      reply: t("caseStatus.voiceConfirmCnr", {
+        spokenCnr: formatCnrForSpeech(parsed.cnr),
+      }),
+      continueFollowUp: true,
+    };
+  };
+
+  useEffect(() => {
+    if (!voiceHandlerRef) return;
+    voiceHandlerRef.current = {
+      onWake: () => {
+        voiceStepRef.current = "awaiting-cnr";
+        setError(null);
+        return t("caseStatus.voiceAskCnr");
+      },
+      onTranscript: async (transcript, replyLanguage) => {
+        const out = await processVoiceTranscript(transcript);
+        return {
+          ok: out.ok,
+          reply: out.reply,
+          replyLanguage: replyLanguage ?? languageCode,
+          continueFollowUp: out.continueFollowUp,
+        };
+      },
+      onTapOrb: () => {
+        void handleVoiceCnr();
+      },
+      cancel: () => {
+        voiceStepRef.current = "idle";
+        const stopFn = recorderStopRef.current;
+        if (stopFn) {
+          void stopFn();
+        }
+      },
+    };
+    return () => {
+      voiceHandlerRef.current = null;
+    };
+  });
+
+  const transcribeAndProcess = async (blob: Blob) => {
     try {
       const formData = new FormData();
       formData.append("file", blob, "cnr.wav");
@@ -156,11 +422,12 @@ export default function CaseStatusPanel({
         setError(t("caseStatus.invalidCnrError"));
         return;
       }
-      const normalized = data.transcript.replace(/\s+/g, "").toUpperCase();
-      setCnrInput(normalized);
-      await lookupCnr(normalized);
+      const out = await processVoiceTranscript(data.transcript);
+      await onSpeakText(out.reply);
     } catch {
       setError(t("caseStatus.invalidCnrError"));
+    } finally {
+      resumeHandsFree?.();
     }
   };
 
@@ -172,22 +439,25 @@ export default function CaseStatusPanel({
 
     setError(null);
     setListeningCnr(true);
+    voiceStepRef.current = "awaiting-cnr";
+    await pauseHandsFree?.();
 
     if (sarvamConfigured) {
       try {
         const handle = await startWavRecording(async (blob) => {
           setListeningCnr(false);
           setRecorderStop(null);
-          await transcribeAndLookup(blob);
+          await transcribeAndProcess(blob);
         });
         setRecorderStop(() => async () => {
           const blob = await handle.stop();
           setListeningCnr(false);
           setRecorderStop(null);
-          await transcribeAndLookup(blob);
+          await transcribeAndProcess(blob);
         });
       } catch {
         setListeningCnr(false);
+        resumeHandsFree?.();
         setError(t("settings.micError"));
       }
     } else if (isWebSpeechSupported()) {
@@ -196,17 +466,15 @@ export default function CaseStatusPanel({
         (transcript) => {
           setListeningCnr(false);
           setRecorderStop(null);
-          const normalized = transcript.replace(/\s+/g, "").toUpperCase();
-          if (normalized) {
-            setCnrInput(normalized);
-            void lookupCnr(normalized);
-          } else {
-            setError(t("caseStatus.invalidCnrError"));
-          }
+          void processVoiceTranscript(transcript).then(async (out) => {
+            await onSpeakText(out.reply);
+            resumeHandsFree?.();
+          });
         },
         (msg) => {
           setListeningCnr(false);
           setRecorderStop(null);
+          resumeHandsFree?.();
           setError(msg || t("settings.micError"));
         }
       );
@@ -214,9 +482,11 @@ export default function CaseStatusPanel({
         handle.stop();
         setListeningCnr(false);
         setRecorderStop(null);
+        resumeHandsFree?.();
       });
     } else {
       setListeningCnr(false);
+      resumeHandsFree?.();
       setError(t("settings.micError"));
     }
   };
