@@ -612,12 +612,14 @@ export default function RecordsPanel({
           )}
         </div>
 
-        {facetsLoading ? (
+        {facetsLoading && (
           <div className="mt-4 flex items-center gap-2.5 rounded-xl bg-[#FAFAF9] p-4 text-[14px] text-[#475569]">
             <Loader2 className="h-4 w-4 animate-spin text-[#1F3A8A]" />
             <span>{t("records.loadingStates")}</span>
           </div>
-        ) : facetsError ? (
+        )}
+
+        {facetsError && !facetsLoading && (
           <div
             role="alert"
             className="mt-4 flex items-start gap-2.5 rounded-xl bg-[#FDECEA] p-4 text-[14px] text-[#B42318]"
@@ -625,8 +627,9 @@ export default function RecordsPanel({
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{facetsError}</span>
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label
@@ -907,7 +910,6 @@ export default function RecordsPanel({
               </button>
             </div>
           </form>
-        )}
 
         <p className="mt-4 border-t border-slate-100 pt-3 text-[13px] leading-relaxed text-[#475569]">
           {copy.privacyNote}{" "}
