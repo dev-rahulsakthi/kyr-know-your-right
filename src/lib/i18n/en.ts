@@ -156,6 +156,7 @@ export const enCatalog: TranslationCatalog = {
     pwaReload: "Reload",
     pwaInstallApp: "Install app",
     pwaInstallHint: "Use your browser's Install icon in the address bar or menu to install KYR.",
+    pwaIosInstallHint: "Share, then Add to Home Screen",
     pwaOfflineNotice:
       "You are offline — showing cached pages and emergency helplines (112, 15100).",
     stoppedAnnouncement: "Stopped",

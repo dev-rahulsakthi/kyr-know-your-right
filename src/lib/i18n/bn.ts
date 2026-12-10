@@ -156,6 +156,7 @@ export const bnCatalog: TranslationCatalog = {
     pwaReload: "রিলোড করুন",
     pwaInstallApp: "অ্যাপ ইনস্টল করুন",
     pwaInstallHint: "KYR ইনস্টল করতে আপনার ব্রাউজারের অ্যাড্রেস বার বা মেনুতে ইনস্টল আইকন ব্যবহার করুন।",
+    pwaIosInstallHint: "শেয়ার করুন, তারপর হোম স্ক্রিনে যোগ করুন",
     pwaOfflineNotice:
       "আপনি অফলাইনে আছেন — ক্যাশ করা পৃষ্ঠা ও জরুরি হেল্পলাইন (112, 15100) দেখানো হচ্ছে।",
     stoppedAnnouncement: "থামানো হয়েছে",

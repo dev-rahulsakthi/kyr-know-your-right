@@ -62,6 +62,7 @@ export function usePwaInstall() {
     Boolean(getCapturedPrompt())
   );
   const [isStandalone, setIsStandalone] = useState(false);
+  const [isIosSafari, setIsIosSafari] = useState(false);
 
   useEffect(() => {
     ensureInstallListeners();
@@ -70,6 +71,14 @@ export function usePwaInstall() {
         window.matchMedia?.("(display-mode: standalone)")?.matches ||
         Boolean((window.navigator as { standalone?: boolean }).standalone);
       setIsStandalone(standalone);
+      const ua = window.navigator.userAgent;
+      const isIos =
+        /iPad|iPhone|iPod/.test(ua) ||
+        (window.navigator.platform === "MacIntel" &&
+          window.navigator.maxTouchPoints > 1);
+      const isSafari =
+        /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+      setIsIosSafari(isIos && isSafari && !standalone);
     }
     const sync = () => setCanInstall(Boolean(getCapturedPrompt()));
     listeners.add(sync);
@@ -100,7 +109,7 @@ export function usePwaInstall() {
     return true;
   };
 
-  return { canInstall, isStandalone, promptInstall };
+  return { canInstall, isStandalone, isIosSafari, promptInstall };
 }
 
 export default function PwaShell() {
@@ -122,7 +131,11 @@ export default function PwaShell() {
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    if (
+      typeof window === "undefined" ||
+      process.env.NODE_ENV !== "production" ||
+      !("serviceWorker" in navigator)
+    ) {
       return;
     }
 

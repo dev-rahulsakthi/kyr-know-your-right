@@ -336,7 +336,8 @@ function KyrWorkspace() {
 
   const { languageCode, uiLanguage, setLanguage: setLanguageCode, t } =
     useLanguage();
-  const { promptInstall } = usePwaInstall();
+  const { canInstall, isStandalone, isIosSafari, promptInstall } =
+    usePwaInstall();
   const [activeTab, setActiveTab] = useState<AppTab>("voice");
   const activeTabRef = useRef<AppTab>("voice");
   const caseVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
@@ -3254,21 +3255,31 @@ function KyrWorkspace() {
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    void promptInstall().then((opened) => {
-                      if (!opened) {
-                        showToast(t("chat.pwaInstallHint"));
-                      }
-                    });
-                  }}
-                  title={t("chat.pwaInstallApp")}
-                  aria-label={t("chat.pwaInstallApp")}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#1F3A8A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                >
-                  <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                </button>
+                {canInstall && !isStandalone && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void promptInstall().then((opened) => {
+                        if (!opened) {
+                          showToast(t("chat.pwaInstallHint"));
+                        }
+                      });
+                    }}
+                    title={t("chat.pwaInstallApp")}
+                    aria-label={t("chat.pwaInstallApp")}
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-white px-3 text-[12px] font-medium text-[#1F3A8A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+                  >
+                    <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="whitespace-nowrap">{t("chat.pwaInstallApp")}</span>
+                  </button>
+                )}
+
+                {!canInstall && isIosSafari && !isStandalone && (
+                  <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-white px-3 text-[12px] font-medium text-[#1F3A8A] ring-1 ring-slate-900/10">
+                    <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="whitespace-nowrap">{t("chat.pwaIosInstallHint")}</span>
+                  </span>
+                )}
 
                 {activeTab === "voice" && (
                   <button
@@ -4879,19 +4890,28 @@ function KyrWorkspace() {
                     </span>
                   </button>
                 )}
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreMenuOpen(false);
-                  void promptInstall().then((opened) => {
-                    if (!opened) showToast(t("chat.pwaInstallHint"));
-                  });
-                }}
-                className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[14px] font-medium text-[#1F3A8A]"
-              >
-                <span>{t("chat.pwaInstallApp")}</span>
-                <Download className="h-4 w-4" aria-hidden="true" />
-              </button>
+              {canInstall && !isStandalone && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    void promptInstall().then((opened) => {
+                      if (!opened) showToast(t("chat.pwaInstallHint"));
+                    });
+                  }}
+                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[14px] font-medium text-[#1F3A8A]"
+                >
+                  <span>{t("chat.pwaInstallApp")}</span>
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+
+              {!canInstall && isIosSafari && !isStandalone && (
+                <div className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[13px] font-medium text-[#1F3A8A]">
+                  <span>{t("chat.pwaIosInstallHint")}</span>
+                  <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </div>
+              )}
             </div>
           </div>
         )}

@@ -1,7 +1,6 @@
-export const SW_CACHE_NAME = "kyr-shell-v4";
+export const SW_CACHE_NAME = "kyr-shell-v5";
 
 export const SW_PRECACHE_URLS = [
-  "/",
   "/offline.html",
   "/manifest.webmanifest",
   "/icon-192.png",

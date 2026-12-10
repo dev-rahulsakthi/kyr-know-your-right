@@ -156,6 +156,7 @@ export const mrCatalog: TranslationCatalog = {
     pwaReload: "रीलोड करा",
     pwaInstallApp: "अॅप इंस्टॉल करा",
     pwaInstallHint: "KYR इंस्टॉल करण्यासाठी ब्राउझरच्या अॅड्रेस बार किंवा मेनूमधील इंस्टॉल चिन्हाचा वापर करा.",
+    pwaIosInstallHint: "शेअर दाबा, नंतर होम स्क्रीनवर जोडा",
     pwaOfflineNotice:
       "तुम्ही ऑफलाइन आहात — कॅश केलेली पाने आणि आपत्कालीन हेल्पलाइन (112, 15100) दाखवत आहे.",
     stoppedAnnouncement: "थांबवले",
