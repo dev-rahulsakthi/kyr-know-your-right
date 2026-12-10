@@ -3211,8 +3211,8 @@ function KyrWorkspace() {
                       <Mic className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                       <span className="whitespace-nowrap">
                         {handsFree.snapshot.enabled
-                          ? "Hands-free: On"
-                          : "Hands-free: Off"}
+                          ? t("chat.handsFreeOn")
+                          : t("chat.handsFreeOff")}
                       </span>
                     </button>
                   )}
@@ -3240,7 +3240,9 @@ function KyrWorkspace() {
                       <VolumeX className="h-3.5 w-3.5" strokeWidth={1.75} />
                     )}
                     <span>
-                      {autoSpeak ? "Voice replies: On" : "Voice replies: Off"}
+                      {autoSpeak
+                        ? t("chat.voiceRepliesOn")
+                        : t("chat.voiceRepliesOff")}
                     </span>
                   </button>
 
