@@ -521,6 +521,13 @@ export interface TranslationCatalog {
     allowHandsFree: string;
     notNow: string;
     tapAnywhereToStart: string;
+    micAccessTitle: string;
+    micAccessBody: string;
+    micAccessOk: string;
+    micBlockedHint: string;
+    micBlockedStep1: string;
+    micBlockedStep2: string;
+    micBlockedStep3: string;
   };
   a11y: {
     copyCnr: string;

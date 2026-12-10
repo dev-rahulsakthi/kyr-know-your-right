@@ -651,6 +651,17 @@ export const enCatalog: TranslationCatalog = {
     allowHandsFree: "Allow hands-free",
     notNow: "Not now",
     tapAnywhereToStart: "Tap anywhere to start hands-free",
+    micAccessTitle: "Allow microphone access",
+    micAccessBody:
+      "Microphone access is needed for voice input and 'Hey Kural' hands-free mode. Click OK to enable access.",
+    micAccessOk: "OK",
+    micBlockedHint:
+      "Microphone is blocked in your browser. Follow these steps:",
+    micBlockedStep1:
+      "Click the site-info (ⓘ) or microphone icon in the address bar above.",
+    micBlockedStep2:
+      "Turn Microphone to Allow (or select Always allow).",
+    micBlockedStep3: "Click OK below to enable hands-free mode.",
   },
   a11y: {
     copyCnr: "Copy CNR",
