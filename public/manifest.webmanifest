@@ -1,5 +1,5 @@
 {
-  "name": "KYR — Know Your Right",
+  "name": "KYR — Know Your Right (Nellai Habitants)",
   "short_name": "KYR",
   "description": "Voice-first legal information assistant for India. Information only, not legal advice.",
   "id": "/",
@@ -42,22 +42,6 @@
       "src": "/kyr-logo.png",
       "sizes": "1024x1024",
       "type": "image/png"
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "/screenshot-wide.png",
-      "sizes": "1280x720",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "KYR desktop voice legal assistant"
-    },
-    {
-      "src": "/screenshot-mobile.png",
-      "sizes": "390x844",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "KYR mobile voice legal assistant"
     }
   ]
 }

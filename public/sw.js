@@ -1,6 +1,7 @@
-const CACHE_NAME = "kyr-shell-v5";
+const CACHE_NAME = "kyr-shell-v4";
 const NAV_TIMEOUT_MS = 4000;
 const PRECACHE_URLS = [
+  "/",
   "/offline.html",
   "/manifest.webmanifest",
   "/icon-192.png",
@@ -12,18 +13,7 @@ const PRECACHE_URLS = [
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      for (const url of PRECACHE_URLS) {
-        try {
-          const res = await fetch(url, { cache: "no-cache" });
-          if (res && res.ok) {
-            await cache.put(url, res);
-          }
-        } catch {
-          // Ignore individual precache failures so install still succeeds
-        }
-      }
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
   );
 });
 
