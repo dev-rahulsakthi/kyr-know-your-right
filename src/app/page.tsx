@@ -1629,7 +1629,6 @@ function KyrWorkspace() {
       return;
     }
     if (handsFree.snapshot.enabled) {
-      updateSettings({ handsFreeDefault: false });
       void handsFree.turnOff();
       return;
     }
@@ -4722,7 +4721,6 @@ function KyrWorkspace() {
                   type="button"
                   onClick={() => {
                     setShowHandsFreeConsent(false);
-                    updateSettings({ handsFreeDefault: false });
                   }}
                   className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-[#FAFAF9] px-4 text-[14px] font-semibold text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] hover:text-[#0F172A]"
                 >
