@@ -19,17 +19,21 @@ test("sw-routing never handles /api/, non-GET, or cross-origin requests", () => 
   assert.equal(shouldHandleSwFetch("/offline.html", "GET", true), true);
   assert.ok(SW_CACHE_NAME.startsWith("kyr-shell-"));
   assert.ok(SW_PRECACHE_URLS.includes("/offline.html"));
+  assert.ok(SW_PRECACHE_URLS.includes("/icon-192.png"));
+  assert.ok(SW_PRECACHE_URLS.includes("/icon-512.png"));
 });
 
-test("public/sw.js skips /api/ and non-GET requests", () => {
+test("public/sw.js skips /api/ and non-GET requests and caches visited pages", () => {
   const swPath = path.join(process.cwd(), "public", "sw.js");
   const swText = fs.readFileSync(swPath, "utf8");
   assert.match(swText, /req\.method\s*!==\s*"GET"/);
   assert.match(swText, /startsWith\("\/api\/"\)/);
   assert.match(swText, /\/offline\.html/);
+  assert.match(swText, /cache\.put\(req,\s*clone\)/);
+  assert.match(swText, /NAV_TIMEOUT_MS/);
 });
 
-test("manifest.webmanifest is valid JSON with required PWA fields", () => {
+test("manifest.webmanifest is valid JSON with required PWA fields and icons", () => {
   const manifestPath = path.join(
     process.cwd(),
     "public",
@@ -42,7 +46,7 @@ test("manifest.webmanifest is valid JSON with required PWA fields", () => {
     display: string;
     background_color: string;
     theme_color: string;
-    icons: Array<{ src: string }>;
+    icons: Array<{ src: string; sizes?: string }>;
   };
 
   assert.equal(manifest.short_name, "KYR");
@@ -50,6 +54,8 @@ test("manifest.webmanifest is valid JSON with required PWA fields", () => {
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.background_color, "#FAFAF9");
   assert.equal(manifest.theme_color, "#1F3A8A");
+  assert.ok(manifest.icons.some((i) => i.src === "/icon-192.png" && i.sizes === "192x192"));
+  assert.ok(manifest.icons.some((i) => i.src === "/icon-512.png" && i.sizes === "512x512"));
   assert.ok(manifest.icons.some((i) => i.src === "/icon.svg"));
   assert.ok(manifest.icons.some((i) => i.src === "/kyr-logo.png"));
 });

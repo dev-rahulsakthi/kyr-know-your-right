@@ -46,6 +46,11 @@ export default function RootLayout({
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
         />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.__kyrInstallPrompt=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__kyrInstallPrompt=e;window.dispatchEvent(new Event("kyr-install-available"));});window.addEventListener("appinstalled",function(){window.__kyrInstallPrompt=null;});`,
+          }}
+        />
       </head>
       <body className="min-h-full bg-[#FAFAF9] text-[#0F172A] antialiased selection:bg-[#EEF2FF]">
         <LanguageProvider>

@@ -336,7 +336,7 @@ function KyrWorkspace() {
 
   const { languageCode, uiLanguage, setLanguage: setLanguageCode, t } =
     useLanguage();
-  const { isStandalone, promptInstall } = usePwaInstall();
+  const { promptInstall } = usePwaInstall();
   const [activeTab, setActiveTab] = useState<AppTab>("voice");
   const activeTabRef = useRef<AppTab>("voice");
   const caseVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
@@ -1975,6 +1975,14 @@ function KyrWorkspace() {
     if (voiceUiState !== "idle") {
       return <span>{voiceStatusLabel()}</span>;
     }
+    const lowerStatus = (hf.statusMessage || "").toLowerCase();
+    if (
+      hf.pauseReason === "mic-blocked" ||
+      lowerStatus.includes("microphone permission") ||
+      lowerStatus.includes("microphone is blocked")
+    ) {
+      return <span className="font-semibold">{defaultIdleText}</span>;
+    }
     if (hf.state === "PAUSED") {
       return (
         <>
@@ -3245,25 +3253,23 @@ function KyrWorkspace() {
                         : t("chat.voiceRepliesOff")}
                     </span>
                   </button>
-
-                  {!isStandalone && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void promptInstall().then((opened) => {
-                          if (!opened) {
-                            showToast(t("chat.pwaInstallHint"));
-                          }
-                        });
-                      }}
-                      title={t("chat.pwaInstallApp")}
-                      aria-label={t("chat.pwaInstallApp")}
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#1F3A8A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-                    >
-                      <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    </button>
-                  )}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    void promptInstall().then((opened) => {
+                      if (!opened) {
+                        showToast(t("chat.pwaInstallHint"));
+                      }
+                    });
+                  }}
+                  title={t("chat.pwaInstallApp")}
+                  aria-label={t("chat.pwaInstallApp")}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#1F3A8A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+                >
+                  <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </button>
 
                 {activeTab === "voice" && (
                   <button
@@ -3530,33 +3536,6 @@ function KyrWorkspace() {
                                 <p className="mt-1.5 text-[12px] text-[#92400E]">
                                   {deviceNotice}
                                 </p>
-                              )}
-
-                              {differsFromDefault && (
-                                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FFFBEB] px-3 py-2 text-left text-[12px] text-[#92400E] ring-1 ring-amber-900/10">
-                                  <span className="flex-1">
-                                    {t("settings.micLabel")}: {activeLabel}
-                                  </span>
-                                  <div className="flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => window.location.reload()}
-                                      className="rounded-full bg-[#1F3A8A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#172D6B]"
-                                    >
-                                      {t("chat.retry")}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      aria-label={t("nav.closeMenu")}
-                                      onClick={() =>
-                                        setDefaultNoticeDismissed(true)
-                                      }
-                                      className="rounded-full px-1.5 py-0.5 text-[13px] font-bold text-[#92400E] hover:bg-amber-900/10"
-                                    >
-                                      ×
-                                    </button>
-                                  </div>
-                                </div>
                               )}
 
                               {advancedMicOpen && (
@@ -4902,21 +4881,19 @@ function KyrWorkspace() {
                     </span>
                   </button>
                 )}
-              {!isStandalone && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    void promptInstall().then((opened) => {
-                      if (!opened) showToast(t("chat.pwaInstallHint"));
-                    });
-                  }}
-                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[14px] font-medium text-[#1F3A8A]"
-                >
-                  <span>{t("chat.pwaInstallApp")}</span>
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  void promptInstall().then((opened) => {
+                    if (!opened) showToast(t("chat.pwaInstallHint"));
+                  });
+                }}
+                className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[14px] font-medium text-[#1F3A8A]"
+              >
+                <span>{t("chat.pwaInstallApp")}</span>
+                <Download className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
           </div>
         )}

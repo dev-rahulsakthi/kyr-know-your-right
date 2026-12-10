@@ -1,13 +1,17 @@
-const CACHE_NAME = "kyr-shell-v2";
+const CACHE_NAME = "kyr-shell-v4";
+const NAV_TIMEOUT_MS = 4000;
 const PRECACHE_URLS = [
   "/",
   "/offline.html",
   "/manifest.webmanifest",
+  "/icon-192.png",
+  "/icon-512.png",
   "/icon.svg",
   "/kyr-logo.png",
 ];
 
 self.addEventListener("install", (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
   );
@@ -32,6 +36,14 @@ self.addEventListener("message", (event) => {
   }
 });
 
+function fetchWithTimeout(req, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(req, { signal: controller.signal }).finally(() =>
+    clearTimeout(timer)
+  );
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -39,26 +51,52 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
+  if (
+    url.pathname.includes("hot-update") ||
+    url.pathname.includes("webpack-hmr") ||
+    ((self.location.hostname === "localhost" ||
+      self.location.hostname === "127.0.0.1") &&
+      url.pathname.startsWith("/_next/"))
+  ) {
+    return;
+  }
 
+  // Navigation: network-first with 4s timeout for low-bandwidth/rural resilience,
+  // caching visited pages and falling back to cached page -> app shell -> /offline.html
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req).catch(() =>
-        caches.match("/offline.html").then((res) => res || caches.match("/"))
-      )
+      fetchWithTimeout(req, NAV_TIMEOUT_MS)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === "basic") {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        })
+        .catch(() =>
+          caches
+            .match(req)
+            .then((cached) => cached || caches.match("/"))
+            .then((shell) => shell || caches.match("/offline.html"))
+        )
     );
     return;
   }
 
+  // Static assets: stale-while-revalidate for instant loads on slow networks
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.status === 200 && res.type === "basic") {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
-        }
-        return res;
-      });
+      const networkFetch = fetch(req)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === "basic") {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        })
+        .catch(() => cached);
+
+      return cached || networkFetch;
     })
   );
 });

@@ -108,6 +108,7 @@ export interface TranslationCatalog {
     pwaReload: string;
     pwaInstallApp: string;
     pwaInstallHint: string;
+    pwaOfflineNotice: string;
     stoppedAnnouncement: string;
     waitingForWake: string;
     wakeHeard: string;

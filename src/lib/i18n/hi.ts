@@ -156,6 +156,8 @@ export const hiCatalog: TranslationCatalog = {
     pwaReload: "रीलोड करें",
     pwaInstallApp: "ऐप इंस्टॉल करें",
     pwaInstallHint: "KYR इंस्टॉल करने के लिए ब्राउज़र के एड्रेस बार या मेनू में इंस्टॉल आइकन का उपयोग करें।",
+    pwaOfflineNotice:
+      "आप ऑफ़लाइन हैं — कैश्ड पेज और आपातकालीन हेल्पलाइन (112, 15100) दिखाई जा रही हैं।",
     stoppedAnnouncement: "रुक गया",
     waitingForWake: "'Hey Kural' की प्रतीक्षा में",
     wakeHeard: "Hey Kural सुना गया",

@@ -156,6 +156,8 @@ export const taCatalog: TranslationCatalog = {
     pwaReload: "மீண்டும் ஏற்று",
     pwaInstallApp: "செயலியை நிறுவு",
     pwaInstallHint: "KYR ஐ நிறுவ உங்கள் உலாவியின் முகவரிப் பட்டை அல்லது மெனுவில் உள்ள நிறுவு ஐகானைப் பயன்படுத்தவும்.",
+    pwaOfflineNotice:
+      "நீங்கள் ஆஃப்லைனில் உள்ளீர்கள் — சேமிக்கப்பட்ட பக்கங்கள் மற்றும் அவசர உதவி எண்கள் (112, 15100) காட்டப்படுகின்றன.",
     stoppedAnnouncement: "நிறுத்தப்பட்டது",
     waitingForWake: "'Hey Kural' சொல்லுக்காகக் காத்திருக்கிறது",
     wakeHeard: "Hey Kural கேட்டது",
