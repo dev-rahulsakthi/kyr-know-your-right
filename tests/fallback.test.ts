@@ -88,6 +88,35 @@ test("(c) no AI key + binary attachment returns cannot-read message + helplines"
     assert.match(res.text, /cannot be read right now/i);
     assert.match(res.text, /15100/);
   });
+
+  const prevModel = process.env.GEMINI_MODEL;
+  process.env.GEMINI_MODEL = "gemini-2.5-flash";
+  try {
+    const failedBinaryRes = await generateAnswer({
+      system: "sys",
+      context: "",
+      question: "What is this image?",
+      lang: "en-IN",
+      attachment: {
+        name: "notice.png",
+        mimeType: "image/png",
+        dataBase64: "iVBORw0KGgo=",
+      },
+      geminiCallerOverride: async () => {
+        const err = new Error("401 Unauthorized");
+        (err as { status?: number }).status = 401;
+        throw err;
+      },
+    });
+    assert.equal(failedBinaryRes.provider, "local");
+    assert.equal(failedBinaryRes.isFallback, true);
+    assert.match(failedBinaryRes.text, /notice\.png/);
+    assert.match(failedBinaryRes.text, /cannot be read right now/i);
+    assert.match(failedBinaryRes.text, /15100/);
+  } finally {
+    if (prevModel === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = prevModel;
+  }
 });
 
 test("(d) outcome-prediction and drafting questions still receive safety refusal in fallback", async () => {

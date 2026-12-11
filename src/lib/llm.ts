@@ -486,8 +486,9 @@ export async function generateAnswer({
     }
   }
 
-  // If Groq (without binary attachment) or Gemini was configured and failed
-  if ((groqKey && !isBinaryAttachment) || geminiKey || geminiCallerOverride) {
+  // If Groq or Gemini was configured and failed for text chat, surface 503.
+  // For binary attachments (images/PDFs), fall through to the honest cannot-read fallback.
+  if (!isBinaryAttachment && (groqKey || geminiKey || geminiCallerOverride)) {
     throw new LlmUnavailableError();
   }
 
