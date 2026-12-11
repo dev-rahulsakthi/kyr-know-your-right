@@ -492,11 +492,11 @@ export const enCatalog: TranslationCatalog = {
     handsFreeSection: "Hands-free",
     listenForWake: "Listen for 'Hey Kural'",
     handsFreeExplain:
-      "KYR listens for 'Hey Kural' while this tab is open. In Chrome, the browser may send this audio to Google's speech service to detect the phrase. KYR does not store audio.",
+      "KYR listens for 'Hey Kural' while this tab is open. Your browser may send this audio to Google's speech service to detect the phrase. KYR does not store audio.",
     handsFreeUnavailable: "Not available in this browser",
     handsFreeEngineLabel: "Hands-free engine",
     enginePicovoice: "on-device (Picovoice)",
-    engineBrowser: "browser (Chrome speech service)",
+    engineBrowser: "browser speech service",
     engineUnavailable: "not available",
     micSection: "Microphone",
     micLabel: "Select microphone",
@@ -545,25 +545,12 @@ export const enCatalog: TranslationCatalog = {
   },
   privacy: {
     title: "Privacy and about",
-    subtitle: "How KYR handles your data and what services it uses.",
+    subtitle: "How KYR keeps your questions and device preferences private.",
     exactSummary:
-      "KYR does not store your audio, questions, answers or case numbers on its own servers or in a database. To work, your question and any case details you load are sent to these services: Sarvam AI (speech to text and text to speech), an AI provider (Groq, Google Gemini or Anthropic, whichever is configured) to write the answer, and eCourtsIndia (public court records). Names and case numbers are not sent to the AI provider. If you use hands-free mode, Chrome may send the wake-phrase audio to Google's speech service. Free AI tiers may use prompts to improve their products, so do not enter real personal details. Your language and voice settings are saved on this device only.",
+      "KYR does not store your voice audio, questions, answers, or case numbers on its servers or in a database. Your questions and court record lookups are processed only to answer your request in real time, and your language and voice preferences are saved on this device only. For your safety, avoid entering sensitive personal details you do not need to share.",
     dpdpNote:
       "Designed with the principles of the DPDP Act, 2023 in mind. This is not legal advice about your obligations.",
     lastReviewedLabel: "Last reviewed: {date}",
-    dataFlowTitle: "Where your data goes",
-    colService: "Service",
-    colReceives: "What it receives",
-    colWhy: "Why",
-    sarvamReceives:
-      "Voice audio (including spoken names and CNRs) and answer text",
-    sarvamWhy: "Speech to text and text to speech",
-    aiReceives: "Your question and non-name case facts (no names or CNRs)",
-    aiWhy: "To write a plain-language answer",
-    ecourtsReceives: "Searched name, location filters, or 16-character CNR",
-    ecourtsWhy: "To fetch public court records",
-    googleSpeechReceives: "Wake-phrase audio in Chrome hands-free mode",
-    googleSpeechWhy: "To detect 'Hey Kural'",
     localPrefsTitle: "Only language and voice settings are saved",
     offlineCacheNote:
       "This app saves only its own pages on your device so it loads faster and shows emergency helplines offline. Questions, audio, and case numbers are never cached.",
@@ -571,11 +558,27 @@ export const enCatalog: TranslationCatalog = {
       "Your browser stores only your language and voice preferences on this device. No tracking cookies or analytics are used.",
     aboutTitle: "About KYR (Know Your Right)",
     aboutBody:
-      "KYR by {teamName} is a voice-first legal information tool for India. Court data comes from eCourtsIndia, a private (non-government) provider of public court records.",
+      "KYR (Know Your Right) by {teamName} is a voice-first legal information tool for people in India, available in English, Hindi, Tamil, Bengali, and Marathi. It explains everyday legal rights and procedures in plain language, helps look up public District and High Court records by name or 16-character CNR via eCourtsIndia (a private, non-government provider of public court records), and connects you to verified Indian emergency and legal aid helplines such as 112 and NALSA 15100. KYR provides general legal information only, not legal advice.",
     draftNotice:
       "Legal wording and translations are drafts pending expert review. Always confirm with a lawyer or NALSA 15100.",
     architectureLink: "Architecture overview",
+    archPoint1:
+      "Voice and multilingual interface: Supports voice input (up to 29 seconds per clip), optional hands-free wake detection, and spoken replies across 5 Indian languages.",
+    archPoint2:
+      "Safety-first guidance: Checks every question for urgent distress signals first so emergency helplines appear immediately, then pairs Indian legal provisions with plain-language explanations and offline-ready law summaries.",
+    archPoint3:
+      "Public court record lookup: Validates 16-character CNRs and name searches on the server before querying public court records (up to 500 matches), using short-lived in-memory caching for faster repeat lookups.",
+    archPoint4:
+      "Device-local preferences and offline shell: Saves only your language, voice, and accessibility preferences on your device, and caches app screens for offline helpline access without storing chats, audio, or case numbers.",
     securityLink: "Security notes",
+    secPoint1:
+      "Server-side key protection: All service credentials stay on the server in environment configuration and are never sent to your browser.",
+    secPoint2:
+      "No user accounts or database storage: KYR requires no login and stores no user records in a database; temporary in-memory caches expire automatically (10 minutes for case lookups, 1 hour for location lists) and clear immediately when you tap 'Clear my data'.",
+    secPoint3:
+      "Input validation and abuse limits: Questions are capped at 2,000 characters, attachments at 5 MB (supported images, PDF, or text only), voice recordings at 29 seconds, and court name searches are limited to 5 searches per 10 minutes and 3 distinct names per 30 minutes.",
+    secPoint4:
+      "Privacy boundaries and browser-only exports: Party names, advocate names, judge names, and CNRs are stripped before generating case explanations, technical logs record only status metadata without user text, and calendar hearing files are generated directly in your browser.",
     clearSessionBtn: "Clear my data",
     countersStatusLabel: "Anonymous daily pilot counters",
     countersStatusOn: "On (daily event totals only, no personal data)",
@@ -649,7 +652,7 @@ export const enCatalog: TranslationCatalog = {
   dialogs: {
     handsFreeConsentTitle: "Enable hands-free voice?",
     handsFreeConsentBody:
-      "Hands-free mode listens for 'Hey Kural'. In Chrome, the browser may send this audio to Google's speech service to detect the phrase. KYR does not store audio. You can turn this off at any time.",
+      "Hands-free mode listens for 'Hey Kural'. Your browser may send this audio to Google's speech service to detect the phrase. KYR does not store audio. You can turn this off at any time.",
     allowHandsFree: "Allow hands-free",
     notNow: "Not now",
     tapAnywhereToStart: "Tap anywhere to start hands-free",
