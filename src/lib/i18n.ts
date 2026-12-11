@@ -80,7 +80,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     didNotHearWake: "I did not hear a question. Say 'Hey Kural' and ask again.",
     handsFreeTooltip: "Hands-free mode with Hey Kural wake phrase",
     handsFreeConsentBody:
-      "Hands-free mode listens for 'Hey Kural'. In Chrome, the browser may send this audio to Google's speech service to detect the phrase. KYR does not store audio. You can turn this off at any time.",
+      "Hands-free mode listens for 'Hey Kural'. Your browser may send this audio to Google's speech service to detect the phrase. KYR does not store audio. You can turn this off at any time.",
     settings: "Settings",
     settingsSectionVoice: "Voice",
     spokenReplies: "Spoken replies",
@@ -92,7 +92,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     settingsSectionHandsFree: "Hands-free",
     listenForWake: "Listen for 'Hey Kural'",
     handsFreeExplain:
-      "KYR listens for 'Hey Kural' while this tab is open. In Chrome, the browser may send this audio to Google's speech service to detect the phrase. KYR does not store audio.",
+      "KYR listens for 'Hey Kural' while this tab is open. Your browser may send this audio to Google's speech service to detect the phrase. KYR does not store audio.",
     handsFreeUnavailable: "Not available in this browser",
     settingsSectionPrivacy: "Device preferences",
     settingsPrivacyNote:
@@ -140,7 +140,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     didNotHearWake: "कुछ सुनाई नहीं दिया। फिर कोशिश करने के लिए Hey Kural बोलें।",
     handsFreeTooltip: "Hey Kural वेक फ़्रेज़ के साथ हैंड्स-फ़्री मोड",
     handsFreeConsentBody:
-      "हैंड्स-फ़्री मोड 'Hey Kural' सुनता है। Chrome में, ब्राउज़र इस वाक्यांश को पहचानने के लिए ऑडियो Google की स्पीच सेवा पर भेज सकता है। KYR कोई ऑडियो स्टोर नहीं करता। आप इसे कभी भी बंद कर सकते हैं।",
+      "हैंड्स-फ़्री मोड 'Hey Kural' सुनता है। आपका ब्राउज़र इस वाक्यांश को पहचानने के लिए ऑडियो Google की स्पीच सेवा पर भेज सकता है। KYR कोई ऑडियो स्टोर नहीं करता। आप इसे कभी भी बंद कर सकते हैं।",
     settings: "सेटिंग्स",
     settingsSectionVoice: "आवाज़",
     spokenReplies: "आवाज़ में जवाब",
@@ -152,7 +152,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     settingsSectionHandsFree: "हैंड्स-फ़्री",
     listenForWake: "'Hey Kural' सुनें",
     handsFreeExplain:
-      "जब यह टैब खुला हो तब KYR 'Hey Kural' सुनता है। Chrome में, ब्राउज़र इस वाक्यांश को पहचानने के लिए ऑडियो Google की स्पीच सेवा पर भेज सकता है। KYR ऑडियो स्टोर नहीं करता।",
+      "जब यह टैब खुला हो तब KYR 'Hey Kural' सुनता है। आपका ब्राउज़र इस वाक्यांश को पहचानने के लिए ऑडियो Google की स्पीच सेवा पर भेज सकता है। KYR ऑडियो स्टोर नहीं करता।",
     handsFreeUnavailable: "इस ब्राउज़र में उपलब्ध नहीं है",
     settingsSectionPrivacy: "डिवाइस प्राथमिकताएँ",
     settingsPrivacyNote:
@@ -200,7 +200,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     didNotHearWake: "काहीही ऐकू आले नाही. पुन्हा प्रयत्न करण्यासाठी Hey Kural म्हणा.",
     handsFreeTooltip: "Hey Kural वेक फ्रेझसह हँड्स-फ्री मोड",
     handsFreeConsentBody:
-      "हँड्स-फ्री मोड 'Hey Kural' ऐकतो. Chrome मध्ये, हा वाक्प्रचार ओळखण्यासाठी ब्राउझर हा ऑडिओ Google च्या स्पीच सेवेकडे पाठवू शकतो. KYR कोणताही ऑडिओ साठवत नाही. तुम्ही हे कधीही बंद करू शकता.",
+      "हँड्स-फ्री मोड 'Hey Kural' ऐकतो. तुमचा ब्राउझर हा वाक्प्रचार ओळखण्यासाठी हा ऑडिओ Google च्या स्पीच सेवेकडे पाठवू शकतो. KYR कोणताही ऑडिओ साठवत नाही. तुम्ही हे कधीही बंद करू शकता.",
     settings: "सेटिंग्ज",
     settingsSectionVoice: "आवाज",
     spokenReplies: "आवाजात उत्तरे",
@@ -212,7 +212,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     settingsSectionHandsFree: "हँड्स-फ्री",
     listenForWake: "'Hey Kural' ऐका",
     handsFreeExplain:
-      "हा टॅब उघडा असताना KYR 'Hey Kural' ऐकतो. Chrome मध्ये, हा वाक्प्रचार ओळखण्यासाठी ब्राउझर हा ऑडिओ Google च्या स्पीच सेवेकडे पाठवू शकतो. KYR ऑडिओ साठवत नाही.",
+      "हा टॅब उघडा असताना KYR 'Hey Kural' ऐकतो. तुमचा ब्राउझर हा वाक्प्रचार ओळखण्यासाठी हा ऑडिओ Google च्या स्पीच सेवेकडे पाठवू शकतो. KYR ऑडिओ साठवत नाही.",
     handsFreeUnavailable: "या ब्राउझरमध्ये उपलब्ध नाही",
     settingsSectionPrivacy: "डिव्हाइस प्राधान्ये",
     settingsPrivacyNote:
@@ -260,7 +260,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     didNotHearWake: "எதுவும் கேட்கவில்லை. மீண்டும் முயற்சிக்க Hey Kural என்று சொல்லுங்கள்.",
     handsFreeTooltip: "Hey Kural உடன் ஹேண்ட்ஸ்-ஃப்ரீ முறை",
     handsFreeConsentBody:
-      "ஹேண்ட்ஸ்-ஃப்ரீ முறை 'Hey Kural' என்பதைக் கேட்கிறது. Chrome-இல், இந்தச் சொற்றொடரைக் கண்டறிய உலாவி இந்த ஒலியை Google-இன் பேச்சு சேவைக்கு அனுப்பலாம். KYR எந்த ஒலியையும் சேமிப்பதில்லை. இதை எப்போது வேண்டுமானாலும் அணைக்கலாம்.",
+      "ஹேண்ட்ஸ்-ஃப்ரீ முறை 'Hey Kural' என்பதைக் கேட்கிறது. உங்கள் உலாவி இந்தச் சொற்றொடரைக் கண்டறிய இந்த ஒலியை Google-இன் பேச்சு சேவைக்கு அனுப்பலாம். KYR எந்த ஒலியையும் சேமிப்பதில்லை. இதை எப்போது வேண்டுமானாலும் அணைக்கலாம்.",
     settings: "அமைப்புகள்",
     settingsSectionVoice: "குரல்",
     spokenReplies: "குரல் பதில்கள்",
@@ -272,7 +272,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     settingsSectionHandsFree: "ஹேண்ட்ஸ்-ஃப்ரீ",
     listenForWake: "'Hey Kural' என்பதைக் கேளுங்கள்",
     handsFreeExplain:
-      "இந்தத் தாவல் திறந்திருக்கும்போது KYR 'Hey Kural' என்பதைக் கேட்கிறது. Chrome-இல், இந்தச் சொற்றொடரைக் கண்டறிய உலாவி Google-இன் பேச்சு சேவைக்கு ஒலியை அனுப்பலாம். KYR ஒலியைச் சேமிப்பதில்லை.",
+      "இந்தத் தாவல் திறந்திருக்கும்போது KYR 'Hey Kural' என்பதைக் கேட்கிறது. உங்கள் உலாவி இந்தச் சொற்றொடரைக் கண்டறிய Google-இன் பேச்சு சேவைக்கு ஒலியை அனுப்பலாம். KYR ஒலியைச் சேமிப்பதில்லை.",
     handsFreeUnavailable: "இந்த உலாவியில் கிடைக்காது",
     settingsSectionPrivacy: "சாதன விருப்பங்கள்",
     settingsPrivacyNote:
@@ -320,7 +320,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     didNotHearWake: "কিছু শোনা যায়নি। আবার চেষ্টা করতে Hey Kural বলুন।",
     handsFreeTooltip: "Hey Kural ওয়েক ফ্রেজ সহ হ্যান্ডস-ফ্রি মোড",
     handsFreeConsentBody:
-      "হ্যান্ডস-ফ্রি মোড 'Hey Kural' শোনে। Chrome-এ, বাক্যাংশটি শনাক্ত করতে ব্রাউজার এই অডিও Google-এর স্পিচ সার্ভিসে পাঠাতে পারে। KYR কোনো অডিও সংরক্ষণ করে না। আপনি যেকোনো সময় এটি বন্ধ করতে পারেন।",
+      "হ্যান্ডস-ফ্রি মোড 'Hey Kural' শোনে। আপনার ব্রাউজার বাক্যাংশটি শনাক্ত করতে এই অডিও Google-এর স্পিচ সার্ভিসে পাঠাতে পারে। KYR কোনো অডিও সংরক্ষণ করে না। আপনি যেকোনো সময় এটি বন্ধ করতে পারেন।",
     settings: "সেটিংস",
     settingsSectionVoice: "ভয়েস",
     spokenReplies: "ভয়েস উত্তর",
@@ -332,7 +332,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     settingsSectionHandsFree: "হ্যান্ডস-ফ্রি",
     listenForWake: "'Hey Kural' শুনুন",
     handsFreeExplain:
-      "এই ট্যাব খোলা থাকা অবস্থায় KYR 'Hey Kural' শোনে। Chrome-এ, বাক্যাংশটি শনাক্ত করতে ব্রাউজার এই অডিও Google-এর স্পিচ সার্ভিসে পাঠাতে পারে। KYR অডিও সংরক্ষণ করে না।",
+      "এই ট্যাব খোলা থাকা অবস্থায় KYR 'Hey Kural' শোনে। আপনার ব্রাউজার বাক্যাংশটি শনাক্ত করতে এই অডিও Google-এর স্পিচ সার্ভিসে পাঠাতে পারে। KYR অডিও সংরক্ষণ করে না।",
     handsFreeUnavailable: "এই ব্রাউজারে উপলব্ধ নয়",
     settingsSectionPrivacy: "ডিভাইস পছন্দসমূহ",
     settingsPrivacyNote:
