@@ -73,10 +73,19 @@ export const BROWSER_VOICE_HINTS: Record<VoiceGender, readonly string[]> = {
     "tanishaa",
     "shruti",
     "priya",
+    "zira",
+    "hazel",
+    "aria",
+    "jenny",
+    "susan",
+    "sonia",
+    "libby",
     "samantha",
     "karen",
     "moira",
     "tessa",
+    "google us english",
+    "google uk english female",
   ],
   male: [
     "male",
@@ -152,8 +161,14 @@ export function pickBrowserVoice(
     return { voice: matched, hasLanguageVoice: true, genderMatched: true };
   }
 
+  // Avoid picking a known opposite-gender voice when a neutral one exists
+  const nonOpposite = langVoices.find((v) => {
+    const name = v.name.toLowerCase();
+    return !oppositeHints.some((h) => name.includes(h));
+  });
+
   return {
-    voice: langVoices[0],
+    voice: nonOpposite ?? langVoices[0],
     hasLanguageVoice: true,
     genderMatched: false,
   };

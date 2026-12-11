@@ -395,6 +395,10 @@ function KyrWorkspace() {
     updateSettings,
     resetSettings,
   } = useKyrSettings();
+  const voiceGenderRef = useRef<VoiceGender>(settings.voiceGender);
+  voiceGenderRef.current = settings.voiceGender;
+  const speechRateRef = useRef<number>(settings.speechRate);
+  speechRateRef.current = settings.speechRate;
   const autoSpeak = settings.voiceReplies;
   const setAutoSpeak = (
     updater: boolean | ((prev: boolean) => boolean)
@@ -1007,8 +1011,8 @@ function KyrWorkspace() {
       text,
       targetLang,
       useSarvam,
-      settings.voiceGender,
-      settings.speechRate,
+      voiceGenderRef.current,
+      speechRateRef.current,
       () => {
         if (showDebugOverlay && answerReadyAt !== undefined) {
           const ms = Math.round(performance.now() - answerReadyAt);

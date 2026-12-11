@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LanguageCode } from "@/lib/types";
-import { CONFIRMED_BULBUL_V3_SPEAKER_SET } from "@/lib/voices";
+import {
+  CONFIRMED_BULBUL_V3_SPEAKER_SET,
+  SARVAM_BULBUL_V3_SPEAKERS,
+} from "@/lib/voices";
 import { HttpClientError, outboundFetch } from "@/lib/http";
 import { recordCounterEvent } from "@/lib/counters";
 
@@ -72,7 +75,7 @@ export async function POST(req: NextRequest) {
       typeof body.speaker === "string" ? body.speaker.trim().toLowerCase() : "";
     const speaker = CONFIRMED_BULBUL_V3_SPEAKER_SET.has(requestedSpeaker)
       ? requestedSpeaker
-      : "shubh";
+      : SARVAM_BULBUL_V3_SPEAKERS.female;
     const pace =
       typeof body.pace === "number" && Number.isFinite(body.pace)
         ? Math.min(2.0, Math.max(0.5, body.pace))
