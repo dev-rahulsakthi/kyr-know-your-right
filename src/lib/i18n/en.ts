@@ -516,9 +516,18 @@ export const enCatalog: TranslationCatalog = {
     title: "Help",
     subtitle: "How to use KYR and free emergency or legal aid numbers.",
     howToUseTitle: "How to use KYR",
-    step1: "1. Choose your language and tap a topic or ask a question by voice or text.",
-    step2: "2. Use Check my records to search public court cases by name or Case status for a CNR.",
-    step3: "3. KYR gives legal information only. Talk to a lawyer or call NALSA 15100 for legal advice.",
+    step1:
+      "1. Pick your language: Choose English, Hindi, Marathi, Tamil, or Bengali. Both the screen and spoken replies follow your language.",
+    step2:
+      "2. Ask by voice or typing: Say 'Hey Kural' or tap the big microphone button to speak your problem, or type it in the box. You can also pick a topic or tap a sample question.",
+    step3:
+      "3. Check a notice or photo: Tap the paperclip icon to upload a legal notice, court summons, or photo. KYR explains what it means and what you can do next in simple words.",
+    step4:
+      "4. Check one case (Case status): Open Case status and enter or say your 16-character CNR number after saying 'Hey Kural'. Hear the update, ask KYR to explain it, or save the hearing date to your calendar.",
+    step5:
+      "5. Search by name (Check my records): Open Check my records, type a name (only your own or with the person's permission), and narrow by state or district. Turn on Hide names when sharing your screen, or download the list.",
+    step6:
+      "6. Stay private and get real help: KYR shares general legal information only, not legal advice. Your voice, names, and case numbers are never saved. Tap Clear my data to wipe your chat, or Call for help for NALSA 15100 and 112.",
     helplinesTitle: "Free helplines in India",
     nalsaName: "NALSA free legal aid",
     nalsaDesc: "Free legal advice and lawyer support across India",

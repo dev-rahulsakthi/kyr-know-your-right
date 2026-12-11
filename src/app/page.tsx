@@ -1041,10 +1041,12 @@ function KyrWorkspace() {
       chatIdOverride?: string;
       replyLanguage?: LanguageCode;
       sttDoneAt?: number;
+      includeAttachment?: boolean;
     }
   ): Promise<{ ok: boolean; reply?: string; replyLanguage?: LanguageCode }> => {
     const trimmed = questionText.trim();
-    const pendingAttachment = baseMessages ? null : attachedFile;
+    const pendingAttachment =
+      baseMessages && !options?.includeAttachment ? null : attachedFile;
     if (!trimmed && !pendingAttachment) return { ok: false };
 
     const turnLanguage = getEffectiveTurnLanguage(
@@ -1108,6 +1110,7 @@ function KyrWorkspace() {
     if (pendingAttachment) {
       setAttachedFile(null);
     }
+    setTextInput("");
 
     const withUser = [...priorMessages, userMsg];
     setMessages(withUser);
@@ -1153,19 +1156,15 @@ function KyrWorkspace() {
       };
 
       if (!res.ok || !data.reply) {
-        const msgText =
-          res.status >= 500
-            ? t("errors.AI_UNAVAILABLE")
-            : data.error || t("errors.CHAT_BUSY");
-        setErrorMsg(msgText);
         if (res.status >= 500) {
           setServiceDownNotice({
             message: t("errors.SERVICE_DOWN_NOTICE"),
             retryQuestion: displayQuestion,
           });
+        } else {
+          setErrorMsg(data.error || t("errors.CHAT_BUSY"));
         }
         setLastFailedQuestion(displayQuestion);
-        setTextInput(trimmed);
         setVoiceState("idle");
         if (manualModeActiveRef.current) {
           manualModeActiveRef.current = false;
@@ -1174,7 +1173,6 @@ function KyrWorkspace() {
         return { ok: false };
       }
 
-      setTextInput("");
       const answerReadyAt = performance.now();
       if (showDebugOverlay && options?.sttDoneAt !== undefined) {
         const sttToAnswerMs = Math.round(answerReadyAt - options.sttDoneAt);
@@ -2609,8 +2607,7 @@ function KyrWorkspace() {
               voiceUiState === "listening" ||
               hf.state === "RECORDING" ||
               hf.state === "FOLLOW_UP";
-            const isThinking =
-              voiceUiState === "thinking" || hf.state === "SENDING";
+            const isThinking = hf.state === "SENDING";
             const isSpeaking =
               voiceUiState === "speaking" || hf.state === "SPEAKING";
             const isRetryError = Boolean(
@@ -2745,38 +2742,30 @@ function KyrWorkspace() {
           </div>
         )}
 
-        {voiceState !== "idle" && (
+        {voiceState === "listening" && (
           <div
             aria-live="polite"
             className="sticky bottom-0 z-20 mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[#E8EDF9] px-3.5 py-2 text-[14px] font-semibold text-[#1F3A8A]"
           >
             <div className="flex items-center gap-3">
-              {voiceState === "listening" && (
-                <div className="flex h-5 items-center gap-1" aria-hidden="true">
-                  <span
-                    className="kyr-wave-bar h-4 w-1 rounded-full bg-[#1F3A8A]"
-                    style={{ animationDelay: "0ms" }}
-                  />
-                  <span
-                    className="kyr-wave-bar h-5 w-1 rounded-full bg-[#1F3A8A]"
-                    style={{ animationDelay: "150ms" }}
-                  />
-                  <span
-                    className="kyr-wave-bar h-3 w-1 rounded-full bg-[#1F3A8A]"
-                    style={{ animationDelay: "300ms" }}
-                  />
-                  <span
-                    className="kyr-wave-bar h-4 w-1 rounded-full bg-[#1F3A8A]"
-                    style={{ animationDelay: "450ms" }}
-                  />
-                </div>
-              )}
-              {voiceState === "thinking" && (
-                <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.75} />
-              )}
-              {voiceState === "speaking" && (
-                <Volume2 className="h-5 w-5" strokeWidth={1.75} />
-              )}
+              <div className="flex h-5 items-center gap-1" aria-hidden="true">
+                <span
+                  className="kyr-wave-bar h-4 w-1 rounded-full bg-[#1F3A8A]"
+                  style={{ animationDelay: "0ms" }}
+                />
+                <span
+                  className="kyr-wave-bar h-5 w-1 rounded-full bg-[#1F3A8A]"
+                  style={{ animationDelay: "150ms" }}
+                />
+                <span
+                  className="kyr-wave-bar h-3 w-1 rounded-full bg-[#1F3A8A]"
+                  style={{ animationDelay: "300ms" }}
+                />
+                <span
+                  className="kyr-wave-bar h-4 w-1 rounded-full bg-[#1F3A8A]"
+                  style={{ animationDelay: "450ms" }}
+                />
+              </div>
               <span>{voiceStatusLabel()}</span>
             </div>
 
@@ -2805,18 +2794,6 @@ function KyrWorkspace() {
                   </div>
                 );
               })()}
-
-            {voiceState === "speaking" && (
-              <button
-                type="button"
-                onClick={handleStopSpeaking}
-                aria-label={t("chat.stopSpeaking")}
-                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#B42318] px-4 text-[14px] font-semibold text-white shadow-xs transition-colors hover:bg-[#911B12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2"
-              >
-                <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                <span>{t("chat.stop")}</span>
-              </button>
-            )}
           </div>
         )}
 
@@ -3868,14 +3845,19 @@ function KyrWorkspace() {
                               if (isEditing) {
                                 const submitEdit = () => {
                                   const nextText = editingText.trim();
-                                  if (!nextText || voiceState === "thinking") {
+                                  if (
+                                    (!nextText && !attachedFile) ||
+                                    voiceState === "thinking"
+                                  ) {
                                     return;
                                   }
                                   void stopEditVoice();
                                   const prior = messages.slice(0, msgIndex);
                                   setEditingMessageId(null);
                                   setEditingText("");
-                                  void askQuestion(nextText, prior);
+                                  void askQuestion(nextText, prior, {
+                                    includeAttachment: true,
+                                  });
                                 };
 
                                 return (
@@ -3883,7 +3865,58 @@ function KyrWorkspace() {
                                     key={msg.id}
                                     className="flex justify-end"
                                   >
-                                    <div className="w-full max-w-[85%] rounded-2xl bg-white p-3 shadow-[0_4px_16px_rgb(0,0,0,0.06)] ring-1 ring-[#1F3A8A]/25">
+                                    <div className="w-full max-w-[85%] rounded-2xl border border-[#E7E4DD] bg-[#FAF9F6] p-3.5 shadow-[0_2px_12px_rgb(0,0,0,0.04)]">
+                                      {attachedFile && (
+                                        <div className="mb-2.5 flex flex-wrap gap-2">
+                                          <div className="relative flex items-center gap-2 rounded-xl border border-[#E7E4DD] bg-white p-1.5 pr-7 shadow-2xs">
+                                            {attachedFile.mimeType.startsWith(
+                                              "image/"
+                                            ) ? (
+                                              <img
+                                                src={`data:${attachedFile.mimeType};base64,${attachedFile.dataBase64}`}
+                                                alt={attachedFile.name}
+                                                className="h-10 w-10 rounded-lg object-cover"
+                                              />
+                                            ) : (
+                                              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#E8EDF9] text-[#1F3A8A]">
+                                                <Paperclip
+                                                  className="h-4 w-4"
+                                                  aria-hidden="true"
+                                                />
+                                              </div>
+                                            )}
+                                            <div className="min-w-0 max-w-[180px]">
+                                              <p className="truncate text-[12px] font-medium text-[#0F172A]">
+                                                {attachedFile.name}
+                                              </p>
+                                              <p className="text-[11px] text-[#6B6860]">
+                                                {`${Math.max(
+                                                  1,
+                                                  Math.round(
+                                                    attachedFile.size / 1024
+                                                  )
+                                                )} KB`}
+                                              </p>
+                                            </div>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setAttachedFile(null)
+                                              }
+                                              aria-label={t(
+                                                "chat.removeAttachment"
+                                              )}
+                                              title={t("chat.removeAttachment")}
+                                              className="absolute top-1.5 right-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full text-[#6B6860] transition-colors hover:bg-[#F3F1EB] hover:text-[#0F172A]"
+                                            >
+                                              <X
+                                                className="h-3.5 w-3.5"
+                                                aria-hidden="true"
+                                              />
+                                            </button>
+                                          </div>
+                                        </div>
+                                      )}
                                       <textarea
                                         autoFocus
                                         rows={2}
@@ -3906,44 +3939,60 @@ function KyrWorkspace() {
                                           }
                                         }}
                                         aria-label={t("chat.edit")}
-                                        className={`w-full resize-none bg-transparent text-[16px] text-[#0F172A] focus:outline-none ${
+                                        className={`w-full resize-none bg-transparent text-[15px] leading-relaxed text-[#0F172A] focus:outline-none ${
                                           isIndic ? "indic-reading" : ""
                                         }`}
                                       />
-                                      <div className="mt-2 flex items-center justify-between gap-2">
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            void handleEditVoiceToggle()
-                                          }
-                                          aria-label={
-                                            editingListening
-                                              ? t("chat.stopRecording")
-                                              : t("chat.startVoice")
-                                          }
-                                          title={
-                                            editingListening
-                                              ? t("chat.stopRecording")
-                                              : t("chat.startVoice")
-                                          }
-                                          className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
-                                            editingListening
-                                              ? "animate-pulse border-[#B91C1C] bg-[#FEE2E2] text-[#B91C1C]"
-                                              : "border-[#E7E4DD] bg-[#FBFAF7] text-[#1F3A8A] hover:bg-[#E8EDF9]"
-                                          }`}
-                                        >
-                                          {editingListening ? (
-                                            <Square
-                                              className="h-3.5 w-3.5 fill-current"
-                                              aria-hidden="true"
-                                            />
-                                          ) : (
-                                            <Mic
+                                      <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#E7E4DD]/70 pt-2.5">
+                                        <div className="flex items-center gap-1">
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              void handleEditVoiceToggle()
+                                            }
+                                            aria-label={
+                                              editingListening
+                                                ? t("chat.stopRecording")
+                                                : t("chat.startVoice")
+                                            }
+                                            title={
+                                              editingListening
+                                                ? t("chat.stopRecording")
+                                                : t("chat.startVoice")
+                                            }
+                                            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+                                              editingListening
+                                                ? "animate-pulse bg-[#FEE2E2] text-[#B91C1C]"
+                                                : "text-[#475569] hover:bg-[#E7E4DD]/60 hover:text-[#0F172A]"
+                                            }`}
+                                          >
+                                            {editingListening ? (
+                                              <Square
+                                                className="h-3.5 w-3.5 fill-current"
+                                                aria-hidden="true"
+                                              />
+                                            ) : (
+                                              <Mic
+                                                className="h-4 w-4"
+                                                aria-hidden="true"
+                                              />
+                                            )}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              fileInputRef.current?.click()
+                                            }
+                                            aria-label={t("chat.attachFile")}
+                                            title={t("chat.attachFile")}
+                                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#475569] transition-colors hover:bg-[#E7E4DD]/60 hover:text-[#0F172A]"
+                                          >
+                                            <Paperclip
                                               className="h-4 w-4"
                                               aria-hidden="true"
                                             />
-                                          )}
-                                        </button>
+                                          </button>
+                                        </div>
                                         <div className="flex items-center gap-2">
                                           <button
                                             type="button"
@@ -3952,18 +4001,19 @@ function KyrWorkspace() {
                                               setEditingMessageId(null);
                                               setEditingText("");
                                             }}
-                                            className="rounded-full px-3 py-1.5 text-[13px] font-medium text-[#475569] transition-colors hover:bg-[#F3F1EB] hover:text-[#0F172A]"
+                                            className="rounded-lg border border-[#E7E4DD] bg-white px-3 py-1.5 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#F3F1EB]"
                                           >
                                             {ui.cancel}
                                           </button>
                                           <button
                                             type="button"
                                             disabled={
-                                              !editingText.trim() ||
+                                              (!editingText.trim() &&
+                                                !attachedFile) ||
                                               voiceState === "thinking"
                                             }
                                             onClick={submitEdit}
-                                            className="rounded-full bg-[#1F3A8A] px-3.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#172D6B] disabled:bg-slate-200 disabled:text-slate-400"
+                                            className="rounded-lg bg-[#1F3A8A] px-3.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#172D6B] disabled:bg-slate-200 disabled:text-slate-400"
                                           >
                                             {t("chat.save")}
                                           </button>

@@ -1,7 +1,17 @@
 "use client";
 
 import React from "react";
-import { Copy, ExternalLink, Phone } from "lucide-react";
+import {
+  Copy,
+  ExternalLink,
+  FileSearch,
+  Globe,
+  Mic,
+  Paperclip,
+  Phone,
+  Search,
+  ShieldCheck,
+} from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
   LEGAL_REVIEW_STATUS,
@@ -105,14 +115,17 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
         </div>
       </section>
 
-      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+      {/* <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
         <h2 className="text-[22px] font-bold tracking-tight text-[#0F172A]">
           {t("help.howToUseTitle")}
         </h2>
-        <ol className="mt-4 space-y-3 text-[15px] text-[#0F172A]">
+        <ol className="mt-4 space-y-3 text-[15px] leading-relaxed text-[#0F172A]">
           <li>{t("help.step1")}</li>
           <li>{t("help.step2")}</li>
           <li>{t("help.step3")}</li>
+          <li>{t("help.step4")}</li>
+          <li>{t("help.step5")}</li>
+          <li>{t("help.step6")}</li>
         </ol>
         {(LEGAL_REVIEW_STATUS === "draft" ||
           TRANSLATION_REVIEW_STATUS === "draft") && (
@@ -120,6 +133,55 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
             {t("privacy.draftNotice")}
           </p>
         )}
+      </section> */}
+
+      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+        <h2 className="text-[22px] font-bold tracking-tight text-[#0F172A]">
+          {t("help.howToUseTitle")}
+        </h2>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {(
+            [
+              { key: "help.step1", Icon: Globe },
+              { key: "help.step2", Icon: Mic },
+              { key: "help.step3", Icon: Paperclip },
+              { key: "help.step4", Icon: FileSearch },
+              { key: "help.step5", Icon: Search },
+              { key: "help.step6", Icon: ShieldCheck },
+            ] as const
+          ).map(({ key, Icon }, idx) => {
+            const raw = t(key);
+            const stripped = raw.replace(/^\s*\d+\.\s*/, "");
+            const colonIdx = stripped.indexOf(":");
+            const title =
+              colonIdx > 0 ? stripped.slice(0, colonIdx).trim() : "";
+            const body =
+              colonIdx > 0 ? stripped.slice(colonIdx + 1).trim() : stripped;
+            return (
+              <div
+                key={key}
+                className="flex flex-col gap-2 rounded-xl bg-[#FAFAF9] p-4 ring-1 ring-slate-900/[0.05]"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E8EDF9] text-[#1F3A8A]">
+                    <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#1F3A8A] px-1.5 text-[11px] font-bold text-white">
+                    {idx + 1}
+                  </span>
+                  {title && (
+                    <h3 className="text-[15px] font-semibold text-[#0F172A]">
+                      {title}
+                    </h3>
+                  )}
+                </div>
+                <p className="text-[14px] leading-relaxed text-[#475569]">
+                  {body}
+                </p>
+              </div>
+            );
+          })}
+        </div>
       </section>
     </div>
   );
