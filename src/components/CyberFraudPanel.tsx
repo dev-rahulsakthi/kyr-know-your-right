@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Square,
   Trash2,
+  Share2,
   Volume2,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -45,6 +46,10 @@ import {
   voiceQuestionsFor,
   parseCyberCommand,
   type CyberStepIndex,
+  buildShareText,
+  daysSinceIncident,
+  findPartner,
+  type CyberPartner,
   nextFollowUpDate,
   validateSavedCase,
   type CyberCaseDraft,
@@ -219,6 +224,17 @@ export default function CyberFraudPanel({
   const [guide, setGuide] = useState<GuideState>(GUIDE_IDLE);
   const [commandListening, setCommandListening] = useState(false);
   const [readingShot, setReadingShot] = useState(false);
+  const [partner, setPartner] = useState<CyberPartner | null>(null);
+  /** When the user started telling us (typing, speaking, screenshot or chat hand-off). */
+  const startedAtRef = useRef<number | null>(null);
+  const [readyMs, setReadyMs] = useState<number | null>(null);
+  const markStart = () => {
+    if (startedAtRef.current === null) startedAtRef.current = Date.now();
+  };
+
+  useEffect(() => {
+    setPartner(findPartner(new URLSearchParams(window.location.search).get("partner")));
+  }, []);
   const shotInputRef = useRef<HTMLInputElement | null>(null);
   const [lastCommandHeard, setLastCommandHeard] = useState("");
   // true whenever no voice round or one-off capture is running
@@ -299,6 +315,8 @@ export default function CyberFraudPanel({
 
   const resetAll = useCallback(() => {
     stopVoice();
+    startedAtRef.current = null;
+    setReadyMs(null);
     setStep(0);
     setDescription("");
     setDraft(null);
@@ -437,6 +455,7 @@ export default function CyberFraudPanel({
     });
 
   const toggleVoice = async () => {
+    markStart();
     if (recording) {
       if (recorderRef.current) {
         const handle = recorderRef.current;
@@ -575,6 +594,7 @@ export default function CyberFraudPanel({
   const analyse = async (textOverride?: string, opts: { voice?: boolean } = {}) => {
     const text = (textOverride ?? description).trim();
     if (!text || loading) return;
+    markStart();
     const voiceFlow = opts.voice ?? lastInputWasVoiceRef.current;
     stopVoice();
     setLoading(true);
@@ -588,6 +608,10 @@ export default function CyberFraudPanel({
       }
       fresh = data.draft;
       narrativeEditedRef.current = false;
+      if (startedAtRef.current !== null) {
+        const started = startedAtRef.current;
+        setReadyMs((cur) => cur ?? Date.now() - started);
+      }
       setDraft(fresh);
       setAiUsed(Boolean(data.aiUsed));
       setSafety({ selfHarm: Boolean(data.selfHarm), emergency: Boolean(data.emergency) });
@@ -620,6 +644,7 @@ export default function CyberFraudPanel({
   useEffect(() => {
     if (!prefill || prefill.id === lastPrefillId.current) return;
     lastPrefillId.current = prefill.id;
+    markStart();
     const text = prefill.text.slice(0, MAX_DESCRIPTION_CHARS);
     setStep(0);
     setDescription(text);
@@ -652,6 +677,7 @@ export default function CyberFraudPanel({
       return;
     }
     setReadingShot(true);
+    markStart();
     try {
       const imageBase64 = await imageToJpegBase64(file);
       const res = await fetch("/api/cyber", {
@@ -873,8 +899,15 @@ export default function CyberFraudPanel({
   );
   const portalFields = useMemo(() => (draft ? buildPortalFields(draft) : []), [draft]);
   const bankLetter = useMemo(
-    () => (draft ? buildBankLetter(draft, tracker.find((e) => e.channel !== "bank")?.reference) : ""),
-    [draft, tracker]
+    () =>
+      draft
+        ? buildBankLetter(
+            draft,
+            tracker.find((e) => e.channel !== "bank")?.reference,
+            partner?.kind === "bank" ? partner.name : ""
+          )
+        : "",
+    [draft, tracker, partner]
   );
   const showSafety =
     safety.selfHarm || safety.emergency || draft?.fraudType === "sextortion";
@@ -899,6 +932,31 @@ export default function CyberFraudPanel({
       onShowToast(t("cyber.copied"));
     } catch {
       // ignore
+    }
+  };
+
+  const shareWithFamily = async () => {
+    if (!draft) return;
+    const text = buildShareText(draft, {
+      heading: t("cyber.share.heading"),
+      fraudType: t(`cyber.fraudTypes.${draft.fraudType}`),
+      date: t("cyber.fields.incidentDate"),
+      amount: t("cyber.fields.totalAmount"),
+      reference: t("cyber.fields.reference"),
+      sentTo: t("cyber.fields.toAccount"),
+      scammer: t("cyber.fields.suspect"),
+      next: t("cyber.share.next"),
+    });
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title: t("cyber.share.heading"), text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      onShowToast(t("cyber.share.copied"));
+    } catch (err) {
+      // The user closing the share sheet is not an error.
+      if ((err as Error)?.name !== "AbortError") onShowToast(t("cyber.share.failed"));
     }
   };
 
@@ -964,6 +1022,8 @@ export default function CyberFraudPanel({
     </a>
   );
 
+  const daysSince = draft ? daysSinceIncident(draft.incidentDate, todayIso()) : null;
+
   const urgentBanner =
     urgency === "call_now" || (!draft && step === 0) ? (
       <div
@@ -977,6 +1037,11 @@ export default function CyberFraudPanel({
               <p className="text-[17px] font-bold text-[#7F1D1D]">{t("cyber.urgentTitle")}</p>
               <p className="mt-1 text-[14px] text-[#7F1D1D]">{t("cyber.urgentBody")}</p>
               <p className="mt-1 text-[14px] text-[#7F1D1D]">{t("cyber.urgentBank")}</p>
+              {draft?.moneyLost && daysSince !== null && (
+                <p className="mt-1 text-[14px] font-semibold text-[#7F1D1D]">
+                  {t("cyber.bankDeadline.daysSince", { days: daysSince })}
+                </p>
+              )}
             </div>
           </div>
           <div className="shrink-0">{callButton}</div>
@@ -1069,7 +1134,10 @@ export default function CyberFraudPanel({
         className={`${inputCls} mt-4 min-h-[160px] leading-relaxed`}
         placeholder={t("cyber.describePlaceholder")}
         value={description}
-        onChange={(e) => setDescription(e.target.value)}
+        onChange={(e) => {
+          if (e.target.value) markStart();
+          setDescription(e.target.value);
+        }}
       />
       <div className="mt-1 flex justify-end text-[12px] text-[#6B6860]">
         {t("cyber.charCount", { count: description.length, max: MAX_DESCRIPTION_CHARS })}
@@ -1110,6 +1178,12 @@ export default function CyberFraudPanel({
       <div>
         <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.reviewTitle")}</h3>
         <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.reviewHint")}</p>
+        {readyMs !== null && (
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[13px] font-semibold text-emerald-800">
+            <Check className="h-4 w-4" />
+            {t("cyber.readyIn", { seconds: Math.max(1, Math.round(readyMs / 1000)) })}
+          </p>
+        )}
       </div>
       {guide.active ? (
         <div className="rounded-xl border-2 border-[#1F3A8A] bg-[#E8EDF9] p-4" aria-live="polite">
@@ -1549,6 +1623,26 @@ export default function CyberFraudPanel({
       </section>
 
       {draft.moneyLost && (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+          <h3 className="text-[17px] font-bold text-[#78350F]">{t("cyber.bankDeadline.title")}</h3>
+          <p className="mt-1 text-[14px] text-[#78350F]">{t("cyber.bankDeadline.body")}</p>
+          {daysSince !== null && (
+            <p className="mt-2 text-[14px] font-semibold text-[#78350F]">
+              {t("cyber.bankDeadline.daysSince", { days: daysSince })}
+            </p>
+          )}
+        </section>
+      )}
+
+      <section className={card}>
+        <button type="button" className={secondaryBtn} onClick={() => void shareWithFamily()}>
+          <Share2 className="h-5 w-5" />
+          {t("cyber.share.button")}
+        </button>
+        <p className="mt-2 text-[13px] text-[#6B6860]">{t("cyber.share.hint")}</p>
+      </section>
+
+      {draft.moneyLost && (
         <section className={card}>
           <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.bankLetterTitle")}</h3>
           <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.bankLetterHint")}</p>
@@ -1785,6 +1879,19 @@ export default function CyberFraudPanel({
           {t("cyber.notFilingNote")}
         </p>
       </header>
+
+      {partner && (
+        <div className="rounded-2xl border border-[#CBD5E1] bg-white p-4 text-[14px] text-[#0F172A]">
+          <p className="font-semibold">{t("cyber.partner.sentBy", { name: partner.name })}</p>
+          <p className="mt-1 text-[#475569]">{t("cyber.partner.trust")}</p>
+          {partner.helpline && (
+            <a href={`tel:${partner.helpline}`} className={`${secondaryBtn} mt-3`}>
+              <Phone className="h-5 w-5" />
+              {t("cyber.partner.callBank", { name: partner.name, phone: partner.helpline })}
+            </a>
+          )}
+        </div>
+      )}
 
       {showSafety && (
         <div role="alert" className="rounded-2xl border border-purple-200 bg-purple-50 p-4 sm:p-5">

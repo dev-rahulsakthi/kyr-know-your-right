@@ -24,6 +24,9 @@ import {
   fillEmptyFields,
   voiceQuestionsFor,
   parseCyberCommand,
+  daysSinceIncident,
+  buildShareText,
+  findPartner,
 } from "../src/lib/cyber-fraud";
 
 const STORY =
@@ -327,4 +330,47 @@ test("amounts: unit words must end the word; Indian-language currency words coun
   for (const [text, expected] of Object.entries(cases)) {
     assert.deepEqual(extractAmounts(text), expected, text);
   }
+});
+
+test("bank letter: optional RBI paragraph, partner bank name as fallback", () => {
+  const d = extractHeuristicDraft("Rs 5,000 went to fraud@ybl, UTR 412345678901");
+  const letter = buildBankLetter(d, "", "KYR Demo Bank (sample partner)");
+  assert.match(letter, /RBI\/2017-18\/15 dated 6 July 2017/);
+  assert.match(letter, /Keep the next paragraph only if you did not make or approve the payment yourself/);
+  assert.match(letter, /KYR Demo Bank/);
+});
+
+test("days since incident", () => {
+  assert.equal(daysSinceIncident("2026-12-10", "2026-12-12"), 2);
+  assert.equal(daysSinceIncident("2026-12-12", "2026-12-12"), 0);
+  assert.equal(daysSinceIncident("", "2026-12-12"), null);
+  assert.equal(daysSinceIncident("2026-12-20", "2026-12-12"), null);
+});
+
+test("share text has the case facts and next steps, no empty fields", () => {
+  const d = extractHeuristicDraft(
+    "Rs 25,000 went to fraudster99@okaxis, UTR 412345678901. Caller 9876543210."
+  );
+  const text = buildShareText(d, {
+    heading: "H",
+    fraudType: "Type",
+    date: "Date",
+    amount: "Amount",
+    reference: "UTR",
+    sentTo: "Sent to",
+    scammer: "Scammer",
+    next: "Call 1930",
+  });
+  assert.match(text, /UTR: 412345678901/);
+  assert.match(text, /fraudster99@okaxis/);
+  assert.match(text, /9876543210/);
+  assert.ok(text.endsWith("\n\nCall 1930"));
+  assert.doesNotMatch(text, /Date:/, "no date line when the date is unknown");
+});
+
+test("partners: only listed ids are accepted", () => {
+  assert.equal(findPartner("demo-bank")?.kind, "bank");
+  assert.equal(findPartner("DEMO-BANK ")?.id, "demo-bank");
+  assert.equal(findPartner("sbi"), null);
+  assert.equal(findPartner(null), null);
 });

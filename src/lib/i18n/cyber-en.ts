@@ -195,6 +195,25 @@ export const cyberEn = {
   cancel: "Cancel",
   disclaimer: "Information only, not legal advice. KYR does not file complaints. Free legal aid: NALSA 15100.",
   errorGeneric: "Something went wrong. Please try again.",
+  bankDeadline: {
+    title: "Tell your bank within 3 working days",
+    body: "If money was taken without your permission (you did not make or approve the payment), RBI rules say your loss can be zero when you report it to your bank within 3 working days. If you made the payment yourself or shared an OTP, still tell the bank at once: it can help freeze the money.",
+    daysSince: "Days since it happened: {days}",
+  },
+  readyIn: "Your complaint details were ready in {seconds} seconds.",
+  share: {
+    button: "Send to family",
+    hint: "Send this summary to someone you trust who can help you file the complaint. It does not include your own account number.",
+    copied: "Copied. Paste it in WhatsApp or SMS.",
+    failed: "Could not share. Please copy the details by hand.",
+    heading: "Cyber fraud: details for the complaint",
+    next: "Next: call 1930, then file the complaint at cybercrime.gov.in. Keep all screenshots and bank messages.",
+  },
+  partner: {
+    sentBy: "{name} sent you here.",
+    trust: "KYR is free. It will never ask for your OTP, PIN or password.",
+    callBank: "Call {name}'s fraud helpline: {phone}",
+  },
   screenshot: {
     button: "Add a screenshot",
     reading: "Reading the screenshot…",

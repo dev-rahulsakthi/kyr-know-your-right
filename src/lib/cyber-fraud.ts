@@ -618,9 +618,89 @@ export function buildPortalFields(draft: CyberCaseDraft): PortalField[] {
  * A letter the user can review and send to their own bank. Uses [placeholders]
  * for anything KYR does not know; never fills in the user's own account details.
  */
-export function buildBankLetter(draft: CyberCaseDraft, ackNumber = ""): string {
+/** RBI/2017-18/15, 6 July 2017: limited liability for unauthorised electronic transactions. */
+export const RBI_LIABILITY_CIRCULAR_TEXT =
+  "As per RBI circular RBI/2017-18/15 dated 6 July 2017 (Customer Protection – Limiting Liability of Customers in Unauthorised Electronic Banking Transactions)";
+
+/** Zero liability needs a report within 3 working days (unauthorised transactions only). */
+export const RBI_ZERO_LIABILITY_WORKING_DAYS = 3;
+
+/** Whole calendar days from the incident to today; null when unknown or in the future. */
+export function daysSinceIncident(incidentDate: string, today: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(incidentDate) || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return null;
+  const days = Math.round((Date.parse(today) - Date.parse(incidentDate)) / 86_400_000);
+  return Number.isFinite(days) && days >= 0 ? days : null;
+}
+
+/**
+ * Plain-text case summary for a family member who will help file. Never
+ * includes the victim's own account number (the draft does not hold it).
+ */
+export function buildShareText(
+  draft: CyberCaseDraft,
+  labels: {
+    heading: string;
+    fraudType: string;
+    date: string;
+    amount: string;
+    reference: string;
+    sentTo: string;
+    scammer: string;
+    next: string;
+  }
+): string {
+  const refs = draft.transactions.map((t) => t.reference).filter(Boolean);
+  const sentTo = uniq([
+    ...draft.transactions.map((t) => t.toAccount).filter(Boolean),
+    ...draft.suspect.upiIds,
+    ...draft.suspect.bankAccounts,
+  ]);
+  const scammer = uniq([...draft.suspect.phones, ...draft.suspect.urls, ...draft.suspect.socialHandles]);
+  const lines = [
+    labels.heading,
+    draft.summaryLocal || "",
+    `${labels.fraudType}`,
+    draft.incidentDate ? `${labels.date}: ${draft.incidentDate}${draft.incidentTime ? ` ${draft.incidentTime}` : ""}` : "",
+    draft.moneyLost && draft.totalAmount !== null ? `${labels.amount}: ${formatInr(draft.totalAmount)}` : "",
+    refs.length ? `${labels.reference}: ${refs.join(", ")}` : "",
+    sentTo.length ? `${labels.sentTo}: ${sentTo.join(", ")}` : "",
+    scammer.length ? `${labels.scammer}: ${scammer.join(", ")}` : "",
+  ].filter(Boolean);
+  return [...lines, "", labels.next].join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Partners (banks, cyber cells) that send victims to KYR with ?partner=<id>.
+// Only ids listed here are accepted, so a link cannot make KYR show an
+// arbitrary organisation's name.
+// ---------------------------------------------------------------------------
+
+export interface CyberPartner {
+  id: string;
+  /** Shown to the user, e.g. "Sent to you by …". */
+  name: string;
+  kind: "bank" | "police" | "ngo";
+  /** The partner's own fraud helpline, when it has given one. */
+  helpline?: string;
+}
+
+export const CYBER_PARTNERS: CyberPartner[] = [
+  // Fictional partner for demos; real partners are added here after agreement.
+  { id: "demo-bank", name: "KYR Demo Bank (sample partner)", kind: "bank" },
+];
+
+export function findPartner(id: string | null | undefined): CyberPartner | null {
+  if (!id) return null;
+  return CYBER_PARTNERS.find((p) => p.id === id.trim().toLowerCase()) ?? null;
+}
+
+export function buildBankLetter(
+  draft: CyberCaseDraft,
+  ackNumber = "",
+  partnerBankName = ""
+): string {
   const firstTx = draft.transactions[0];
-  const bank = firstTx?.fromBank || "[Your bank name]";
+  const bank = firstTx?.fromBank || partnerBankName || "[Your bank name]";
   const txLines =
     draft.transactions.length > 0
       ? draft.transactions.map(formatTransaction).join("\n")
@@ -649,6 +729,11 @@ export function buildBankLetter(draft: CyberCaseDraft, ackNumber = ""): string {
     "2. Register a dispute for the above transaction(s) and give me a complaint reference number.",
     "3. Coordinate with the beneficiary bank to freeze / lien-mark the amount.",
     "4. Share a copy of my account statement for the period of the fraud.",
+    "",
+    "[Keep the next paragraph only if you did not make or approve the payment yourself. Delete it if you made the payment or shared an OTP.]",
+    `${RBI_LIABILITY_CIRCULAR_TEXT}, I did not authorise ${
+      draft.transactions.length > 1 ? "these transactions" : "this transaction"
+    } and I request that it be handled under that circular, including crediting the disputed amount within the time it specifies.`,
     "",
     ackNumber
       ? `I have reported this on the National Cyber Crime Reporting Portal / 1930. Acknowledgement number: ${ackNumber}.`
