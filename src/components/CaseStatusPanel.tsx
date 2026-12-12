@@ -29,6 +29,7 @@ import {
 interface CaseStatusPanelProps {
   languageCode: LanguageCode;
   sarvamConfigured: boolean;
+  sttConfigured?: boolean;
   ecourtsConfigured: boolean;
   loadedCase: CaseRecord | null;
   onCaseLoaded: (c: CaseRecord) => void;
@@ -52,6 +53,7 @@ function formatStatusLabel(status: string): string {
 export default function CaseStatusPanel({
   languageCode,
   sarvamConfigured,
+  sttConfigured,
   ecourtsConfigured,
   loadedCase,
   onCaseLoaded,
@@ -442,7 +444,8 @@ export default function CaseStatusPanel({
     voiceStepRef.current = "awaiting-cnr";
     await pauseHandsFree?.();
 
-    if (sarvamConfigured) {
+    const useServerStt = sttConfigured ?? sarvamConfigured;
+    if (useServerStt) {
       try {
         const handle = await startWavRecording(async (blob) => {
           setListeningCnr(false);

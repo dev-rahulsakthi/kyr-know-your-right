@@ -244,3 +244,143 @@ test("hands-free machine transitions WAITING_FOR_WAKE -> WAKE_HEARD -> RECORDING
   resolveSpeak?.();
   await machine.turnOff();
 });
+
+test("wake recognition handles fused/split Hey Kural, multi-word cross-result boundaries, long stream tails, and one-breath questions", async () => {
+  // 1. Fused and split variants
+  for (const phrase of [
+    "heykural",
+    "heykurl",
+    "hey ku ral",
+    "hey kur al",
+    "hey koo ral",
+    "hey gurul",
+    "hey cruel",
+    "a kural",
+  ]) {
+    assert.ok(
+      matchesWakePhraseFuzzy(phrase) !== null,
+      `Expected fuzzy wake match for "${phrase}"`
+    );
+  }
+
+  // 2. Long stream segment (>6 words) ending in Hey Kural + cross-result long previous buffer
+  const woken: Array<{ phrase: string; transcript?: string; isFinal?: boolean }> = [];
+  const instances: SpeechRecognitionInstanceLike[] = [];
+  const events: string[] = [];
+
+  const ctrl = createWakeWordController({
+    recognitionFactory: () => {
+      const inst: SpeechRecognitionInstanceLike = {
+        continuous: true,
+        interimResults: true,
+        lang: "en-IN",
+        maxAlternatives: 5,
+        onresult: null,
+        onerror: null,
+        onend: null,
+        start: () => {},
+        stop: () => {},
+        abort: () => {},
+      };
+      instances.push(inst);
+      return inst;
+    },
+    onWake: (phrase, ctx) => woken.push({ phrase, ...ctx }),
+    onPermissionDenied: () => {},
+    onAudioCaptureError: () => {},
+    onNetworkPaused: () => {},
+    onEvent: (ev) => events.push(ev),
+    debounceMs: 0,
+    idleRestartMs: 40,
+  });
+
+  ctrl.start();
+  // Long continuous segment where background words precede "hey kural"
+  instances[0].onresult?.({
+    resultIndex: 0,
+    results: [
+      Object.assign(
+        [{ transcript: "one two three four five six hey kural" }],
+        { isFinal: false, length: 1 }
+      ),
+    ],
+  });
+  assert.equal(woken.length, 1);
+
+  // Cross-result boundary where prevResult has >5 words and match is in alt index 1
+  instances[0].onresult?.({
+    resultIndex: 1,
+    results: [
+      Object.assign(
+        [
+          { transcript: "some earlier ambient words hello" },
+          { transcript: "some earlier ambient words hey" },
+        ],
+        { isFinal: true, length: 2 }
+      ),
+      Object.assign([{ transcript: "kural" }], { isFinal: false, length: 1 }),
+    ],
+  });
+  assert.equal(woken.length, 2);
+
+  // Idle watchdog restarts silently stalled recognizer
+  await new Promise((r) => setTimeout(r, 70));
+  assert.ok(events.includes("idle-restart"));
+  assert.ok(instances.length >= 2);
+  ctrl.stop();
+
+  // 3. One-breath "Hey Kural <question>" finalized on wake skips duplicate recording
+  let sentText = "";
+  let recordedAfterOneBreath = false;
+  const machine = createHandsFreeMachine({
+    getLanguageCode: () => "en-IN",
+    playChime: async () => {},
+    preRecordDelayMs: 0,
+    postSpeakDelayMs: 5,
+    recognitionFactory: () => {
+      const inst: SpeechRecognitionInstanceLike = {
+        continuous: true,
+        interimResults: true,
+        lang: "en-IN",
+        maxAlternatives: 5,
+        onresult: null,
+        onerror: null,
+        onend: null,
+        start: () => {},
+        stop: () => {},
+        abort() {
+          this.onend?.();
+        },
+      };
+      instances.push(inst);
+      return inst;
+    },
+    startRecorder: async () => {
+      recordedAfterOneBreath = true;
+      return { stop: async () => {}, abort: async () => {} };
+    },
+    sendAudio: async () => ({ ok: false }),
+    sendTextQuestion: async (q) => {
+      sentText = q;
+      return { ok: true, reply: "Consumer courts handle defective goods.", continueFollowUp: false };
+    },
+    speakReply: async () => {},
+    onSnapshot: () => {},
+  });
+
+  machine.turnOn();
+  const wakeInst = instances[instances.length - 1];
+  wakeInst.onresult?.({
+    resultIndex: 0,
+    results: [
+      Object.assign(
+        [{ transcript: "Hey Kural what are my consumer rights" }],
+        { isFinal: true, length: 1 }
+      ),
+    ],
+  });
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(sentText, "what are my consumer rights");
+  assert.equal(recordedAfterOneBreath, false);
+  await machine.turnOff();
+});

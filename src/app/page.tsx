@@ -478,6 +478,7 @@ function KyrWorkspace() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const sttConfigured = health.sttConfigured ?? health.sarvamConfigured;
   const currentTopic =
     TOPICS.find((tItem) => tItem.id === activeTopic) ||
     TOPICS[TOPICS.length - 1];
@@ -1698,7 +1699,7 @@ function KyrWorkspace() {
       }
     };
 
-    if (health.sarvamConfigured && !forceBrowserVoice) {
+    if (sttConfigured && !forceBrowserVoice) {
       try {
         const handle = await startWavRecording(async (blob) => {
           editingStopRef.current = null;
@@ -1790,7 +1791,7 @@ function KyrWorkspace() {
     setSecondsElapsed(0);
     setVoiceState("listening");
 
-    if (health.sarvamConfigured && !forceBrowserVoice) {
+    if (sttConfigured && !forceBrowserVoice) {
       try {
         const handle = await startWavRecording(
           (autoStoppedBlob) => {
@@ -1907,7 +1908,7 @@ function KyrWorkspace() {
   const voiceStatusLabel = () => {
     switch (voiceUiState) {
       case "listening":
-        return (health.sarvamConfigured && !forceBrowserVoice) ||
+        return (sttConfigured && !forceBrowserVoice) ||
           isHandsFreeRecording
           ? MAX_RECORDING_SECONDS > 0
             ? `Listening, speak now (${activeSecondsElapsed}s / ${MAX_RECORDING_SECONDS}s)`
@@ -4638,6 +4639,7 @@ function KyrWorkspace() {
                   <CaseStatusPanel
                     languageCode={languageCode}
                     sarvamConfigured={health.sarvamConfigured}
+                    sttConfigured={sttConfigured}
                     ecourtsConfigured={health.ecourtsConfigured}
                     loadedCase={loadedCase}
                     onCaseLoaded={(c) => setLoadedCase(c)}

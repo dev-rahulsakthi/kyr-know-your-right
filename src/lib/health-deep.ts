@@ -8,6 +8,9 @@ export interface DeepServiceStatus {
 
 export interface DeepHealthPayload {
   sarvamConfigured: boolean;
+  wisprFlowEnabled: boolean;
+  wisprFlowConfigured: boolean;
+  sttConfigured: boolean;
   groqConfigured: boolean;
   geminiConfigured: boolean;
   anthropicConfigured: boolean;
@@ -66,12 +69,19 @@ export async function getDeepHealthStatus(opts?: {
 
   const fetcher = opts?.fetcher ?? fetch;
   const sarvamKey = process.env.SARVAM_API_KEY?.trim() || "";
+  const wisprFlowEnabled =
+    process.env.WISPR_FLOW_ENABLED?.trim().toLowerCase() === "true";
+  const wisprFlowKey = process.env.WISPR_FLOW_API_KEY?.trim() || "";
   const groqKey = process.env.GROQ_API_KEY?.trim() || "";
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || "";
   const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim() || "";
   const ecourtsKey = process.env.ECOURTS_API_KEY?.trim() || "";
 
   const sarvamConfigured = Boolean(sarvamKey);
+  const wisprFlowConfigured = Boolean(wisprFlowKey);
+  const sttConfigured = wisprFlowEnabled
+    ? wisprFlowConfigured
+    : sarvamConfigured;
   const groqConfigured = Boolean(groqKey);
   const geminiConfigured = Boolean(geminiKey);
   const anthropicConfigured = Boolean(anthropicKey);
@@ -141,6 +151,9 @@ export async function getDeepHealthStatus(opts?: {
 
   const payload: DeepHealthPayload = {
     sarvamConfigured,
+    wisprFlowEnabled,
+    wisprFlowConfigured,
+    sttConfigured,
     groqConfigured,
     geminiConfigured,
     anthropicConfigured,

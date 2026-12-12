@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { POST as sttPost } from "../src/app/api/stt/route";
+import { GET as healthGet } from "../src/app/api/health/route";
 import {
   computeNextChatLanguage,
   getEffectiveTurnLanguage,
@@ -227,4 +228,118 @@ test("chatLanguage persists across typed follow-ups, clears on New chat, and swi
   assert.match(pageSrc, /setChatLanguage\(null\)/);
   assert.match(pageSrc, /setSwitchChipDismissed\(true\)/);
   assert.match(pageSrc, /updateSettings\(\{ uiLanguage: target \}\)/);
+});
+
+test("Wispr Flow STT: when WISPR_FLOW_ENABLED=true, uses WISPR_FLOW_API_KEY only; when false, uses default Sarvam STT", async () => {
+  const prevEnabled = process.env.WISPR_FLOW_ENABLED;
+  const prevWisprKey = process.env.WISPR_FLOW_API_KEY;
+  const prevSarvamKey = process.env.SARVAM_API_KEY;
+  const prevFetch = globalThis.fetch;
+
+  const makeReq = (lang = "unknown") => {
+    const form = new FormData();
+    form.append("file", new Blob(["RIFF0000WAVE"], { type: "audio/wav" }), "test.wav");
+    form.append("language_code", lang);
+    return new NextRequest("http://localhost:3000/api/stt", {
+      method: "POST",
+      body: form,
+    });
+  };
+
+  try {
+    // 1. WISPR_FLOW_ENABLED=true + WISPR_FLOW_API_KEY set -> calls Wispr Flow only (even with SARVAM_API_KEY set)
+    process.env.WISPR_FLOW_ENABLED = "true";
+    process.env.WISPR_FLOW_API_KEY = "wispr-secret-key";
+    process.env.SARVAM_API_KEY = "sarvam-secret-key";
+
+    let calledUrl = "";
+    let calledAuth = "";
+    let calledBody: Record<string, unknown> = {};
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calledUrl = String(input);
+      const headers = init?.headers as Record<string, string>;
+      calledAuth = headers?.Authorization || "";
+      calledBody = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
+      return new Response(
+        JSON.stringify({
+          text: "मुझे मदद चाहिए",
+          detected_language: "hi",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    const autoRes = await sttPost(makeReq("unknown"));
+    const autoJson = (await autoRes.json()) as Record<string, unknown>;
+    assert.equal(autoRes.status, 200);
+    assert.equal(calledUrl, "https://platform-api.wisprflow.ai/api/v1/dash/api");
+    assert.equal(calledAuth, "Bearer wispr-secret-key");
+    assert.equal(typeof calledBody.audio, "string");
+    assert.equal(calledBody.language, undefined);
+    assert.equal(autoJson.transcript, "मुझे मदद चाहिए");
+    assert.equal(autoJson.detectedLanguage, "hi-IN");
+
+    // Explicit language forwards ISO 639-1 array
+    const taRes = await sttPost(makeReq("ta-IN"));
+    assert.equal(taRes.status, 200);
+    assert.deepEqual(calledBody.language, ["ta"]);
+
+    // 2. WISPR_FLOW_ENABLED=true without WISPR_FLOW_API_KEY -> MUST NOT fall back to SARVAM_API_KEY
+    delete process.env.WISPR_FLOW_API_KEY;
+    let fetchCalledWithoutWisprKey = false;
+    globalThis.fetch = (async () => {
+      fetchCalledWithoutWisprKey = true;
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+
+    const missingKeyRes = await sttPost(makeReq("en-IN"));
+    const missingKeyJson = (await missingKeyRes.json()) as Record<string, unknown>;
+    assert.equal(missingKeyRes.status, 503);
+    assert.equal(missingKeyJson.fallback, true);
+    assert.equal(fetchCalledWithoutWisprKey, false);
+
+    // 3. WISPR_FLOW_ENABLED=false -> uses default Sarvam STT
+    process.env.WISPR_FLOW_ENABLED = "false";
+    process.env.WISPR_FLOW_API_KEY = "wispr-secret-key";
+    process.env.SARVAM_API_KEY = "sarvam-secret-key";
+    let defaultUrl = "";
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      defaultUrl = String(input);
+      return new Response(JSON.stringify({ transcript: "hello" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const sarvamRes = await sttPost(makeReq("en-IN"));
+    assert.equal(sarvamRes.status, 200);
+    assert.equal(defaultUrl, "https://api.sarvam.ai/speech-to-text");
+
+    // 4. Health route reports sttConfigured accurately
+    process.env.WISPR_FLOW_ENABLED = "true";
+    delete process.env.WISPR_FLOW_API_KEY;
+    const h1 = (await (
+      await healthGet(new NextRequest("http://localhost:3000/api/health"))
+    ).json()) as Record<string, unknown>;
+    assert.equal(h1.wisprFlowEnabled, true);
+    assert.equal(h1.wisprFlowConfigured, false);
+    assert.equal(h1.sttConfigured, false);
+
+    process.env.WISPR_FLOW_API_KEY = "wispr-secret-key";
+    const h2 = (await (
+      await healthGet(new NextRequest("http://localhost:3000/api/health"))
+    ).json()) as Record<string, unknown>;
+    assert.equal(h2.wisprFlowEnabled, true);
+    assert.equal(h2.wisprFlowConfigured, true);
+    assert.equal(h2.sttConfigured, true);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevEnabled === undefined) delete process.env.WISPR_FLOW_ENABLED;
+    else process.env.WISPR_FLOW_ENABLED = prevEnabled;
+    if (prevWisprKey === undefined) delete process.env.WISPR_FLOW_API_KEY;
+    else process.env.WISPR_FLOW_API_KEY = prevWisprKey;
+    if (prevSarvamKey === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = prevSarvamKey;
+  }
 });
