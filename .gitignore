@@ -48,3 +48,6 @@ test-results/responsive/
 test-results/round-a/
 test-results/baseline/
 test-results/dropdowns/
+
+# Release/snapshot archives (keep out of git)
+/*.zip

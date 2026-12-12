@@ -32,11 +32,11 @@ flowchart LR
 | `POST /api/stt` | Proxies <=29s 16 kHz mono WAV audio to Sarvam `saaras:v3`; returns `503` with fallback flag if unconfigured. |
 | `POST /api/tts` | Splits text into <=2500-char chunks and calls Sarvam `bulbul:v3` with `speaker` and `pace` (`0.5`–`2.0`). |
 | `POST /api/chat` | Runs safety check (`hasEmergencySignal`), fetches up to 3 law sections (or `data/laws/*.txt` fallback), injects anonymized case context if provided, and calls Groq -> Gemini -> Anthropic -> Demo Mode. |
-| `GET /api/case` | Validates 16-char CNR (`/^[A-Z]{4}[0-9]{12}$/`), checks 10-minute in-memory cache, and fetches eCourtsIndia case details. |
+| `GET /api/case` | Validates 16-char CNR (`/^[A-Z]{4}[0-9]{12}$/`), checks 10-minute in-memory cache, and fetches eCourtsIndia case details. `includeProvisions=1` adds up to 3 statutory provisions (used for in-chat case cards); `fresh=1` bypasses the cache. |
+| `POST /api/case` | `{"action":"refresh","cnr":...}` triggers eCourtsIndia Case Refresh, only after explicit user confirmation. |
 | `GET /api/records/facets` | Fetches and caches (`/v2/facets/full`) state & district lists using ETag. |
 | `POST /api/records/search` | Validates name (>=3 chars) + consent, enforces rate limit (`5 / 10 min`) and distinct-name limit (`3 / 30 min`), streams eCourtsIndia `/v2/search` up to 500 matches. `DELETE` clears cache. |
-| `GET /api/records/detail` | Fetches case details & up to 3 statutory provisions for an in-chat case card using 10-minute cache. |
-| `POST /api/records/refresh` | Triggers eCourtsIndia Case Refresh only after explicit user confirmation. |
+| `POST /api/cyber` | Cyber fraud help. `intake`: AI + regex extraction of fraud details (identifiers the user did not say are dropped). `status`: plain-language explanation of a complaint status with numbers redacted before the AI call. Stores nothing. |
 | `GET /api/health` | Returns boolean configuration flags and `activeLlm` without exposing keys. |
 
 ---
