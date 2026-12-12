@@ -165,3 +165,42 @@ test("(e) health route reports aiAvailable false when no AI key is set and true 
     assert.equal(body2.activeLlm, "groq");
   });
 });
+
+test("when every AI provider fails, text questions get the local summary instead of an error", async () => {
+  const saved = {
+    groq: process.env.GROQ_API_KEY,
+    gemini: process.env.GEMINI_API_KEY,
+    model: process.env.GEMINI_MODEL,
+    anthropic: process.env.ANTHROPIC_API_KEY,
+  };
+  delete process.env.GROQ_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  process.env.GEMINI_API_KEY = "test-key-not-real";
+  process.env.GEMINI_MODEL = "test-model";
+  try {
+    const result = await generateAnswer({
+      system: "test",
+      context: "",
+      question: "How do I file an RTI application?",
+      lang: "en-IN",
+      geminiCallerOverride: async () => {
+        const err = new Error("unauthorized") as Error & { status?: number };
+        err.status = 401;
+        throw err;
+      },
+    });
+    assert.equal(result.provider, "local");
+    assert.equal(result.isFallback, true);
+    assert.match(result.text, /Right to Information/i);
+  } finally {
+    for (const [k, v] of [
+      ["GROQ_API_KEY", saved.groq],
+      ["GEMINI_API_KEY", saved.gemini],
+      ["GEMINI_MODEL", saved.model],
+      ["ANTHROPIC_API_KEY", saved.anthropic],
+    ] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});

@@ -73,6 +73,14 @@ function extractStatusCode(err: unknown): number {
   return 500;
 }
 
+/**
+ * Rate limits (429) rarely clear within seconds: retry once, then let the next
+ * provider (or the local fallback) answer instead of keeping the user waiting.
+ */
+function retryBudget(status: number): number {
+  return status === 429 ? 1 : MAX_RETRIES;
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -160,7 +168,11 @@ async function callGroqWithRetries(
         const err = new Error(msg) as Error & { status?: number };
         err.status = status;
 
-        if (NON_RETRYABLE_STATUSES.has(status) || !RETRYABLE_STATUSES.has(status) || attempt > MAX_RETRIES) {
+        if (
+          NON_RETRYABLE_STATUSES.has(status) ||
+          !RETRYABLE_STATUSES.has(status) ||
+          attempt > retryBudget(status)
+        ) {
           throw err;
         }
 
@@ -183,7 +195,11 @@ async function callGroqWithRetries(
       const status = extractStatusCode(err);
       logAttempt("groq", model, status, attempt);
 
-      if (NON_RETRYABLE_STATUSES.has(status) || !RETRYABLE_STATUSES.has(status) || attempt > MAX_RETRIES) {
+      if (
+        NON_RETRYABLE_STATUSES.has(status) ||
+        !RETRYABLE_STATUSES.has(status) ||
+        attempt > retryBudget(status)
+      ) {
         throw err;
       }
 
@@ -241,7 +257,35 @@ async function callGeminiWithRetries(
   throw lastError;
 }
 
-export async function generateAnswer({
+/**
+ * Answers with the provider chain Groq → Gemini → Claude. If every configured
+ * provider fails (rate limits, bad keys, outages), text questions get the
+ * clearly labelled local law summary instead of an error, so the user is never
+ * left with "service busy".
+ */
+export async function generateAnswer(
+  params: GenerateAnswerParams
+): Promise<GenerateAnswerResult> {
+  try {
+    return await generateAnswerWithProviders(params);
+  } catch (err) {
+    const isBinary = Boolean(
+      params.attachment && params.attachment.mimeType !== "text/plain"
+    );
+    if (err instanceof LlmConfigError) {
+      // Keep config problems visible in the server log; the user still gets an answer.
+      console.warn(JSON.stringify({ llm: "config_error", message: err.message }));
+    }
+    return buildLocalFallbackAnswer(
+      params.question,
+      params.lang,
+      params.topic,
+      isBinary ? params.attachment ?? null : null
+    );
+  }
+}
+
+async function generateAnswerWithProviders({
   system: rawSystem,
   context,
   question,
