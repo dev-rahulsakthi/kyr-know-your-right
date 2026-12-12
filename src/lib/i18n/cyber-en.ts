@@ -195,6 +195,17 @@ export const cyberEn = {
   cancel: "Cancel",
   disclaimer: "Information only, not legal advice. KYR does not file complaints. Free legal aid: NALSA 15100.",
   errorGeneric: "Something went wrong. Please try again.",
+  screenshot: {
+    button: "Add a screenshot",
+    reading: "Reading the screenshot…",
+    label: "From screenshot",
+    added: "Details from the screenshot were added. Check them below.",
+    unavailable: "Screenshots cannot be read right now. Please type the UTR, amount and date instead.",
+    nothingFound: "No payment details were found in that picture. Try a clearer screenshot of the bank SMS or payment screen.",
+    tooLarge: "That picture is too large. Please use a screenshot under 5 MB.",
+    failed: "Could not read the screenshot. Please try again or type the details.",
+    privacy: "Upload a screenshot of the bank SMS, payment screen or chat. It is read once to copy the details and is not stored. Your own account number is shortened to the last 4 digits.",
+  },
   voice: {
     answerByVoice: "Answer by voice",
     stopGuide: "Stop voice questions",

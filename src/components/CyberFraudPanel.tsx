@@ -9,6 +9,7 @@ import {
   Download,
   ExternalLink,
   FileSearch,
+  ImagePlus,
   Loader2,
   Mic,
   Phone,
@@ -217,6 +218,8 @@ export default function CyberFraudPanel({
   const loadedRef = useRef(false);
   const [guide, setGuide] = useState<GuideState>(GUIDE_IDLE);
   const [commandListening, setCommandListening] = useState(false);
+  const [readingShot, setReadingShot] = useState(false);
+  const shotInputRef = useRef<HTMLInputElement | null>(null);
   const [lastCommandHeard, setLastCommandHeard] = useState("");
   // true whenever no voice round or one-off capture is running
   const guideCancelRef = useRef(true);
@@ -624,6 +627,111 @@ export default function CyberFraudPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefill]);
 
+  // ---- screenshot auto-fill ----
+  /** Downsizes to at most 1600px JPEG so uploads stay small and fast. */
+  const imageToJpegBase64 = async (file: File): Promise<string> => {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+    return dataUrl.slice(dataUrl.indexOf(",") + 1);
+  };
+
+  const readScreenshot = async (file: File) => {
+    setError(null);
+    if (!file.type.startsWith("image/")) {
+      setError(t("cyber.screenshot.failed"));
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setError(t("cyber.screenshot.tooLarge"));
+      return;
+    }
+    setReadingShot(true);
+    try {
+      const imageBase64 = await imageToJpegBase64(file);
+      const res = await fetch("/api/cyber", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "screenshot",
+          imageBase64,
+          mimeType: "image/jpeg",
+          languageCode,
+        }),
+      });
+      const data = (await res.json()) as { text?: string | null; reason?: string; error?: string };
+      if (res.status === 413) {
+        setError(t("cyber.screenshot.tooLarge"));
+        return;
+      }
+      if (!res.ok) {
+        setError(t("cyber.screenshot.failed"));
+        return;
+      }
+      if (!data.text) {
+        setError(
+          data.reason === "AI_UNAVAILABLE"
+            ? t("cyber.screenshot.unavailable")
+            : t("cyber.screenshot.nothingFound")
+        );
+        return;
+      }
+      const combined = `${description.trimEnd()}${description.trim() ? "\n\n" : ""}${t(
+        "cyber.screenshot.label"
+      )}:\n${data.text}`.slice(0, MAX_DESCRIPTION_CHARS);
+      setDescription(combined);
+      if (!draft) {
+        await analyse(combined);
+        return;
+      }
+      const fresh = await requestIntake(combined);
+      if (fresh?.draft) {
+        const next = fresh.draft;
+        setDraft((cur) =>
+          cur ? fillEmptyFields(cur, next, { narrativeEditedByUser: narrativeEditedRef.current }) : next
+        );
+      }
+      onShowToast?.(t("cyber.screenshot.added"));
+    } catch {
+      setError(t("cyber.screenshot.failed"));
+    } finally {
+      setReadingShot(false);
+    }
+  };
+
+  const screenshotControl = (
+    <div className="mt-4 rounded-xl border border-dashed border-[#CBD5E1] p-3">
+      <input
+        ref={shotInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void readScreenshot(f);
+        }}
+      />
+      <button
+        type="button"
+        className={secondaryBtn}
+        onClick={() => shotInputRef.current?.click()}
+        disabled={readingShot || loading || recording || guide.active}
+      >
+        {readingShot ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
+        {readingShot ? t("cyber.screenshot.reading") : t("cyber.screenshot.button")}
+      </button>
+      <p className="mt-2 text-[13px] text-[#6B6860]">{t("cyber.screenshot.privacy")}</p>
+    </div>
+  );
+
   // ---- voice commands ----
   /** What "read" says on each step. */
   const readStepText = (index: number): string => {
@@ -992,6 +1100,7 @@ export default function CyberFraudPanel({
           </span>
         )}
       </div>
+      {screenshotControl}
       <p className="mt-4 text-[13px] text-[#6B6860]">{t("cyber.privacyNote")}</p>
     </section>
   );
@@ -1047,6 +1156,7 @@ export default function CyberFraudPanel({
           </button>
         )
       )}
+      {!guide.active && screenshotControl}
 
       {!aiUsed && (
         <p className="rounded-xl bg-amber-50 p-3 text-[14px] text-[#78350F]">

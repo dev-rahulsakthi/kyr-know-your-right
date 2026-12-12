@@ -36,11 +36,31 @@ The narrative is a statement to the police: include ONLY facts the victim actual
 
 const STATUS_SYSTEM = `You explain the status of a cyber crime complaint in India to the victim in very simple words. Information only, not legal advice. In 3-5 short sentences: what the status most likely means, what usually happens next, and one practical step they can take (for example follow up with the police station or cyber cell named in the portal, keep evidence, or call 1930). Never promise that money will be recovered and never predict outcomes. Reply in the requested reply language, plain text, no markdown.`;
 
+const SCREENSHOT_SYSTEM = `You read a screenshot that a cyber fraud victim in India uploaded: usually a bank SMS, a UPI app payment screen, a bank statement, or a chat with the scammer.
+Copy out ONLY the text that is visible and relevant to the fraud, one item per line, exactly as written (do not translate, correct or reformat numbers and ids):
+- transaction / UTR / reference numbers, amounts, dates and times
+- the receiving UPI id, name, account number or phone number
+- the app or bank name, and the scammer's phone numbers, links, usernames or messages
+Privacy: write the victim's OWN account or card number as only its last 4 digits (e.g. "XXXX1234"); never copy an available balance, OTP, PIN or password.
+Do not explain, guess, summarise or add anything that is not visible. If the text is unreadable or nothing relevant is visible, reply with exactly: NONE`;
+
+/** ~5 MB image as base64; the client downsizes before upload, so this is a guard. */
+const MAX_SCREENSHOT_BASE64_LEN = 7_500_000;
+const SCREENSHOT_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const MAX_SCREENSHOT_TEXT_CHARS = 1500;
+
 interface IntakeBody {
   action: "intake";
   description?: string;
   languageCode?: LanguageCode;
   today?: string;
+}
+
+interface ScreenshotBody {
+  action: "screenshot";
+  imageBase64?: string;
+  mimeType?: string;
+  languageCode?: LanguageCode;
 }
 
 interface StatusBody {
@@ -110,6 +130,42 @@ async function handleIntake(body: IntakeBody) {
   });
 }
 
+async function handleScreenshot(body: ScreenshotBody) {
+  const data = body.imageBase64 || "";
+  const mimeType = body.mimeType || "";
+  const lang: LanguageCode = VALID_LANGS.has(body.languageCode as LanguageCode)
+    ? (body.languageCode as LanguageCode)
+    : "en-IN";
+  if (!data || !SCREENSHOT_TYPES.has(mimeType) || !/^[A-Za-z0-9+/=]+$/.test(data.slice(0, 200))) {
+    return NextResponse.json({ error: "UNSUPPORTED_IMAGE" }, { status: 400 });
+  }
+  if (data.length > MAX_SCREENSHOT_BASE64_LEN) {
+    return NextResponse.json({ error: "IMAGE_TOO_LARGE" }, { status: 413 });
+  }
+  // Nothing is stored: the image is passed to the AI provider once and dropped.
+  const result = await generateAnswer({
+    system: SCREENSHOT_SYSTEM,
+    context: "",
+    question: "Copy out the fraud-related text visible in this screenshot.",
+    lang,
+    topic: "police_fir",
+    attachment: { name: "screenshot", mimeType, dataBase64: data },
+    maxOutputTokens: 700,
+  });
+  if (result.provider === "local") {
+    return NextResponse.json({ text: null, reason: "AI_UNAVAILABLE" });
+  }
+  const text = result.text
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/```[a-z]*\n?|```/gi, "")
+    .trim()
+    .slice(0, MAX_SCREENSHOT_TEXT_CHARS);
+  if (!text || /^NONE\.?$/i.test(text)) {
+    return NextResponse.json({ text: null, reason: "NOTHING_FOUND" });
+  }
+  return NextResponse.json({ text });
+}
+
 async function handleStatus(body: StatusBody) {
   const statusText = (body.statusText || "").trim();
   const lang: LanguageCode = VALID_LANGS.has(body.languageCode as LanguageCode)
@@ -151,13 +207,14 @@ async function handleStatus(body: StatusBody) {
 }
 
 export async function POST(req: NextRequest) {
-  let body: IntakeBody | StatusBody;
+  let body: IntakeBody | StatusBody | ScreenshotBody;
   try {
-    body = (await req.json()) as IntakeBody | StatusBody;
+    body = (await req.json()) as IntakeBody | StatusBody | ScreenshotBody;
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
   if (body?.action === "intake") return handleIntake(body);
   if (body?.action === "status") return handleStatus(body);
+  if (body?.action === "screenshot") return handleScreenshot(body);
   return NextResponse.json({ error: "Unknown action." }, { status: 400 });
 }
