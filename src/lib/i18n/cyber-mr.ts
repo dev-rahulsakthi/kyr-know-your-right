@@ -8,6 +8,7 @@ export const cyberMr: CyberCatalog = {
   notFilingNote:
     "KYR तुमच्या वतीने तक्रार दाखल करत नाही. तुम्ही स्वतः cybercrime.gov.in वर किंवा 1930 वर कॉल करून तक्रार करा, कारण पोर्टलला तुमचा स्वतःचा मोबाइल नंबर आणि OTP लागतो.",
   stepsLabel: "टप्पे",
+  stepProgress: "टप्पा {current} / {total}",
   steps: {
     describe: "सांगा",
     review: "तपशील तपासा",

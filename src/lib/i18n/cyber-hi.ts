@@ -8,6 +8,7 @@ export const cyberHi: CyberCatalog = {
   notFilingNote:
     "KYR आपकी ओर से शिकायत दर्ज नहीं करता। आप खुद cybercrime.gov.in पर या 1930 पर कॉल करके शिकायत करें, क्योंकि पोर्टल को आपका अपना मोबाइल नंबर और OTP चाहिए।",
   stepsLabel: "चरण",
+  stepProgress: "चरण {current} / {total}",
   steps: {
     describe: "बताइए",
     review: "विवरण जाँचें",

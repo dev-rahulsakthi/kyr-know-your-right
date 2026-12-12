@@ -195,7 +195,7 @@ export default function ListboxPopover({
         <div
           ref={popoverRef}
           style={{ maxHeight: maxSheetH ? `${maxSheetH}px` : "70dvh" }}
-          className="flex w-full flex-col rounded-t-[16px] border-t border-[#E7E4DD] bg-white shadow-xl motion-safe:transition-transform motion-safe:duration-150"
+          className="flex w-full flex-col rounded-t-[16px] border-t border-line bg-white shadow-xl motion-safe:transition-transform motion-safe:duration-150"
           onClick={(e) => e.stopPropagation()}
         >
           <div
@@ -210,22 +210,22 @@ export default function ListboxPopover({
                 onClose();
               }
             }}
-            className="flex shrink-0 items-center justify-between border-b border-[#E7E4DD] px-4 py-2.5"
+            className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5"
           >
-            <span className="text-[15px] font-semibold text-[#0F172A]">
+            <span className="text-body-sm font-semibold text-ink">
               {label}
             </span>
             <button
               type="button"
               onClick={() => onClose()}
               aria-label={closeLabel}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-[#475569] hover:bg-[#F3F1EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <X className="h-5 w-5" strokeWidth={1.75} />
             </button>
           </div>
           {headerSlot && (
-            <div className="shrink-0 border-b border-[#E7E4DD] p-2.5">
+            <div className="shrink-0 border-b border-line p-2.5">
               {headerSlot}
             </div>
           )}
@@ -249,7 +249,7 @@ export default function ListboxPopover({
         maxHeight: pos.maxHeight,
         visibility: pos.ready ? "visible" : "hidden",
       }}
-      className="z-50 flex flex-col overflow-hidden rounded-[12px] border border-[#E7E4DD] bg-white p-2 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
+      className="z-50 flex flex-col overflow-hidden rounded-xl border border-line bg-white p-2 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
     >
       {headerSlot && <div className="mb-1.5 shrink-0">{headerSlot}</div>}
       <div className="kyr-scroll-region min-h-0 flex-1 overflow-y-auto">

@@ -30,45 +30,45 @@ export default function PrivacyPanel({
     >
       <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8EDF9] text-[#1F3A8A]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <ShieldCheck className="h-5 w-5" strokeWidth={1.75} />
           </span>
           <div>
-            <h2 className="text-[22px] font-bold tracking-tight text-[#0F172A]">
+            <h2 className="text-title font-bold tracking-tight text-ink">
               {t("privacy.title")}
             </h2>
-            <p className="text-[14px] text-[#475569]">{t("privacy.subtitle")}</p>
+            <p className="text-body-sm text-muted">{t("privacy.subtitle")}</p>
           </div>
         </div>
 
-        <div className="mt-5 space-y-4 text-[14px] leading-[1.65] text-[#475569]">
-          <p className="text-[#0F172A]">{t("privacy.exactSummary")}</p>
+        <div className="mt-5 space-y-4 text-body-sm leading-[1.65] text-muted">
+          <p className="text-ink">{t("privacy.exactSummary")}</p>
 
-          <p className="rounded-xl bg-[#FAFAF9] px-4 py-3 text-[13px] ring-1 ring-slate-900/[0.05]">
+          <p className="rounded-xl bg-paper px-4 py-3 text-caption ring-1 ring-slate-900/[0.05]">
             {t("privacy.dpdpNote")}
           </p>
 
           <div className="flex gap-3 pt-1">
             <Lock
-              className="mt-0.5 h-5 w-5 shrink-0 text-[#1F3A8A]"
+              className="mt-0.5 h-5 w-5 shrink-0 text-primary"
               strokeWidth={1.75}
             />
             <div>
-              <h3 className="font-semibold text-[#0F172A]">
+              <h3 className="font-semibold text-ink">
                 {t("privacy.localPrefsTitle")}
               </h3>
-              <p className="mt-0.5 text-[14px]">
+              <p className="mt-0.5 text-body-sm">
                 {t("privacy.localPrefsBody")}
               </p>
-              <p className="mt-1.5 text-[14px]">
+              <p className="mt-1.5 text-body-sm">
                 {t("privacy.offlineCacheNote")}
               </p>
-              <p className="mt-1.5 text-[14px]">
+              <p className="mt-1.5 text-body-sm">
                 <a
                   href="https://ecourtsindia.com/privacy"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-[#1F3A8A] underline hover:text-[#172D6B]"
+                  className="font-semibold text-primary underline hover:text-primary-hover"
                 >
                   {t("records.ecourtsPrivacyLinkLabel")}
                 </a>
@@ -77,24 +77,24 @@ export default function PrivacyPanel({
             </div>
           </div>
 
-          <p className="text-[12px] text-[#6B6860]">
+          <p className="text-caption text-subtle">
             {t("privacy.countersStatusLabel")}:{" "}
             {countersEnabled
               ? t("privacy.countersStatusOn")
               : t("privacy.countersStatusOff")}
           </p>
 
-          <p className="text-[12px] text-[#6B6860]">
+          <p className="text-caption text-subtle">
             {t("privacy.lastReviewedLabel", { date: PRIVACY_LAST_REVIEWED })}
           </p>
         </div>
 
         {onClearSession && (
-          <div className="mt-4 border-t border-slate-100 pt-4">
+          <div className="mt-4 border-t border-line pt-4">
             <button
               type="button"
               onClick={onClearSession}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#FAFAF9] px-4 text-[14px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#FDECEA] hover:text-[#B42318] hover:ring-red-900/15"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-paper px-4 text-body-sm font-semibold text-ink ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-danger-soft hover:text-danger hover:ring-red-900/15"
             >
               <Trash2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
               <span>{t("privacy.clearSessionBtn")}</span>
@@ -105,31 +105,31 @@ export default function PrivacyPanel({
 
       <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8EDF9] text-[#1F3A8A]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <Scale className="h-5 w-5" strokeWidth={1.75} />
           </span>
-          <h2 className="text-[22px] font-bold tracking-tight text-[#0F172A]">
+          <h2 className="text-title font-bold tracking-tight text-ink">
             {t("privacy.aboutTitle")}
           </h2>
         </div>
 
-        <p className="mt-4 text-[14px] leading-[1.65] text-[#475569]">
+        <p className="mt-4 text-body-sm leading-[1.65] text-muted">
           {t("privacy.aboutBody", { teamName: TEAM_NAME })}
         </p>
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-[#E7E4DD] bg-[#FAFAF9] p-4">
+          <div className="rounded-xl border border-line bg-paper p-4">
             <div className="flex items-center gap-2">
               <Layers
-                className="h-4 w-4 shrink-0 text-[#1F3A8A]"
+                className="h-4 w-4 shrink-0 text-primary"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <h3 className="text-[15px] font-semibold text-[#0F172A]">
+              <h3 className="text-body-sm font-semibold text-ink">
                 {t("privacy.architectureLink")}
               </h3>
             </div>
-            <ul className="mt-3 list-disc space-y-2 pl-4 text-[13px] leading-[1.6] text-[#475569]">
+            <ul className="mt-3 list-disc space-y-2 pl-4 text-caption leading-[1.6] text-muted">
               <li>{t("privacy.archPoint1")}</li>
               <li>{t("privacy.archPoint2")}</li>
               <li>{t("privacy.archPoint3")}</li>
@@ -137,18 +137,18 @@ export default function PrivacyPanel({
             </ul>
           </div>
 
-          <div className="rounded-xl border border-[#E7E4DD] bg-[#FAFAF9] p-4">
+          <div className="rounded-xl border border-line bg-paper p-4">
             <div className="flex items-center gap-2">
               <Shield
-                className="h-4 w-4 shrink-0 text-[#1F3A8A]"
+                className="h-4 w-4 shrink-0 text-primary"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <h3 className="text-[15px] font-semibold text-[#0F172A]">
+              <h3 className="text-body-sm font-semibold text-ink">
                 {t("privacy.securityLink")}
               </h3>
             </div>
-            <ul className="mt-3 list-disc space-y-2 pl-4 text-[13px] leading-[1.6] text-[#475569]">
+            <ul className="mt-3 list-disc space-y-2 pl-4 text-caption leading-[1.6] text-muted">
               <li>{t("privacy.secPoint1")}</li>
               <li>{t("privacy.secPoint2")}</li>
               <li>{t("privacy.secPoint3")}</li>
@@ -158,7 +158,7 @@ export default function PrivacyPanel({
         </div>
 
         {isDraft && (
-          <p className="mt-3 rounded-xl bg-[#FFFBEB] px-4 py-3 text-[13px] font-medium text-[#92400E] ring-1 ring-amber-900/10">
+          <p className="mt-3 rounded-xl bg-warning-soft px-4 py-3 text-caption font-medium text-warning ring-1 ring-amber-900/10">
             {t("privacy.draftNotice")}
           </p>
         )}

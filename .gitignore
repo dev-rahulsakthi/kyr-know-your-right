@@ -51,3 +51,4 @@ test-results/dropdowns/
 
 # Release/snapshot archives (keep out of git)
 /*.zip
+/.next-dev/

@@ -52,7 +52,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full bg-[#FAFAF9] text-[#0F172A] antialiased selection:bg-[#EEF2FF]">
+      <body className="min-h-full bg-paper text-ink antialiased selection:bg-primary-soft">
         <LanguageProvider>
           {children}
           <PwaShell />

@@ -6,6 +6,7 @@ export const cyberEn = {
   notFilingNote:
     "KYR does not file the complaint for you. You file it yourself on cybercrime.gov.in or by calling 1930, because the portal needs your own mobile number and OTP.",
   stepsLabel: "Steps",
+  stepProgress: "Step {current} of {total}",
   steps: {
     describe: "Tell us",
     review: "Check details",

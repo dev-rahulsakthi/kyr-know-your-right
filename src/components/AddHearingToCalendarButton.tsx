@@ -134,19 +134,19 @@ export default function AddHearingToCalendarButton({
         <button
           type="button"
           onClick={handleMainClick}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25 transition-colors hover:bg-[#E8EDF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-paper px-3.5 text-caption font-semibold text-primary ring-1 ring-primary/25 transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{t("caseStatus.addToCalendar")}</span>
         </button>
 
         {cnr && cnr !== "WITHHELD" && cnr.length >= 4 && (
-          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-[12px] text-[#475569]">
+          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-caption text-muted">
             <input
               type="checkbox"
               checked={includeLast4}
               onChange={(e) => setIncludeLast4(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-[#E7E4DD] accent-[#1F3A8A]"
+              className="h-3.5 w-3.5 rounded border-line accent-primary"
             />
             <span>{t("caseStatus.includeCaseIdEnding")}</span>
           </label>
@@ -154,7 +154,7 @@ export default function AddHearingToCalendarButton({
       </div>
 
       {popupBlocked && (
-        <p role="status" className="text-[12px] text-[#92400E]">
+        <p role="status" className="text-caption text-warning">
           {t("caseStatus.calendarPopupBlocked")}
         </p>
       )}

@@ -1,20 +1,68 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. The single source of truth is DESIGN.md at the repo root.
+ * Use these as Tailwind classes (bg-paper, text-muted, border-line,
+ * bg-primary, text-caption, text-body ...) instead of raw hex values.
+ */
+@theme {
+  --font-sans: "Inter", "Noto Sans Devanagari", "Noto Sans Tamil",
+    "Noto Sans Bengali", system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", "Noto Sans Devanagari",
+    "Noto Sans Tamil", "Noto Sans Bengali", system-ui, sans-serif;
+
+  --color-primary: #1f3a8a;
+  --color-primary-hover: #172d6b;
+  --color-primary-pressed: #132559;
+  --color-primary-soft: #e8edf9;
+  --color-primary-soft-hover: #dce4f7;
+  --color-primary-line: #b9c9f0;
+  --color-on-primary: #ffffff;
+
+  --color-paper: #fafaf9;
+  --color-sunken: #f6f5f1;
+  --color-sidebar: #f3f1eb;
+  --color-surface: #ffffff;
+  --color-line: #e7e4dd;
+  --color-line-strong: #d6d2c9;
+  --color-field: #8a8478;
+  --color-ink: #0f172a;
+  --color-muted: #475569;
+  --color-subtle: #5f5c55;
+
+  --color-danger: #b42318;
+  --color-danger-strong: #911b12;
+  --color-danger-soft: #fdecea;
+  --color-danger-soft-hover: #fadbd8;
+  --color-warning: #92400e;
+  --color-warning-strong: #78350f;
+  --color-warning-soft: #fffbeb;
+  --color-warning-line: #fde68a;
+  --color-success: #166534;
+  --color-success-soft: #dcfce7;
+
+  --text-caption: 14px;
+  --text-caption--line-height: 1.45;
+  --text-body-sm: 15px;
+  --text-body-sm--line-height: 1.55;
+  --text-body: 16px;
+  --text-body--line-height: 1.6;
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 1.6;
+  --text-title-sm: 18px;
+  --text-title-sm--line-height: 1.4;
+  --text-title: 22px;
+  --text-title--line-height: 1.3;
+  --text-title-lg: 26px;
+  --text-title-lg--line-height: 1.25;
+  --text-display: 32px;
+  --text-display--line-height: 1.2;
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
 :root {
-  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system,
-    BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari",
-    "Noto Sans Tamil", "Noto Sans Bengali", sans-serif;
-  --paper: #fafaf9;
-  --sidebar: #f3f1eb;
-  --surface: #ffffff;
-  --ink: #0f172a;
-  --muted: #475569;
-  --line: #e7e4dd;
-  --accent: #1f3a8a;
-  --accent-hover: #172d6b;
-  --accent-soft: #e8edf9;
-  --danger-fg: #b42318;
-  --danger-bg: #fdecea;
   --kyr-vvh: 100vh;
 }
 
@@ -26,7 +74,7 @@
 
 html {
   height: 100%;
-  background-color: var(--paper);
+  background-color: var(--color-paper);
   scrollbar-gutter: stable;
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
@@ -35,11 +83,11 @@ html {
 
 body {
   min-height: 100%;
-  background-color: var(--paper);
-  color: var(--ink);
+  background-color: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 16px;
-  line-height: 1.65;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -60,6 +108,22 @@ body {
   height: 96px;
 }
 
+/* Guarantees a 44 x 44 px hit area around a smaller visual control. */
+.kyr-tap-44,
+.kyr-tap-44-sm {
+  position: relative;
+}
+.kyr-tap-44::after,
+.kyr-tap-44-sm::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
 .kyr-scroll-region {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
@@ -75,8 +139,32 @@ body {
   backdrop-filter: blur(8px);
 }
 
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  /* One visible keyboard focus style for everything (DESIGN.md: Focus ring).
+     Components may draw their own ring instead, but never remove focus. */
+  :where(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="switch"], [role="tab"], [role="option"]):focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  /* Indian scripts: never letter-spacing (it breaks conjuncts and matras). */
+  :lang(hi),
+  :lang(mr),
+  :lang(ta),
+  :lang(bn) {
+    letter-spacing: 0 !important;
+  }
+}
+
+/* Indian-script reading text: extra line height. */
 .indic-reading {
-  line-height: 1.7;
+  line-height: 1.75;
   letter-spacing: 0;
 }
 
@@ -87,7 +175,7 @@ body {
   background: transparent;
 }
 .kyr-thin-scroll::-webkit-scrollbar-thumb {
-  background: #d6d2c9;
+  background: var(--color-line-strong);
   border-radius: 9999px;
 }
 
@@ -125,23 +213,6 @@ body {
     height: 84px;
   }
 
-  .kyr-tap-44 {
-    position: relative;
-  }
-  .kyr-tap-44::after {
-    content: "";
-    position: absolute;
-    inset: -2px;
-  }
-
-  .kyr-tap-44-sm {
-    position: relative;
-  }
-  .kyr-tap-44-sm::after {
-    content: "";
-    position: absolute;
-    inset: -6px;
-  }
 
   .kyr-break-anywhere {
     overflow-wrap: anywhere;
@@ -246,5 +317,102 @@ body {
     color: #000000;
     font-size: 16pt;
     line-height: 1.5;
+  }
+}
+
+/*
+ * Shared components (DESIGN.md: Components). Utilities still win over these,
+ * so a call site can add spacing or width without fighting the base style.
+ */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    padding: 0.5rem 1.25rem;
+    border-radius: 9999px;
+    font-size: var(--text-body-sm);
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    transition: background-color 150ms ease-out, color 150ms ease-out,
+      box-shadow 150ms ease-out;
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .btn-primary {
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--color-primary-hover);
+  }
+  .btn-primary:active:not(:disabled) {
+    background-color: var(--color-primary-pressed);
+  }
+  .btn-secondary {
+    min-height: 44px;
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-sunken);
+  }
+  .btn-emergency {
+    background-color: var(--color-danger);
+    color: var(--color-on-primary);
+  }
+  .btn-emergency:hover:not(:disabled) {
+    background-color: var(--color-danger-strong);
+  }
+  .btn-quiet {
+    min-height: 44px;
+    padding-inline: 0.75rem;
+    background-color: transparent;
+    color: var(--color-primary);
+  }
+  .btn-quiet:hover:not(:disabled) {
+    background-color: var(--color-primary-soft);
+  }
+
+  .field {
+    width: 100%;
+    min-height: 48px;
+    border-radius: 12px;
+    border: 1px solid var(--color-field);
+    background-color: var(--color-surface);
+    padding: 0.625rem 0.875rem;
+    font-size: var(--text-body);
+    line-height: 1.5;
+    color: var(--color-ink);
+  }
+  .field::placeholder {
+    color: var(--color-subtle);
+  }
+  .field:focus {
+    border-color: var(--color-primary);
+    outline: 3px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+    outline-offset: 0;
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+
+  .card {
+    border-radius: 16px;
+    border: 1px solid var(--color-line);
+    background-color: var(--color-surface);
+    padding: 1.25rem;
+  }
+  @media (min-width: 640px) {
+    .card {
+      padding: 1.5rem;
+    }
   }
 }

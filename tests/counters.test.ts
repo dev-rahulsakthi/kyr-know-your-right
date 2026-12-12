@@ -16,7 +16,11 @@ import { GET as statsGet } from "../src/app/api/stats/route";
 
 test("counters are disabled by default and record nothing unless KYR_COUNTERS=on", () => {
   const prev = process.env.KYR_COUNTERS;
+  const prevDir = process.env.KYR_COUNTERS_DIR;
+  // Isolate from any real counts a local server has written to data/counters.
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "kyr-counters-off-"));
   delete process.env.KYR_COUNTERS;
+  process.env.KYR_COUNTERS_DIR = tmpDir;
   resetCountersForTest();
 
   try {
@@ -25,8 +29,13 @@ test("counters are disabled by default and record nothing unless KYR_COUNTERS=on
     const snap = getStatsSnapshot();
     assert.equal(snap.enabled, false);
     assert.deepEqual(snap.days, {});
+    assert.equal(fs.existsSync(path.join(tmpDir, "counters.json")), false);
   } finally {
     if (prev !== undefined) process.env.KYR_COUNTERS = prev;
+    if (prevDir === undefined) delete process.env.KYR_COUNTERS_DIR;
+    else process.env.KYR_COUNTERS_DIR = prevDir;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    resetCountersForTest();
   }
 });
 

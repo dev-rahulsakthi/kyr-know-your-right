@@ -8,6 +8,7 @@ export const cyberBn: CyberCatalog = {
   notFilingNote:
     "KYR আপনার হয়ে অভিযোগ দায়ের করে না। আপনি নিজে cybercrime.gov.in-এ বা 1930 নম্বরে ফোন করে অভিযোগ করুন, কারণ পোর্টালে আপনার নিজের মোবাইল নম্বর ও OTP লাগে।",
   stepsLabel: "ধাপ",
+  stepProgress: "ধাপ {current} / {total}",
   steps: {
     describe: "বলুন",
     review: "তথ্য যাচাই",

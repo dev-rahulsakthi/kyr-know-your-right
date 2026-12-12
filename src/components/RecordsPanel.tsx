@@ -92,7 +92,7 @@ function StatusBadge({
 }) {
   if (status === "Pending") {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#FEF3C7] px-3 py-1 text-[12px] font-semibold text-[#92400E]">
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warning-line px-3 py-1 text-caption font-semibold text-warning">
         <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{t("results.statusPending")}</span>
       </span>
@@ -100,14 +100,14 @@ function StatusBadge({
   }
   if (status === "Disposed") {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#DCFCE7] px-3 py-1 text-[12px] font-semibold text-[#166534]">
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-success-soft px-3 py-1 text-caption font-semibold text-success">
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{t("results.statusDecided")}</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-slate-200 px-3 py-1 text-[12px] font-semibold text-[#0F172A]">
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-line px-3 py-1 text-caption font-semibold text-ink">
       <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{t("results.statusUnknown")}</span>
     </span>
@@ -593,10 +593,10 @@ export default function RecordsPanel({
       <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-[22px] font-bold tracking-tight text-[#0F172A]">
+            <h2 className="text-title font-bold tracking-tight text-ink">
               {copy.formTitle}
             </h2>
-            <p className="mt-0.5 text-[14px] text-[#475569]">
+            <p className="mt-0.5 text-body-sm text-muted">
               {copy.formSubtitle}
             </p>
           </div>
@@ -604,7 +604,7 @@ export default function RecordsPanel({
             <button
               type="button"
               onClick={() => void loadFacets()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#E8EDF9] px-4 text-[13px] font-semibold text-[#1F3A8A] hover:bg-[#DCE4F7]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-primary-soft px-4 text-caption font-semibold text-primary hover:bg-primary-soft-hover"
             >
               <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
               <span>{copy.retryBtn}</span>
@@ -613,8 +613,8 @@ export default function RecordsPanel({
         </div>
 
         {facetsLoading && (
-          <div className="mt-4 flex items-center gap-2.5 rounded-xl bg-[#FAFAF9] p-4 text-[14px] text-[#475569]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#1F3A8A]" />
+          <div className="mt-4 flex items-center gap-2.5 rounded-xl bg-paper p-4 text-body-sm text-muted">
+            <Loader2 className="h-4 w-4 animate-spin text-primary" />
             <span>{t("records.loadingStates")}</span>
           </div>
         )}
@@ -622,7 +622,7 @@ export default function RecordsPanel({
         {facetsError && !facetsLoading && (
           <div
             role="alert"
-            className="mt-4 flex items-start gap-2.5 rounded-xl bg-[#FDECEA] p-4 text-[14px] text-[#B42318]"
+            className="mt-4 flex items-start gap-2.5 rounded-xl bg-danger-soft p-4 text-body-sm text-danger"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{facetsError}</span>
@@ -634,10 +634,10 @@ export default function RecordsPanel({
               <div className="sm:col-span-2">
                 <label
                   htmlFor="records-full-name"
-                  className="mb-1.5 block text-[14px] font-semibold text-[#0F172A]"
+                  className="mb-1.5 block text-body-sm font-semibold text-ink"
                 >
                   {copy.fullNameLabel}{" "}
-                  <span className="text-[#B42318]">*</span>
+                  <span className="text-danger">*</span>
                 </label>
                 <input
                   id="records-full-name"
@@ -648,7 +648,7 @@ export default function RecordsPanel({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder={copy.fullNamePlaceholder}
-                  className="min-h-[44px] w-full rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3.5 text-[15px] text-[#0F172A] placeholder:text-[#6B6860] focus:border-[#1F3A8A] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+                  className="min-h-[44px] w-full rounded-xl border border-field bg-paper px-3.5 text-body-sm text-ink placeholder:text-subtle focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 />
               </div>
 
@@ -656,7 +656,7 @@ export default function RecordsPanel({
                 <label
                   id="records-state-label"
                   htmlFor="records-state"
-                  className="mb-1.5 block text-[14px] font-semibold text-[#0F172A]"
+                  className="mb-1.5 block text-body-sm font-semibold text-ink"
                 >
                   {copy.stateLabel}
                 </label>
@@ -679,7 +679,7 @@ export default function RecordsPanel({
                     setStateCode(nextVal);
                     setDistrictCode("");
                   }}
-                  triggerClassName="min-h-[44px] w-full rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white focus:border-[#1F3A8A] focus:bg-white"
+                  triggerClassName="min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-body-sm text-ink hover:bg-white focus:border-primary focus:bg-white"
                 />
               </div>
 
@@ -687,7 +687,7 @@ export default function RecordsPanel({
                 <label
                   id="records-district-label"
                   htmlFor="records-district"
-                  className="mb-1.5 block text-[14px] font-semibold text-[#0F172A]"
+                  className="mb-1.5 block text-body-sm font-semibold text-ink"
                 >
                   {copy.districtLabel}
                 </label>
@@ -712,18 +712,18 @@ export default function RecordsPanel({
                     })),
                   ]}
                   onChange={(nextVal) => setDistrictCode(nextVal)}
-                  triggerClassName="min-h-[44px] w-full rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white focus:border-[#1F3A8A] focus:bg-white"
+                  triggerClassName="min-h-[44px] w-full rounded-xl border border-line bg-paper px-3 text-body-sm text-ink hover:bg-white focus:border-primary focus:bg-white"
                 />
               </div>
             </div>
 
             {!stateCode && (
-              <p className="text-[13px] text-[#475569]">{copy.noStateHint}</p>
+              <p className="text-caption text-muted">{copy.noStateHint}</p>
             )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <fieldset>
-                <legend className="mb-1.5 text-[14px] font-semibold text-[#0F172A]">
+                <legend className="mb-1.5 text-body-sm font-semibold text-ink">
                   {copy.roleLabel}
                 </legend>
                 <div className="flex flex-wrap gap-2">
@@ -738,10 +738,10 @@ export default function RecordsPanel({
                     return (
                       <label
                         key={val}
-                        className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
+                        className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-full px-3.5 text-caption font-semibold transition-colors ${
                           active
-                            ? "bg-[#1F3A8A] text-white"
-                            : "bg-[#FAFAF9] text-[#475569] ring-1 ring-slate-900/10 hover:text-[#0F172A]"
+                            ? "bg-primary text-white"
+                            : "bg-paper text-muted ring-1 ring-slate-900/10 hover:text-ink"
                         }`}
                       >
                         <input
@@ -760,7 +760,7 @@ export default function RecordsPanel({
               </fieldset>
 
               <fieldset>
-                <legend className="mb-1.5 text-[14px] font-semibold text-[#0F172A]">
+                <legend className="mb-1.5 text-body-sm font-semibold text-ink">
                   {copy.statusLabel}
                 </legend>
                 <div className="flex flex-wrap gap-2">
@@ -775,10 +775,10 @@ export default function RecordsPanel({
                     return (
                       <label
                         key={val}
-                        className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
+                        className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-full px-3.5 text-caption font-semibold transition-colors ${
                           active
-                            ? "bg-[#1F3A8A] text-white"
-                            : "bg-[#FAFAF9] text-[#475569] ring-1 ring-slate-900/10 hover:text-[#0F172A]"
+                            ? "bg-primary text-white"
+                            : "bg-paper text-muted ring-1 ring-slate-900/10 hover:text-ink"
                         }`}
                       >
                         <input
@@ -798,10 +798,10 @@ export default function RecordsPanel({
             </div>
 
             <fieldset>
-              <legend className="mb-1.5 text-[14px] font-semibold text-[#0F172A]">
+              <legend className="mb-1.5 text-body-sm font-semibold text-ink">
                 {copy.matchLabel}
               </legend>
-              <div className="inline-flex rounded-full bg-[#FAFAF9] p-1 ring-1 ring-slate-900/10">
+              <div className="inline-flex rounded-full bg-paper p-1 ring-1 ring-slate-900/10">
                 {(
                   [
                     ["exact", copy.matchExact],
@@ -815,10 +815,10 @@ export default function RecordsPanel({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setMatchMode(val)}
-                      className={`min-h-[36px] rounded-full px-4 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                      className={`min-h-[44px] rounded-full px-4 text-caption font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                         active
-                          ? "bg-[#1F3A8A] text-white shadow-xs"
-                          : "text-[#475569] hover:text-[#0F172A]"
+                          ? "bg-primary text-white shadow-xs"
+                          : "text-muted hover:text-ink"
                       }`}
                     >
                       {label}
@@ -830,18 +830,18 @@ export default function RecordsPanel({
 
             <fieldset className="space-y-2">
               <legend className="sr-only">{copy.consentLabel}</legend>
-              <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-[#E7E4DD] bg-[#FAFAF9] px-4 py-2.5 text-[14px] text-[#0F172A]">
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-line bg-paper px-4 py-2.5 text-body-sm text-ink">
                 <input
                   type="radio"
                   name="records-consent-type"
                   value="own"
                   checked={consentType === "own"}
                   onChange={() => setConsentType("own")}
-                  className="h-4 w-4 shrink-0 accent-[#1F3A8A]"
+                  className="h-4 w-4 shrink-0 accent-primary"
                 />
                 <span>{t("records.consentOwn")}</span>
               </label>
-              <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-[#E7E4DD] bg-[#FAFAF9] px-4 py-2.5 text-[14px] text-[#0F172A]">
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-line bg-paper px-4 py-2.5 text-body-sm text-ink">
                 <input
                   type="radio"
                   name="records-consent-type"
@@ -851,12 +851,12 @@ export default function RecordsPanel({
                     setConsentType("other");
                     setHideNames(true);
                   }}
-                  className="h-4 w-4 shrink-0 accent-[#1F3A8A]"
+                  className="h-4 w-4 shrink-0 accent-primary"
                 />
                 <span>{t("records.consentOther")}</span>
               </label>
               {consentType === "other" && (
-                <p className="rounded-xl bg-[#FFFBEB] px-3.5 py-2 text-[13px] font-medium text-[#92400E] ring-1 ring-amber-900/15">
+                <p className="rounded-xl bg-warning-soft px-3.5 py-2 text-caption font-medium text-warning ring-1 ring-amber-900/15">
                   {t("records.consentOtherReminder")}
                 </p>
               )}
@@ -865,14 +865,14 @@ export default function RecordsPanel({
             {searchError && (
               <div
                 role="alert"
-                className="space-y-1.5 rounded-xl bg-[#FDECEA] p-3.5 text-[14px] text-[#B42318]"
+                className="space-y-1.5 rounded-xl bg-danger-soft p-3.5 text-body-sm text-danger"
               >
                 <div className="flex items-start gap-2">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{searchError}</span>
                 </div>
                 {isDebugMode && debugErrorLine && (
-                  <p className="font-mono text-[12px] text-[#7F1D1D]">
+                  <p className="font-mono text-caption text-danger-strong">
                     {debugErrorLine}
                   </p>
                 )}
@@ -884,7 +884,7 @@ export default function RecordsPanel({
                 <button
                   type="button"
                   onClick={() => searchAbortRef.current?.abort()}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#FDECEA] px-4 text-[14px] font-semibold text-[#B42318] hover:bg-[#FADBD8]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-danger-soft px-4 text-body-sm font-semibold text-danger hover:bg-danger-soft-hover"
                 >
                   <Square className="h-3.5 w-3.5 fill-current" />
                   <span>{t("chat.stopRecording")}</span>
@@ -893,7 +893,7 @@ export default function RecordsPanel({
               <button
                 type="submit"
                 disabled={searching}
-                className="sticky bottom-2 z-10 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#1F3A8A] px-6 text-[15px] font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-60 sm:static sm:w-auto"
+                className="sticky bottom-2 z-10 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-body-sm font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60 sm:static sm:w-auto"
               >
                 {searching ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -911,13 +911,13 @@ export default function RecordsPanel({
             </div>
           </form>
 
-        <p className="mt-4 border-t border-slate-100 pt-3 text-[13px] leading-relaxed text-[#475569]">
+        <p className="mt-4 border-t border-line pt-3 text-caption leading-relaxed text-muted">
           {copy.privacyNote}{" "}
           <a
             href="https://ecourtsindia.com/privacy"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-semibold text-[#1F3A8A] underline hover:text-[#172D6B]"
+            className="font-semibold text-primary underline hover:text-primary-hover"
           >
             {copy.ecourtsPrivacyLinkLabel}
             <span className="sr-only"> ({copy.opensNewTab})</span>
@@ -934,7 +934,7 @@ export default function RecordsPanel({
             className="min-w-0 space-y-4 rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05] sm:p-6"
           >
             {searchData.truncated && (
-              <p className="rounded-xl bg-[#FEF3C7]/70 px-4 py-2.5 text-[13px] font-medium text-[#92400E]">
+              <p className="rounded-xl bg-warning-line/70 px-4 py-2.5 text-caption font-medium text-warning">
                 {copy.truncatedNotice}
               </p>
             )}
@@ -942,24 +942,24 @@ export default function RecordsPanel({
             {/* Top utility row: Results header notice + Why? tooltip + Hide names toggle */}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#475569]">
+                <div className="flex flex-wrap items-center gap-1.5 text-caption text-muted">
                   <span>{t("records.resultsHeaderNotice")}</span>
                   <button
                     type="button"
                     aria-expanded={showWhyTooltip}
                     onClick={() => setShowWhyTooltip((v) => !v)}
-                    className="font-semibold text-[#1F3A8A] underline-offset-2 hover:underline"
+                    className="font-semibold text-primary underline-offset-2 hover:underline"
                   >
                     {t("records.whyLimitBtn")}
                   </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] leading-snug text-[#64748B]">
+                  <span className="text-caption leading-snug text-muted">
                     {t("records.hideNamesHelper")}
                   </span>
                   {hideNames && (
-                    <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                    <span className="rounded-full bg-warning-line px-2.5 py-0.5 text-caption font-semibold text-warning">
                       {t("records.namesHidden")}
                     </span>
                   )}
@@ -968,10 +968,10 @@ export default function RecordsPanel({
                     role="switch"
                     aria-checked={hideNames}
                     onClick={() => setHideNames((v) => !v)}
-                    className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
+                    className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-caption font-semibold transition-colors ${
                       hideNames
-                        ? "bg-[#1F3A8A] text-white"
-                        : "bg-[#FAFAF9] text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9]"
+                        ? "bg-primary text-white"
+                        : "bg-paper text-ink ring-1 ring-slate-900/10 hover:bg-primary-soft"
                     }`}
                   >
                     {hideNames ? (
@@ -985,20 +985,20 @@ export default function RecordsPanel({
               </div>
 
               {showWhyTooltip && (
-                <p className="rounded-xl bg-[#FAFAF9] px-3.5 py-2 text-[12px] text-[#475569] ring-1 ring-slate-900/10">
+                <p className="rounded-xl bg-paper px-3.5 py-2 text-caption text-muted ring-1 ring-slate-900/10">
                   {t("records.whyLimitTooltip")}
                 </p>
               )}
 
               {consentType === "other" && (
-                <p className="rounded-xl bg-[#FFFBEB] px-3.5 py-2 text-[12px] font-medium text-[#92400E] ring-1 ring-amber-900/15">
+                <p className="rounded-xl bg-warning-soft px-3.5 py-2 text-caption font-medium text-warning ring-1 ring-amber-900/15">
                   {t("records.consentOtherReminder")}
                 </p>
               )}
             </div>
 
             {/* Single-row Toolbar (wraps below 1100px; icon-only actions below 640px) */}
-            <div className="flex flex-col gap-3 border-b border-slate-100 pb-3 min-[1100px]:flex-row min-[1100px]:items-center min-[1100px]:justify-between">
+            <div className="flex flex-col gap-3 border-b border-line pb-3 min-[1100px]:flex-row min-[1100px]:items-center min-[1100px]:justify-between">
               <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-1" role="tablist">
                 {(
                   [
@@ -1026,10 +1026,10 @@ export default function RecordsPanel({
                         setActiveTab(tabKey);
                         setClientPage(1);
                       }}
-                      className={`min-h-[44px] shrink-0 rounded-full px-3.5 text-[13px] font-semibold tabular-nums transition-colors ${
+                      className={`min-h-[44px] shrink-0 rounded-full px-3.5 text-caption font-semibold tabular-nums transition-colors ${
                         active
-                          ? "bg-[#1F3A8A] text-white"
-                          : "bg-[#FAFAF9] text-[#475569] hover:text-[#0F172A]"
+                          ? "bg-primary text-white"
+                          : "bg-paper text-muted hover:text-ink"
                       }`}
                     >
                       {label} ({count})
@@ -1046,7 +1046,7 @@ export default function RecordsPanel({
                       aria-label={copy.listenBtn}
                       title={copy.listenBtn}
                       onClick={() => void handleListenSummary()}
-                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E8EDF9] text-[#1F3A8A] transition-colors hover:bg-[#DCE4F7]"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary transition-colors hover:bg-primary-soft-hover"
                     >
                       <Volume2 className="h-4 w-4" strokeWidth={1.75} />
                     </button>
@@ -1060,7 +1060,7 @@ export default function RecordsPanel({
                           buildSafeResultsAiPrompt(searchData.results, summary)
                         )
                       }
-                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#1F3A8A] px-3 text-[12px] font-semibold text-white transition-colors hover:bg-[#172D6B] sm:px-3.5"
+                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-caption font-semibold text-white transition-colors hover:bg-primary-hover sm:px-3.5"
                     >
                       <MessageSquare className="h-4 w-4" strokeWidth={1.75} />
                       <span className="hidden sm:inline">
@@ -1078,7 +1078,7 @@ export default function RecordsPanel({
                         filteredAndSorted.length === 0
                       }
                       onClick={() => setShowCsvConfirm(true)}
-                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#FAFAF9] px-3 text-[12px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 transition-colors hover:bg-[#E8EDF9] disabled:cursor-not-allowed disabled:opacity-45 sm:px-3.5"
+                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-paper px-3 text-caption font-semibold text-ink ring-1 ring-slate-900/10 transition-colors hover:bg-primary-soft disabled:cursor-not-allowed disabled:opacity-45 sm:px-3.5"
                     >
                       <Download className="h-4 w-4" strokeWidth={1.75} />
                       <span className="hidden sm:inline">
@@ -1088,15 +1088,15 @@ export default function RecordsPanel({
                   </>
                 )}
 
-                <div className="hidden items-center rounded-full bg-[#FAFAF9] p-1 ring-1 ring-slate-900/10 min-[900px]:inline-flex">
+                <div className="hidden items-center rounded-full bg-paper p-1 ring-1 ring-slate-900/10 min-[900px]:inline-flex">
                   <button
                     type="button"
                     aria-pressed={viewMode === "cards"}
                     onClick={() => setViewMode("cards")}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-caption font-semibold ${
                       viewMode === "cards"
-                        ? "bg-[#1F3A8A] text-white"
-                        : "text-[#475569]"
+                        ? "bg-primary text-white"
+                        : "text-muted"
                     }`}
                   >
                     <LayoutGrid className="h-3.5 w-3.5" />
@@ -1106,10 +1106,10 @@ export default function RecordsPanel({
                     type="button"
                     aria-pressed={viewMode === "table"}
                     onClick={() => setViewMode("table")}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-caption font-semibold ${
                       viewMode === "table"
-                        ? "bg-[#1F3A8A] text-white"
-                        : "text-[#475569]"
+                        ? "bg-primary text-white"
+                        : "text-muted"
                     }`}
                   >
                     <Table2 className="h-3.5 w-3.5" />
@@ -1123,7 +1123,7 @@ export default function RecordsPanel({
               <div
                 role="region"
                 aria-label={t("records.csvConfirmTitle")}
-                className="rounded-xl bg-[#FFFBEB] p-3.5 text-[13px] text-[#92400E] ring-1 ring-amber-900/15"
+                className="rounded-xl bg-warning-soft p-3.5 text-caption text-warning ring-1 ring-amber-900/15"
               >
                 <p className="font-semibold">{t("records.csvConfirmTitle")}</p>
                 <p className="mt-1">{t("records.csvConfirmBody")}</p>
@@ -1134,14 +1134,14 @@ export default function RecordsPanel({
                       setShowCsvConfirm(false);
                       handleDownloadCsv();
                     }}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#1F3A8A] px-3.5 text-[12px] font-semibold text-white hover:bg-[#172D6B]"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-3.5 text-caption font-semibold text-white hover:bg-primary-hover"
                   >
                     {t("records.csvConfirmBtn")}
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowCsvConfirm(false)}
-                    className="inline-flex min-h-[36px] items-center rounded-full bg-white px-3.5 text-[12px] font-semibold text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB]"
+                    className="inline-flex min-h-[44px] items-center rounded-full bg-white px-3.5 text-caption font-semibold text-muted ring-1 ring-slate-900/10 hover:bg-sidebar"
                   >
                     {t("nav.cancel")}
                   </button>
@@ -1150,7 +1150,7 @@ export default function RecordsPanel({
             )}
 
             {listenNotice && (
-              <p className="text-[13px] font-medium text-[#92400E]">
+              <p className="text-caption font-medium text-warning">
                 {listenNotice}
               </p>
             )}
@@ -1167,7 +1167,7 @@ export default function RecordsPanel({
                     }}
                     placeholder={copy.filterSearchPlaceholder}
                     aria-label={copy.filterSearchPlaceholder}
-                    className="min-h-[44px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] placeholder:text-[#6B6860] focus:border-[#1F3A8A] focus:bg-white focus-visible:outline-none min-[640px]:col-span-2 min-[1100px]:col-span-4"
+                    className="min-h-[44px] w-full min-w-0 rounded-xl border border-field bg-paper px-3 text-body-sm text-ink placeholder:text-subtle focus:border-primary focus:bg-white focus-visible:outline-none min-[640px]:col-span-2 min-[1100px]:col-span-4"
                   />
 
                   <Select
@@ -1182,7 +1182,7 @@ export default function RecordsPanel({
                       setFilterYear(nextVal);
                       setClientPage(1);
                     }}
-                    triggerClassName="min-h-[44px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white"
+                    triggerClassName="min-h-[44px] w-full min-w-0 rounded-xl border border-line bg-paper px-3 text-body-sm text-ink hover:bg-white"
                   />
 
                   <Select
@@ -1200,7 +1200,7 @@ export default function RecordsPanel({
                       setFilterCourtLevel(nextVal);
                       setClientPage(1);
                     }}
-                    triggerClassName="min-h-[44px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white"
+                    triggerClassName="min-h-[44px] w-full min-w-0 rounded-xl border border-line bg-paper px-3 text-body-sm text-ink hover:bg-white"
                   />
 
                   <Select
@@ -1216,7 +1216,7 @@ export default function RecordsPanel({
                         nextVal as "newest" | "oldest" | "nextHearing"
                       )
                     }
-                    triggerClassName="min-h-[44px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white"
+                    triggerClassName="min-h-[44px] w-full min-w-0 rounded-xl border border-line bg-paper px-3 text-body-sm text-ink hover:bg-white"
                   />
 
                   <Combobox
@@ -1235,7 +1235,7 @@ export default function RecordsPanel({
                       setFilterCaseType(nextVal);
                       setClientPage(1);
                     }}
-                    triggerClassName="min-h-[44px] w-full min-w-0 rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white"
+                    triggerClassName="min-h-[44px] w-full min-w-0 rounded-xl border border-line bg-paper px-3 text-body-sm text-ink hover:bg-white"
                   />
                 </div>
               )}
@@ -1243,7 +1243,7 @@ export default function RecordsPanel({
               {detailError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl bg-[#FDECEA] p-3 text-[13px] text-[#B42318]"
+                  className="flex items-start gap-2 rounded-xl bg-danger-soft p-3 text-caption text-danger"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{detailError}</span>
@@ -1251,14 +1251,14 @@ export default function RecordsPanel({
               )}
 
               {pagedResults.length === 0 ? (
-                <div className="rounded-xl bg-[#FAFAF9] p-4 text-[14px] leading-relaxed text-[#475569] ring-1 ring-slate-900/[0.05]">
+                <div className="rounded-xl bg-paper p-4 text-body-sm leading-relaxed text-muted ring-1 ring-slate-900/[0.05]">
                   {copy.noMatchesMsg}
                 </div>
               ) : (
                 <>
                   {viewMode === "table" && (
-                    <div className="hidden overflow-x-clip rounded-xl border border-[#E7E4DD] min-[900px]:block">
-                      <table className="w-full table-fixed divide-y divide-slate-200 text-left text-[13px]">
+                    <div className="hidden overflow-x-clip rounded-xl border border-line min-[900px]:block">
+                      <table className="w-full table-fixed divide-y divide-slate-200 text-left text-caption">
                         <colgroup>
                           <col style={{ width: "16%" }} />
                           <col style={{ width: "20%" }} />
@@ -1268,7 +1268,7 @@ export default function RecordsPanel({
                           <col style={{ width: "11%" }} />
                           <col style={{ width: "15%" }} />
                         </colgroup>
-                        <thead className="sticky top-0 z-10 bg-[#FAFAF9] text-[#0F172A]">
+                        <thead className="sticky top-0 z-10 bg-paper text-ink">
                           <tr>
                             <th scope="col" className="px-3 py-3 font-semibold whitespace-nowrap">
                               {t("results.tableHeaders.caseCol")}
@@ -1293,7 +1293,7 @@ export default function RecordsPanel({
                             </th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 bg-white text-[#475569]">
+                        <tbody className="divide-y divide-slate-100 bg-white text-muted">
                           {pagedResults.map((card) => {
                             const parties = formatPartiesSummary(
                               card.petitioners,
@@ -1323,14 +1323,14 @@ export default function RecordsPanel({
                                     handleOpenCase(card, "details");
                                   }
                                 }}
-                                className={`cursor-pointer align-top transition-colors hover:bg-[#F3F1EB]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1F3A8A] ${
+                                className={`cursor-pointer align-top transition-colors hover:bg-sidebar/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${
                                   selectedCnr === card.cnr
-                                    ? "bg-[#E8EDF9]/40"
+                                    ? "bg-primary-soft/40"
                                     : ""
                                 }`}
                               >
                                 <td
-                                  className={`min-w-0 px-3 py-3 text-[12px] font-medium text-[#0F172A] tabular-nums whitespace-nowrap ${sensitiveClass}`}
+                                  className={`min-w-0 px-3 py-3 text-caption font-medium text-ink tabular-nums whitespace-nowrap ${sensitiveClass}`}
                                   title={hideNames ? undefined : card.cnr}
                                 >
                                   <span className="block truncate">{card.cnr}</span>
@@ -1338,12 +1338,12 @@ export default function RecordsPanel({
 
                                 <td className="min-w-0 px-3 py-3 [overflow-wrap:anywhere]">
                                   {parties.isEmpty ? (
-                                    <span className="text-[#6B6860]">
+                                    <span className="text-subtle">
                                       {t("results.partiesNotListed")}
                                     </span>
                                   ) : consentType === "other" ? (
                                     <div className={sensitiveClass}>
-                                      <span className="line-clamp-2 font-medium text-[#0F172A]">
+                                      <span className="line-clamp-2 font-medium text-ink">
                                         {card.matchedAs === "respondent"
                                           ? parties.firstRespondent
                                           : parties.firstPetitioner}
@@ -1352,11 +1352,11 @@ export default function RecordsPanel({
                                   ) : (
                                     <div className="space-y-1">
                                       <div className={sensitiveClass}>
-                                        <span className="line-clamp-2 font-medium text-[#0F172A]">
+                                        <span className="line-clamp-2 font-medium text-ink">
                                           {parties.firstPetitioner}
                                         </span>
                                         {parties.extraPetitioners > 0 && (
-                                          <span className="mt-0.5 inline-block rounded-full bg-[#E8EDF9] px-1.5 py-0.5 text-[10px] font-semibold text-[#1F3A8A]">
+                                          <span className="mt-0.5 inline-block rounded-full bg-primary-soft px-1.5 py-0.5 text-caption font-semibold text-primary">
                                             {t("results.moreCount", {
                                               count: formatNumberLocalized(
                                                 parties.extraPetitioners,
@@ -1365,14 +1365,14 @@ export default function RecordsPanel({
                                             })}
                                           </span>
                                         )}
-                                        <span className="mx-1 text-[11px] text-[#6B6860]">
+                                        <span className="mx-1 text-caption text-subtle">
                                           vs
                                         </span>
-                                        <span className="line-clamp-2 font-medium text-[#0F172A]">
+                                        <span className="line-clamp-2 font-medium text-ink">
                                           {parties.firstRespondent}
                                         </span>
                                         {parties.extraRespondents > 0 && (
-                                          <span className="mt-0.5 inline-block rounded-full bg-[#E8EDF9] px-1.5 py-0.5 text-[10px] font-semibold text-[#1F3A8A]">
+                                          <span className="mt-0.5 inline-block rounded-full bg-primary-soft px-1.5 py-0.5 text-caption font-semibold text-primary">
                                             {t("results.moreCount", {
                                               count: formatNumberLocalized(
                                                 parties.extraRespondents,
@@ -1393,7 +1393,7 @@ export default function RecordsPanel({
                                               prev === card.cnr ? null : card.cnr
                                             );
                                           }}
-                                          className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#1F3A8A] hover:underline"
+                                          className="inline-flex items-center gap-0.5 text-caption font-semibold text-primary hover:underline"
                                         >
                                           {isExpanded ? (
                                             <>
@@ -1412,9 +1412,9 @@ export default function RecordsPanel({
                                       {isExpanded && (
                                         <div
                                           onClick={(e) => e.stopPropagation()}
-                                          className={`max-h-[160px] overflow-y-auto rounded-lg bg-[#FAFAF9] p-2 text-[11px] ring-1 ring-slate-900/10 ${sensitiveClass}`}
+                                          className={`max-h-[160px] overflow-y-auto rounded-lg bg-paper p-2 text-caption ring-1 ring-slate-900/10 ${sensitiveClass}`}
                                         >
-                                          <p className="font-semibold text-[#0F172A]">
+                                          <p className="font-semibold text-ink">
                                             {t("results.petitionersCount", {
                                               count: formatNumberLocalized(
                                                 card.petitioners.length,
@@ -1427,7 +1427,7 @@ export default function RecordsPanel({
                                               <li key={idx}>{p}</li>
                                             ))}
                                           </ul>
-                                          <p className="mt-1 font-semibold text-[#0F172A]">
+                                          <p className="mt-1 font-semibold text-ink">
                                             {t("results.respondentsCount", {
                                               count: formatNumberLocalized(
                                                 card.respondents.length,
@@ -1472,7 +1472,7 @@ export default function RecordsPanel({
                                   <StatusBadge status={card.status} t={t} />
                                 </td>
 
-                                <td className="min-w-0 px-3 py-3 tabular-nums text-[12px]">
+                                <td className="min-w-0 px-3 py-3 tabular-nums text-caption">
                                   {card.filingDate
                                     ? formatHumanDate(
                                         card.filingDate,
@@ -1482,7 +1482,7 @@ export default function RecordsPanel({
                                     : "—"}
                                 </td>
 
-                                <td className="min-w-0 px-3 py-3 tabular-nums text-[12px]">
+                                <td className="min-w-0 px-3 py-3 tabular-nums text-caption">
                                   {card.status === "Disposed" &&
                                   card.decisionDate ? (
                                     formatHumanDate(
@@ -1494,7 +1494,7 @@ export default function RecordsPanel({
                                     isStale ? (
                                       <span
                                         title={t("results.dateHasPassed")}
-                                        className="text-[#92400E]"
+                                        className="text-warning"
                                       >
                                         {t("results.lastListedLabel")}:{" "}
                                         {formatHumanDate(
@@ -1551,14 +1551,14 @@ export default function RecordsPanel({
                           key={card.cnr}
                           className={`rounded-xl p-4 transition-colors ${
                             isSelected
-                              ? "bg-[#E8EDF9]/40 ring-2 ring-[#1F3A8A]"
-                              : "bg-[#FAFAF9] ring-1 ring-slate-900/[0.06]"
+                              ? "bg-primary-soft/40 ring-2 ring-primary"
+                              : "bg-paper ring-1 ring-slate-900/[0.06]"
                           }`}
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="min-w-0 flex-1">
                               <h4
-                                className={`line-clamp-2 text-[16px] font-semibold text-[#0F172A] [overflow-wrap:anywhere] ${sensitiveClass}`}
+                                className={`line-clamp-2 text-body font-semibold text-ink [overflow-wrap:anywhere] ${sensitiveClass}`}
                               >
                                 {parties.isEmpty
                                   ? t("results.partiesNotListed")
@@ -1570,7 +1570,7 @@ export default function RecordsPanel({
                               </h4>
                               {consentType !== "other" && extraPartiesCount > 0 && (
                                 <span
-                                  className={`mt-1 inline-block rounded-full bg-[#E8EDF9] px-2 py-0.5 text-[11px] font-semibold text-[#1F3A8A] ${sensitiveClass}`}
+                                  className={`mt-1 inline-block rounded-full bg-primary-soft px-2 py-0.5 text-caption font-semibold text-primary ${sensitiveClass}`}
                                 >
                                   {t("results.morePartiesCount", {
                                     count: formatNumberLocalized(
@@ -1580,7 +1580,7 @@ export default function RecordsPanel({
                                   })}
                                 </span>
                               )}
-                              <p className="mt-0.5 text-[14px] text-[#475569]">
+                              <p className="mt-0.5 text-body-sm text-muted">
                                 {card.courtName} ·{" "}
                                 <span
                                   title={
@@ -1591,7 +1591,7 @@ export default function RecordsPanel({
                                 </span>
                               </p>
                               {glossary && (
-                                <p className="mt-1 flex items-start gap-1 text-[12px] text-[#1F3A8A]">
+                                <p className="mt-1 flex items-start gap-1 text-caption text-primary">
                                   <Info
                                     className="mt-0.5 h-3.5 w-3.5 shrink-0"
                                     aria-hidden="true"
@@ -1603,9 +1603,9 @@ export default function RecordsPanel({
                             <StatusBadge status={card.status} t={t} />
                           </div>
 
-                          <div className="mt-3 grid grid-cols-1 gap-1.5 text-[13px] text-[#475569] sm:grid-cols-2">
+                          <div className="mt-3 grid grid-cols-1 gap-1.5 text-caption text-muted sm:grid-cols-2">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-semibold text-[#0F172A]">
+                              <span className="font-semibold text-ink">
                                 {t("results.cnrLabel")}:
                               </span>{" "}
                               <span className={`tabular-nums ${sensitiveClass}`}>
@@ -1616,7 +1616,7 @@ export default function RecordsPanel({
                                 disabled={hideNames}
                                 onClick={() => void handleCopyCnr(card.cnr)}
                                 aria-label={t("a11y.copyCnr")}
-                                className="inline-flex h-7 items-center gap-1 rounded-full bg-white px-2 text-[11px] font-semibold text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] disabled:opacity-40"
+                                className="inline-flex h-7 items-center gap-1 rounded-full bg-white px-2 text-caption font-semibold text-muted ring-1 ring-slate-900/10 hover:bg-primary-soft hover:text-primary disabled:opacity-40"
                               >
                                 <Copy className="h-3 w-3" />
                                 <span>{t("chat.copy")}</span>
@@ -1625,7 +1625,7 @@ export default function RecordsPanel({
 
                             {card.filingDate && (
                               <div>
-                                <span className="font-semibold text-[#0F172A]">
+                                <span className="font-semibold text-ink">
                                   {copy.filingDateLabel}:
                                 </span>{" "}
                                 <span className="tabular-nums">
@@ -1640,7 +1640,7 @@ export default function RecordsPanel({
 
                             {(card.nextHearingDate || card.decisionDate) && (
                               <div>
-                                <span className="font-semibold text-[#0F172A]">
+                                <span className="font-semibold text-ink">
                                   {card.status === "Disposed" &&
                                   card.decisionDate
                                     ? t("results.decisionDateLabel")
@@ -1664,7 +1664,7 @@ export default function RecordsPanel({
                                       )}
                                 </span>
                                 {isStale && (
-                                  <span className="ml-1.5 text-[12px] text-[#92400E]">
+                                  <span className="ml-1.5 text-caption text-warning">
                                     {t("results.dateHasPassed")}
                                   </span>
                                 )}
@@ -1673,7 +1673,7 @@ export default function RecordsPanel({
 
                             {card.matchedAs && (
                               <div>
-                                <span className="font-semibold text-[#1F3A8A]">
+                                <span className="font-semibold text-primary">
                                   {card.matchedAs === "petitioner"
                                     ? copy.matchedAsPetitioner
                                     : copy.matchedAsRespondent}
@@ -1683,8 +1683,8 @@ export default function RecordsPanel({
                           </div>
 
                           {card.actsAndSections && (
-                            <p className="mt-2 text-[13px] text-[#475569]">
-                              <span className="font-semibold text-[#0F172A]">
+                            <p className="mt-2 text-caption text-muted">
+                              <span className="font-semibold text-ink">
                                 {copy.actsLabel}:
                               </span>{" "}
                               {card.actsAndSections}
@@ -1695,7 +1695,7 @@ export default function RecordsPanel({
                             <button
                               type="button"
                               onClick={() => handleOpenCase(card, "details")}
-                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#E8EDF9] px-4 text-[13px] font-semibold text-[#1F3A8A] hover:bg-[#DCE4F7]"
+                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary-soft px-4 text-caption font-semibold text-primary hover:bg-primary-soft-hover"
                             >
                               <FileSearch
                                 className="h-4 w-4"
@@ -1706,7 +1706,7 @@ export default function RecordsPanel({
                             <button
                               type="button"
                               onClick={() => handleOpenCase(card, "explain")}
-                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#1F3A8A] px-4 text-[13px] font-semibold text-white hover:bg-[#172D6B]"
+                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-4 text-caption font-semibold text-white hover:bg-primary-hover"
                             >
                               <MessageSquare
                                 className="h-4 w-4"
@@ -1724,11 +1724,11 @@ export default function RecordsPanel({
 
               {/* Rows per page + Client-side Pagination */}
               {filteredAndSorted.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-                  <div className="flex items-center gap-2 text-[13px] text-[#475569]">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+                  <div className="flex items-center gap-2 text-caption text-muted">
                     <label
                       htmlFor="records-rows-per-page"
-                      className="font-medium text-[#0F172A]"
+                      className="font-medium text-ink"
                     >
                       {t("results.rowsPerPage")}
                     </label>
@@ -1756,11 +1756,11 @@ export default function RecordsPanel({
                           block: "start",
                         });
                       }}
-                      triggerClassName="min-h-[44px] rounded-[8px] border border-[#E7E4DD] bg-[#FAFAF9] px-2.5 text-[13px] font-medium text-[#0F172A] hover:bg-white"
+                      triggerClassName="min-h-[44px] rounded-lg border border-line bg-paper px-2.5 text-caption font-medium text-ink hover:bg-white"
                     />
                   </div>
 
-                  <div className="text-[13px] font-medium text-[#475569] tabular-nums">
+                  <div className="text-caption font-medium text-muted tabular-nums">
                     {paginationRangeText} ·{" "}
                     {t("results.pageOf", {
                       page: formatNumberLocalized(safeClientPage, uiLanguage),
@@ -1777,7 +1777,7 @@ export default function RecordsPanel({
                       disabled={safeClientPage <= 1}
                       onClick={() => setClientPage(1)}
                       aria-label={t("a11y.firstPage")}
-                      className="hidden min-h-[44px] items-center gap-1 rounded-full bg-[#FAFAF9] px-3 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-40 sm:inline-flex"
+                      className="hidden min-h-[44px] items-center gap-1 rounded-full bg-paper px-3 text-caption font-semibold text-ink ring-1 ring-slate-900/10 hover:bg-primary-soft disabled:opacity-40 sm:inline-flex"
                     >
                       <ChevronsLeft className="h-4 w-4" />
                       <span>{t("results.firstBtn")}</span>
@@ -1787,7 +1787,7 @@ export default function RecordsPanel({
                       type="button"
                       disabled={safeClientPage <= 1}
                       onClick={() => setClientPage((p) => Math.max(1, p - 1))}
-                      className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-40"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-paper px-3.5 text-caption font-semibold text-ink ring-1 ring-slate-900/10 hover:bg-primary-soft disabled:opacity-40"
                     >
                       <ChevronLeft className="h-4 w-4" />
                       <span>{t("results.prevBtn")}</span>
@@ -1799,7 +1799,7 @@ export default function RecordsPanel({
                       onClick={() =>
                         setClientPage((p) => Math.min(totalClientPages, p + 1))
                       }
-                      className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-40"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-paper px-3.5 text-caption font-semibold text-ink ring-1 ring-slate-900/10 hover:bg-primary-soft disabled:opacity-40"
                     >
                       <span>{t("results.nextBtn")}</span>
                       <ChevronRight className="h-4 w-4" />
@@ -1810,7 +1810,7 @@ export default function RecordsPanel({
                       disabled={safeClientPage >= totalClientPages}
                       onClick={() => setClientPage(totalClientPages)}
                       aria-label={t("a11y.lastPage")}
-                      className="hidden min-h-[44px] items-center gap-1 rounded-full bg-[#FAFAF9] px-3 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-40 sm:inline-flex"
+                      className="hidden min-h-[44px] items-center gap-1 rounded-full bg-paper px-3 text-caption font-semibold text-ink ring-1 ring-slate-900/10 hover:bg-primary-soft disabled:opacity-40 sm:inline-flex"
                     >
                       <span>{t("results.lastBtn")}</span>
                       <ChevronsRight className="h-4 w-4" />
@@ -1819,10 +1819,10 @@ export default function RecordsPanel({
                 </div>
               )}
 
-              <p className="text-[12px] text-[#475569]">
+              <p className="text-caption text-muted">
                 {copy.singleCaveat} {copy.dataFromNote}
               </p>
-              <p className="rounded-xl bg-[#FEF3C7]/60 px-4 py-3 text-[13px] font-medium text-[#92400E]">
+              <p className="rounded-xl bg-warning-line/60 px-4 py-3 text-caption font-medium text-warning">
                 {copy.noScreeningNotice}
               </p>
             </section>

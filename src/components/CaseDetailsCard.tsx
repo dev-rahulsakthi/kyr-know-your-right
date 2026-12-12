@@ -49,7 +49,7 @@ function StatusBadge({
   const upper = status.toUpperCase();
   if (upper.includes("PENDING")) {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#FEF3C7] px-3 py-1 text-[12px] font-semibold text-[#92400E]">
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warning-line px-3 py-1 text-caption font-semibold text-warning">
         <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{t("results.statusPending")}</span>
       </span>
@@ -57,14 +57,14 @@ function StatusBadge({
   }
   if (upper.includes("DISPOSED") || upper.includes("DECIDED")) {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#DCFCE7] px-3 py-1 text-[12px] font-semibold text-[#166534]">
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-success-soft px-3 py-1 text-caption font-semibold text-success">
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{t("results.statusDecided")}</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-slate-200 px-3 py-1 text-[12px] font-semibold text-[#0F172A]">
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-line px-3 py-1 text-caption font-semibold text-ink">
       <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{t("results.statusUnknown")}</span>
     </span>
@@ -80,16 +80,16 @@ export function CaseDetailsCardSkeleton() {
       className="w-full animate-pulse rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgb(0,0,0,0.04)] ring-1 ring-slate-900/[0.08]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="h-5 w-40 rounded-md bg-slate-200" />
-        <div className="h-6 w-20 rounded-full bg-slate-200" />
+        <div className="h-5 w-40 rounded-lg bg-line" />
+        <div className="h-6 w-20 rounded-full bg-line" />
       </div>
-      <div className="mt-3 h-6 w-3/4 rounded-md bg-slate-200" />
-      <div className="mt-2 h-4 w-48 rounded-md bg-slate-100" />
+      <div className="mt-3 h-6 w-3/4 rounded-lg bg-line" />
+      <div className="mt-2 h-4 w-48 rounded-lg bg-sunken" />
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="h-14 rounded-xl bg-slate-100" />
-        <div className="h-14 rounded-xl bg-slate-100" />
-        <div className="h-14 rounded-xl bg-slate-100" />
-        <div className="h-14 rounded-xl bg-slate-100" />
+        <div className="h-14 rounded-xl bg-sunken" />
+        <div className="h-14 rounded-xl bg-sunken" />
+        <div className="h-14 rounded-xl bg-sunken" />
+        <div className="h-14 rounded-xl bg-sunken" />
       </div>
     </div>
   );
@@ -257,16 +257,16 @@ export default function CaseDetailsCard({
           type="button"
           onClick={onToggleCollapse}
           aria-expanded="false"
-          className="flex w-full items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-left shadow-[0_4px_16px_rgb(0,0,0,0.06)] ring-1 ring-slate-900/[0.08] transition-colors hover:bg-[#FAFAF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+          className="flex w-full items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-left shadow-[0_4px_16px_rgb(0,0,0,0.06)] ring-1 ring-slate-900/[0.08] transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <span className="truncate text-[14px] font-semibold text-[#0F172A]">
+            <span className="truncate text-body-sm font-semibold text-ink">
               {safeCaseType}
             </span>
             <StatusBadge status={caseRecord.status} t={t} />
-            <span className="text-[13px] text-[#475569]">{summaryDateText}</span>
+            <span className="text-caption text-muted">{summaryDateText}</span>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-[#1F3A8A]">
+          <span className="inline-flex shrink-0 items-center gap-1 text-caption font-semibold text-primary">
             <span>{t("caseCard.expand")}</span>
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
           </span>
@@ -303,25 +303,25 @@ export default function CaseDetailsCard({
       className="w-full rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgb(0,0,0,0.04)] ring-1 ring-slate-900/[0.08] sm:p-6"
     >
       {/* 1. Header row */}
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span
               title={
                 hideNames ? undefined : caseRecord.case_type_raw || undefined
               }
-              className="text-[13px] font-semibold text-[#1F3A8A]"
+              className="text-caption font-semibold text-primary"
             >
               {safeCaseType}
             </span>
             {caseRecord.category && (
-              <span className="rounded-full bg-[#F3F1EB] px-2.5 py-0.5 text-[12px] font-medium text-[#475569]">
+              <span className="rounded-full bg-sidebar px-2.5 py-0.5 text-caption font-medium text-muted">
                 {caseRecord.category}
               </span>
             )}
             <StatusBadge status={caseRecord.status} t={t} />
           </div>
-          <p lang="en" className="text-[14px] text-[#475569]">
+          <p lang="en" className="text-body-sm text-muted">
             {caseRecord.court}
           </p>
         </div>
@@ -331,7 +331,7 @@ export default function CaseDetailsCard({
             type="button"
             onClick={onToggleCollapse}
             aria-expanded="true"
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full bg-[#FAFAF9] px-3 text-[12px] font-semibold text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full bg-paper px-3 text-caption font-semibold text-muted ring-1 ring-slate-900/10 hover:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <span>{t("caseCard.collapse")}</span>
             <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -343,17 +343,17 @@ export default function CaseDetailsCard({
       <div className="mt-3 space-y-1.5">
         <h2
           lang="en"
-          className={`text-[18px] font-bold leading-snug text-[#0F172A] ${
+          className={`text-body-lg font-bold leading-snug text-ink ${
             hideNames ? "select-none blur-sm" : ""
           }`}
         >
           {titleText}
         </h2>
         {glossary && (
-          <p className="text-[13px] text-[#475569]">{glossary}</p>
+          <p className="text-caption text-muted">{glossary}</p>
         )}
-        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[13px] text-[#475569]">
-          <span className="font-medium text-[#0F172A]">
+        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-caption text-muted">
+          <span className="font-medium text-ink">
             {t("results.cnrLabel")}:{" "}
             <span className={hideNames ? "select-none blur-sm" : "tabular-nums"}>
               {caseRecord.cnr}
@@ -364,7 +364,7 @@ export default function CaseDetailsCard({
             disabled={hideNames}
             onClick={() => void handleCopyCnr()}
             aria-label={t("a11y.copyCnr")}
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-[#FAFAF9] px-2.5 text-[12px] font-semibold text-[#1F3A8A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-50"
+            className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-paper px-2.5 text-caption font-semibold text-primary ring-1 ring-slate-900/10 hover:bg-primary-soft disabled:opacity-50"
           >
             {copiedCnr ? (
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -374,7 +374,7 @@ export default function CaseDetailsCard({
             <span>{copiedCnr ? t("toasts.copied") : t("chat.copy")}</span>
           </button>
           {caseRecord.date_modified && (
-            <span className="text-[12px] text-[#6B6860]">
+            <span className="text-caption text-subtle">
               {t("caseCard.lastUpdated", {
                 date: formatHumanDate(caseRecord.date_modified, uiLanguage),
               })}
@@ -385,11 +385,11 @@ export default function CaseDetailsCard({
 
       {/* 3. Key facts grid */}
       <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-xl bg-[#FAFAF9] p-3 ring-1 ring-slate-900/[0.05]">
-          <p className="text-[12px] font-medium text-[#6B6860]">
+        <div className="rounded-xl bg-paper p-3 ring-1 ring-slate-900/[0.05]">
+          <p className="text-caption font-medium text-subtle">
             {t("caseCard.filed")}
           </p>
-          <p className="mt-0.5 text-[14px] font-semibold text-[#0F172A]">
+          <p className="mt-0.5 text-body-sm font-semibold text-ink">
             {caseRecord.filing_date
               ? formatHumanDate(caseRecord.filing_date, uiLanguage)
               : t("caseCard.notAvailable")}
@@ -397,11 +397,11 @@ export default function CaseDetailsCard({
           </p>
         </div>
 
-        <div className="rounded-xl bg-[#FAFAF9] p-3 ring-1 ring-slate-900/[0.05]">
-          <p className="text-[12px] font-medium text-[#6B6860]">
+        <div className="rounded-xl bg-paper p-3 ring-1 ring-slate-900/[0.05]">
+          <p className="text-caption font-medium text-subtle">
             {t("caseCard.registrationNumberAndDate")}
           </p>
-          <p className="mt-0.5 text-[14px] font-semibold text-[#0F172A]">
+          <p className="mt-0.5 text-body-sm font-semibold text-ink">
             {caseRecord.registration_number || t("caseCard.notAvailable")}
             {caseRecord.registration_date
               ? ` · ${formatHumanDate(caseRecord.registration_date, uiLanguage)}`
@@ -409,17 +409,17 @@ export default function CaseDetailsCard({
           </p>
         </div>
 
-        <div className="rounded-xl bg-[#FAFAF9] p-3 ring-1 ring-slate-900/[0.05]">
-          <p className="text-[12px] font-medium text-[#6B6860]">
+        <div className="rounded-xl bg-paper p-3 ring-1 ring-slate-900/[0.05]">
+          <p className="text-caption font-medium text-subtle">
             {t("caseCard.stageOrPurpose")}
           </p>
-          <p className="mt-0.5 text-[14px] font-semibold text-[#0F172A]">
+          <p className="mt-0.5 text-body-sm font-semibold text-ink">
             {caseRecord.stage || t("caseCard.notSpecified")}
           </p>
         </div>
 
-        <div className="rounded-xl bg-[#FAFAF9] p-3 ring-1 ring-slate-900/[0.05]">
-          <p className="text-[12px] font-medium text-[#6B6860]">
+        <div className="rounded-xl bg-paper p-3 ring-1 ring-slate-900/[0.05]">
+          <p className="text-caption font-medium text-subtle">
             {caseRecord.is_disposed
               ? t("caseCard.decidedOn")
               : isStalePendingDate
@@ -427,7 +427,7 @@ export default function CaseDetailsCard({
               : t("caseCard.nextHearing")}
           </p>
           <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[14px] font-semibold text-[#0F172A]">
+            <p className="text-body-sm font-semibold text-ink">
               {caseRecord.is_disposed
                 ? caseRecord.raw_decision_date
                   ? formatHumanDate(caseRecord.raw_decision_date, uiLanguage)
@@ -443,7 +443,7 @@ export default function CaseDetailsCard({
                 type="button"
                 disabled={refreshing}
                 onClick={() => setConfirmRefresh(true)}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-white px-3 text-[12px] font-semibold text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25 hover:bg-[#E8EDF9]"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-white px-3 text-caption font-semibold text-primary ring-1 ring-primary/25 hover:bg-primary-soft"
               >
                 <RefreshCw className="h-3 w-3" aria-hidden="true" />
                 <span>{t("caseCard.refreshBtn")}</span>
@@ -451,18 +451,18 @@ export default function CaseDetailsCard({
             )}
           </div>
           {isStalePendingDate && (
-            <p className="mt-1 text-[12px] text-[#92400E]">
+            <p className="mt-1 text-caption text-warning">
               {t("caseCard.staleDateHint")}
             </p>
           )}
         </div>
 
         {durationDays !== null && (
-          <div className="rounded-xl bg-[#FAFAF9] p-3 ring-1 ring-slate-900/[0.05] sm:col-span-2">
-            <p className="text-[12px] font-medium text-[#6B6860]">
+          <div className="rounded-xl bg-paper p-3 ring-1 ring-slate-900/[0.05] sm:col-span-2">
+            <p className="text-caption font-medium text-subtle">
               {t("caseCard.caseDuration")}
             </p>
-            <p className="mt-0.5 text-[14px] font-semibold text-[#0F172A]">
+            <p className="mt-0.5 text-body-sm font-semibold text-ink">
               {tPlural("caseCard.durationDays", durationDays, {
                 count: formatNumberLocalized(durationDays, uiLanguage),
               })}
@@ -478,7 +478,7 @@ export default function CaseDetailsCard({
       {recentFiling && (
         <div
           role="status"
-          className="mt-3 flex items-start gap-2 rounded-xl bg-[#FFFBEB] p-3 text-[13px] text-[#92400E] ring-1 ring-amber-900/10"
+          className="mt-3 flex items-start gap-2 rounded-xl bg-warning-soft p-3 text-caption text-warning ring-1 ring-amber-900/10"
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{t("caseCard.recentFilingBanner")}</span>
@@ -490,20 +490,20 @@ export default function CaseDetailsCard({
         {hasPeople && (
           <details
             open
-            className="rounded-xl bg-[#FAFAF9] px-4 py-3 ring-1 ring-slate-900/[0.06]"
+            className="rounded-xl bg-paper px-4 py-3 ring-1 ring-slate-900/[0.06]"
           >
-            <summary className="cursor-pointer text-[14px] font-semibold text-[#0F172A]">
+            <summary className="cursor-pointer text-body-sm font-semibold text-ink">
               {t("caseCard.peopleHeading")}
             </summary>
             <div
               lang="en"
-              className={`mt-2 space-y-1.5 text-[13px] text-[#475569] ${
+              className={`mt-2 space-y-1.5 text-caption text-muted ${
                 hideNames ? "select-none blur-sm" : ""
               }`}
             >
               {caseRecord.petitioners.length > 0 && (
                 <p>
-                  <span className="font-semibold text-[#0F172A]">
+                  <span className="font-semibold text-ink">
                     {t("caseCard.petitionersLabel")}
                   </span>{" "}
                   {caseRecord.petitioners.join(", ")}
@@ -511,7 +511,7 @@ export default function CaseDetailsCard({
               )}
               {caseRecord.respondents.length > 0 && (
                 <p>
-                  <span className="font-semibold text-[#0F172A]">
+                  <span className="font-semibold text-ink">
                     {t("caseCard.respondentsLabel")}
                   </span>{" "}
                   {caseRecord.respondents.join(", ")}
@@ -520,7 +520,7 @@ export default function CaseDetailsCard({
               {caseRecord.petitioner_advocates &&
                 caseRecord.petitioner_advocates.length > 0 && (
                   <p>
-                    <span className="font-semibold text-[#0F172A]">
+                    <span className="font-semibold text-ink">
                       {t("caseCard.petitionerAdvocatesLabel")}
                     </span>{" "}
                     {caseRecord.petitioner_advocates.join(", ")}
@@ -529,7 +529,7 @@ export default function CaseDetailsCard({
               {caseRecord.respondent_advocates &&
                 caseRecord.respondent_advocates.length > 0 && (
                   <p>
-                    <span className="font-semibold text-[#0F172A]">
+                    <span className="font-semibold text-ink">
                       {t("caseCard.respondentAdvocatesLabel")}
                     </span>{" "}
                     {caseRecord.respondent_advocates.join(", ")}
@@ -537,7 +537,7 @@ export default function CaseDetailsCard({
                 )}
               {caseRecord.judges && caseRecord.judges.length > 0 && (
                 <p>
-                  <span className="font-semibold text-[#0F172A]">
+                  <span className="font-semibold text-ink">
                     {t("caseCard.judgesLabel")}
                   </span>{" "}
                   {caseRecord.judges.join(", ")}
@@ -548,14 +548,14 @@ export default function CaseDetailsCard({
         )}
 
         {caseRecord.fir_details && (
-          <details className="rounded-xl bg-[#FAFAF9] px-4 py-3 ring-1 ring-slate-900/[0.06]">
-            <summary className="cursor-pointer text-[14px] font-semibold text-[#0F172A]">
+          <details className="rounded-xl bg-paper px-4 py-3 ring-1 ring-slate-900/[0.06]">
+            <summary className="cursor-pointer text-body-sm font-semibold text-ink">
               {t("caseCard.firDetailsHeading")}
             </summary>
-            <div className="mt-2 space-y-1 text-[13px] text-[#475569]">
+            <div className="mt-2 space-y-1 text-caption text-muted">
               {caseRecord.fir_details.policeStation && (
                 <p>
-                  <span className="font-semibold text-[#0F172A]">
+                  <span className="font-semibold text-ink">
                     {t("caseCard.policeStationLabel")}
                   </span>{" "}
                   <span lang="en">{caseRecord.fir_details.policeStation}</span>
@@ -563,7 +563,7 @@ export default function CaseDetailsCard({
               )}
               {caseRecord.fir_details.firNumber && (
                 <p>
-                  <span className="font-semibold text-[#0F172A]">
+                  <span className="font-semibold text-ink">
                     {t("caseCard.firNumberLabel")}
                   </span>{" "}
                   {caseRecord.fir_details.firNumber}
@@ -571,7 +571,7 @@ export default function CaseDetailsCard({
               )}
               {caseRecord.fir_details.year && (
                 <p>
-                  <span className="font-semibold text-[#0F172A]">
+                  <span className="font-semibold text-ink">
                     {t("caseCard.yearLabel")}
                   </span>{" "}
                   {caseRecord.fir_details.year}
@@ -583,19 +583,19 @@ export default function CaseDetailsCard({
 
         <details
           open
-          className="rounded-xl bg-[#FAFAF9] px-4 py-3 ring-1 ring-slate-900/[0.06]"
+          className="rounded-xl bg-paper px-4 py-3 ring-1 ring-slate-900/[0.06]"
         >
-          <summary className="cursor-pointer text-[14px] font-semibold text-[#0F172A]">
+          <summary className="cursor-pointer text-body-sm font-semibold text-ink">
             {t("caseCard.sectionsCitedHeading")}
           </summary>
-          <div className="mt-2 space-y-2 text-[13px] text-[#475569]">
+          <div className="mt-2 space-y-2 text-caption text-muted">
             <p lang="en">
               {caseRecord.acts_and_sections || t("caseCard.noSectionsRecorded")}
             </p>
             {caseRecord.provision_details &&
               caseRecord.provision_details.length > 0 && (
                 <div className="space-y-2 pt-1">
-                  <p className="text-[12px] font-medium text-[#6B6860]">
+                  <p className="text-caption font-medium text-subtle">
                     {t("caseCard.indiaCodeSource")}
                   </p>
                   {caseRecord.provision_details.slice(0, 3).map((p, idx) => (
@@ -604,14 +604,14 @@ export default function CaseDetailsCard({
                       lang="en"
                       className="rounded-lg bg-white p-3 ring-1 ring-slate-900/[0.05]"
                     >
-                      <p className="font-semibold text-[#0F172A]">
+                      <p className="font-semibold text-ink">
                         {p.act} · {p.number}
                       </p>
-                      <p className="mt-1 whitespace-pre-line text-[12px] text-[#475569]">
+                      <p className="mt-1 whitespace-pre-line text-caption text-muted">
                         {p.text}
                       </p>
                       {p.note && (
-                        <p className="mt-1 text-[12px] italic text-[#6B6860]">
+                        <p className="mt-1 text-caption italic text-subtle">
                           {p.note}
                         </p>
                       )}
@@ -622,18 +622,18 @@ export default function CaseDetailsCard({
           </div>
         </details>
 
-        <details className="rounded-xl bg-[#FAFAF9] px-4 py-3 ring-1 ring-slate-900/[0.06]">
-          <summary className="cursor-pointer text-[14px] font-semibold text-[#0F172A]">
+        <details className="rounded-xl bg-paper px-4 py-3 ring-1 ring-slate-900/[0.06]">
+          <summary className="cursor-pointer text-body-sm font-semibold text-ink">
             {t("caseCard.ordersHeading")}
           </summary>
-          <div className="mt-2 space-y-2 text-[13px] text-[#475569]">
+          <div className="mt-2 space-y-2 text-caption text-muted">
             {caseRecord.orders && caseRecord.orders.length > 0 ? (
               caseRecord.orders.map((ord, idx) => (
                 <div
                   key={`${ord.date}-${idx}`}
                   className="rounded-lg bg-white p-2.5 ring-1 ring-slate-900/[0.05]"
                 >
-                  <p className="text-[12px] font-semibold text-[#0F172A]">
+                  <p className="text-caption font-semibold text-ink">
                     {ord.kind === "Judgment"
                       ? t("caseCard.judgmentOrder")
                       : t("caseCard.interimOrder")}{" "}
@@ -642,7 +642,7 @@ export default function CaseDetailsCard({
                       ? formatHumanDate(ord.date, uiLanguage)
                       : t("caseCard.notRecorded")}
                   </p>
-                  <p lang="en" className="mt-0.5 text-[13px] text-[#475569]">
+                  <p lang="en" className="mt-0.5 text-caption text-muted">
                     {ord.description}
                   </p>
                 </div>
@@ -655,12 +655,12 @@ export default function CaseDetailsCard({
 
         <details
           open
-          className="rounded-xl bg-[#FAFAF9] px-4 py-3 ring-1 ring-slate-900/[0.06]"
+          className="rounded-xl bg-paper px-4 py-3 ring-1 ring-slate-900/[0.06]"
         >
-          <summary className="cursor-pointer text-[14px] font-semibold text-[#0F172A]">
+          <summary className="cursor-pointer text-body-sm font-semibold text-ink">
             {t("caseCard.hearingHistoryHeading")}
           </summary>
-          <div className="mt-2 space-y-2 text-[13px] text-[#475569]">
+          <div className="mt-2 space-y-2 text-caption text-muted">
             {caseRecord.recent_hearings.length > 0 ? (
               [...caseRecord.recent_hearings]
                 .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
@@ -669,19 +669,19 @@ export default function CaseDetailsCard({
                     key={`${h.date}-${idx}`}
                     className="rounded-lg bg-white p-2.5 ring-1 ring-slate-900/[0.05]"
                   >
-                    <p className="text-[12px] font-semibold text-[#0F172A]">
+                    <p className="text-caption font-semibold text-ink">
                       {t("caseCard.hearingDateLabel")}{" "}
                       {h.date
                         ? formatHumanDate(h.date, uiLanguage)
                         : t("caseCard.notRecorded")}
                     </p>
-                    <p className="mt-0.5 text-[12px] text-[#475569]">
+                    <p className="mt-0.5 text-caption text-muted">
                       {t("caseCard.businessRecordedLabel")}{" "}
                       {h.business
                         ? formatHumanDate(h.business, uiLanguage)
                         : t("caseCard.notRecorded")}
                     </p>
-                    <p className="mt-0.5 text-[12px] text-[#475569]">
+                    <p className="mt-0.5 text-caption text-muted">
                       {t("caseCard.purposeLabel")}{" "}
                       <span lang="en">
                         {h.purpose || t("caseCard.notSpecified")}
@@ -696,14 +696,14 @@ export default function CaseDetailsCard({
         </details>
 
         {hasOtherSections && otherSections && (
-          <details className="rounded-xl bg-[#FAFAF9] px-4 py-3 ring-1 ring-slate-900/[0.06]">
-            <summary className="cursor-pointer text-[14px] font-semibold text-[#0F172A]">
+          <details className="rounded-xl bg-paper px-4 py-3 ring-1 ring-slate-900/[0.06]">
+            <summary className="cursor-pointer text-body-sm font-semibold text-ink">
               {t("caseCard.otherRecordsHeading")}
             </summary>
-            <div lang="en" className="mt-2 space-y-2 text-[12px] text-[#475569]">
+            <div lang="en" className="mt-2 space-y-2 text-caption text-muted">
               {otherSections.interlocutoryApplications.length > 0 && (
                 <div>
-                  <p className="font-semibold text-[#0F172A]">
+                  <p className="font-semibold text-ink">
                     {t("caseCard.applicationsLabel")}
                   </p>
                   <ul className="list-disc pl-4">
@@ -715,7 +715,7 @@ export default function CaseDetailsCard({
               )}
               {otherSections.notices.length > 0 && (
                 <div>
-                  <p className="font-semibold text-[#0F172A]">
+                  <p className="font-semibold text-ink">
                     {t("caseCard.noticesLabel")}
                   </p>
                   <ul className="list-disc pl-4">
@@ -727,7 +727,7 @@ export default function CaseDetailsCard({
               )}
               {otherSections.processes.length > 0 && (
                 <div>
-                  <p className="font-semibold text-[#0F172A]">
+                  <p className="font-semibold text-ink">
                     {t("caseCard.processesLabel")}
                   </p>
                   <ul className="list-disc pl-4">
@@ -740,7 +740,7 @@ export default function CaseDetailsCard({
               {(otherSections.linkCases.length > 0 ||
                 otherSections.taggedMatters.length > 0) && (
                 <div>
-                  <p className="font-semibold text-[#0F172A]">
+                  <p className="font-semibold text-ink">
                     {t("caseCard.linkedMattersLabel")}
                   </p>
                   <ul className="list-disc pl-4">
@@ -755,7 +755,7 @@ export default function CaseDetailsCard({
               )}
               {otherSections.earlierCourtDetails.length > 0 && (
                 <div>
-                  <p className="font-semibold text-[#0F172A]">
+                  <p className="font-semibold text-ink">
                     {t("caseCard.earlierCourtLabel")}
                   </p>
                   <ul className="list-disc pl-4">
@@ -767,7 +767,7 @@ export default function CaseDetailsCard({
               )}
               {otherSections.filedDocuments.length > 0 && (
                 <div>
-                  <p className="font-semibold text-[#0F172A]">
+                  <p className="font-semibold text-ink">
                     {t("caseCard.filedDocumentsLabel")}
                   </p>
                   <ul className="list-disc pl-4">
@@ -779,7 +779,7 @@ export default function CaseDetailsCard({
               )}
               {otherSections.caveatDetails.length > 0 && (
                 <div>
-                  <p className="font-semibold text-[#0F172A]">
+                  <p className="font-semibold text-ink">
                     {t("caseCard.caveatDetailsLabel")}
                   </p>
                   <ul className="list-disc pl-4">
@@ -800,7 +800,7 @@ export default function CaseDetailsCard({
           role="dialog"
           aria-modal="false"
           aria-label={t("a11y.confirmCourtRefresh")}
-          className="mt-4 rounded-xl bg-[#FFFBEB] p-3.5 text-[13px] text-[#92400E] ring-1 ring-amber-900/15"
+          className="mt-4 rounded-xl bg-warning-soft p-3.5 text-caption text-warning ring-1 ring-amber-900/15"
         >
           <p className="font-semibold">{t("caseCard.refreshConfirmTitle")}</p>
           <p className="mt-1">{t("caseCard.refreshConfirmBody")}</p>
@@ -808,14 +808,14 @@ export default function CaseDetailsCard({
             <button
               type="button"
               onClick={() => void handleRefreshCase()}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#1F3A8A] px-3.5 text-[12px] font-semibold text-white hover:bg-[#172D6B]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-3.5 text-caption font-semibold text-white hover:bg-primary-hover"
             >
               {t("caseCard.confirmRefreshBtn")}
             </button>
             <button
               type="button"
               onClick={() => setConfirmRefresh(false)}
-              className="inline-flex min-h-[36px] items-center rounded-full bg-white px-3.5 text-[12px] font-semibold text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB]"
+              className="inline-flex min-h-[44px] items-center rounded-full bg-white px-3.5 text-caption font-semibold text-muted ring-1 ring-slate-900/10 hover:bg-sidebar"
             >
               {t("nav.cancel")}
             </button>
@@ -824,23 +824,23 @@ export default function CaseDetailsCard({
       )}
 
       {refreshMsg && (
-        <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#F3F1EB] px-3 py-2 text-[12px] text-[#0F172A]">
+        <div className="mt-3 flex items-center gap-2 rounded-xl bg-sidebar px-3 py-2 text-caption text-ink">
           {refreshing ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1F3A8A]" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
           ) : (
-            <AlertCircle className="h-3.5 w-3.5 text-[#1F3A8A]" />
+            <AlertCircle className="h-3.5 w-3.5 text-primary" />
           )}
           <span>{refreshMsg}</span>
         </div>
       )}
 
       {/* 6. Footer buttons */}
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
         {onListenExplanation && (
           <button
             type="button"
             onClick={onListenExplanation}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-paper px-3.5 text-caption font-semibold text-ink ring-1 ring-slate-900/10 hover:bg-primary-soft hover:text-primary"
           >
             <Volume2 className="h-4 w-4" aria-hidden="true" />
             <span>{t("records.listenBtn")}</span>
@@ -851,10 +851,10 @@ export default function CaseDetailsCard({
           type="button"
           disabled={disableCopySummary}
           onClick={() => void handleCopySummary()}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-paper px-3.5 text-caption font-semibold text-ink ring-1 ring-slate-900/10 hover:bg-primary-soft hover:text-primary disabled:cursor-not-allowed disabled:opacity-45"
         >
           {copiedSummary ? (
-            <Check className="h-4 w-4 text-[#1F3A8A]" aria-hidden="true" />
+            <Check className="h-4 w-4 text-primary" aria-hidden="true" />
           ) : (
             <Copy className="h-4 w-4" aria-hidden="true" />
           )}
@@ -869,7 +869,7 @@ export default function CaseDetailsCard({
           type="button"
           disabled={refreshing}
           onClick={() => setConfirmRefresh(true)}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#1F3A8A] ring-1 ring-[#1F3A8A]/20 hover:bg-[#E8EDF9] disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-paper px-3.5 text-caption font-semibold text-primary ring-1 ring-primary/20 hover:bg-primary-soft disabled:opacity-50"
         >
           <RefreshCw
             className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}

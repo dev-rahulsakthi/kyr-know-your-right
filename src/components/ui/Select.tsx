@@ -236,7 +236,7 @@ export default function Select({
         lang={lang}
         onClick={() => (open ? closeMenu(false) : openMenu())}
         onKeyDown={handleKeyDown}
-        className={`inline-flex items-center justify-between gap-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${triggerClassName}`}
+        className={`inline-flex items-center justify-between gap-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${triggerClassName}`}
       >
         {icon && (
           <span className="shrink-0" aria-hidden="true">
@@ -248,7 +248,7 @@ export default function Select({
             <span className="font-semibold md:hidden">{compactLabel}</span>
             <span
               className={`hidden min-w-0 flex-1 truncate md:inline ${
-                isPlaceholder ? "text-[#6B6860]" : ""
+                isPlaceholder ? "text-subtle" : ""
               }`}
             >
               {displayLabel}
@@ -257,14 +257,14 @@ export default function Select({
         ) : (
           <span
             className={`min-w-0 flex-1 truncate ${
-              isPlaceholder ? "text-[#6B6860]" : ""
+              isPlaceholder ? "text-subtle" : ""
             }`}
           >
             {displayLabel}
           </span>
         )}
         <ChevronDown
-          className={`${chevronClassName} shrink-0 text-[#475569] transition-transform duration-150 ${
+          className={`${chevronClassName} shrink-0 text-muted transition-transform duration-150 ${
             open ? "rotate-180" : ""
           }`}
           strokeWidth={1.75}
@@ -273,7 +273,7 @@ export default function Select({
       </button>
 
       {disabled && disabledHint && (
-        <p className="mt-1 text-[12px] text-[#6B6860]">{disabledHint}</p>
+        <p className="mt-1 text-caption text-subtle">{disabledHint}</p>
       )}
 
       <ListboxPopover
@@ -285,20 +285,20 @@ export default function Select({
       >
         {loading ? (
           <div className="space-y-1.5 p-1" aria-busy="true">
-            <div className="h-9 animate-pulse rounded-[8px] bg-[#F3F1EB]" />
-            <div className="h-9 animate-pulse rounded-[8px] bg-[#F3F1EB]" />
-            <p className="px-2 py-1 text-[13px] text-[#475569]">
+            <div className="h-9 animate-pulse rounded-lg bg-sidebar" />
+            <div className="h-9 animate-pulse rounded-lg bg-sidebar" />
+            <p className="px-2 py-1 text-caption text-muted">
               {t("dropdown.loading")}
             </p>
           </div>
         ) : error ? (
-          <div className="space-y-2 p-2 text-[13px] text-[#B42318]">
+          <div className="space-y-2 p-2 text-caption text-danger">
             <p>{error}</p>
             {onRetry && (
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#FDECEA] px-3 text-[13px] font-semibold text-[#B42318]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-danger-soft px-3 text-caption font-semibold text-danger"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{retryLabel}</span>
@@ -306,7 +306,7 @@ export default function Select({
             )}
           </div>
         ) : options.length === 0 ? (
-          <p className="p-3 text-[13px] text-[#475569]">
+          <p className="p-3 text-caption text-muted">
             {t("dropdown.noMatches")}
           </p>
         ) : (
@@ -339,7 +339,7 @@ export default function Select({
               return (
                 <React.Fragment key={`${opt.value}-${idx}`}>
                   {showGroup && (
-                    <div className="px-3 pt-2 pb-1 text-[11px] font-semibold text-[#6B6860]">
+                    <div className="px-3 pt-2 pb-1 text-caption font-semibold text-subtle">
                       {opt.group}
                     </div>
                   )}
@@ -354,23 +354,23 @@ export default function Select({
                     onClick={() => {
                       if (!opt.disabled) commitIndex(idx);
                     }}
-                    className={`indic-reading flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-[8px] px-3 text-[16px] md:min-h-[40px] md:text-[15px] ${
+                    className={`indic-reading flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-lg px-3 text-body md:min-h-[40px] md:text-body-sm ${
                       opt.disabled
                         ? "cursor-not-allowed opacity-50"
                         : active
-                        ? "border-l-[3px] border-l-[#1F3A8A] bg-[#E8EDF9] pl-[9px]"
-                        : "hover:bg-[#F3F1EB]"
-                    } ${selected ? "font-semibold text-[#1F3A8A]" : "text-[#0F172A]"}`}
+                        ? "border-l-[3px] border-l-primary bg-primary-soft pl-[9px]"
+                        : "hover:bg-sidebar"
+                    } ${selected ? "font-semibold text-primary" : "text-ink"}`}
                   >
                     <span className="min-w-0 flex-1 truncate">{opt.label}</span>
                     {opt.hint && (
-                      <span className="shrink-0 text-[12px] font-normal text-[#6B6860]">
+                      <span className="shrink-0 text-caption font-normal text-subtle">
                         {opt.hint}
                       </span>
                     )}
                     {selected && (
                       <Check
-                        className="h-4 w-4 shrink-0 text-[#1F3A8A]"
+                        className="h-4 w-4 shrink-0 text-primary"
                         strokeWidth={2}
                         aria-hidden="true"
                       />

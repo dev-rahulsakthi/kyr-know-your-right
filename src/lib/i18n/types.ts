@@ -33,6 +33,9 @@ export interface TranslationCatalog {
     expandSidebar: string;
     selectLanguage: string;
     publicDemoLink: string;
+    on: string;
+    off: string;
+    moreOptions: string;
   };
   topics: Record<TopicId, string>;
   topicChips: Record<TopicId, string[]>;
@@ -50,6 +53,12 @@ export interface TranslationCatalog {
     featureVoice: string;
     featureFast: string;
     featureReliable: string;
+    quickStartLabel: string;
+    trySaying: string;
+    speakingIn: string;
+    stopListening: string;
+    statusListeningTimed: string;
+    statusListening: string;
     sayWakePhrase: string;
     heardWakePhrase: string;
     didNotHearWake: string;
@@ -77,6 +86,7 @@ export interface TranslationCatalog {
     shareWhatsApp: string;
     thinking: string;
     retry: string;
+    resume: string;
     attachFile: string;
     removeAttachment: string;
     removeLoadedCase: string;

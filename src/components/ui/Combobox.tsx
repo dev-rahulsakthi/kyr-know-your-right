@@ -47,7 +47,7 @@ function HighlightedLabel({
   return (
     <>
       {label.slice(0, start)}
-      <mark className="rounded bg-[#E8EDF9] px-0.5 text-[#0F172A]">
+      <mark className="rounded bg-primary-soft px-0.5 text-ink">
         {label.slice(start, end)}
       </mark>
       {label.slice(end)}
@@ -223,7 +223,7 @@ export default function Combobox({
   const searchHeader = (
     <div className="relative flex items-center">
       <Search
-        className="pointer-events-none absolute left-3 h-4 w-4 text-[#6B6860]"
+        className="pointer-events-none absolute left-3 h-4 w-4 text-subtle"
         strokeWidth={1.75}
         aria-hidden="true"
       />
@@ -239,7 +239,7 @@ export default function Combobox({
         aria-activedescendant={
           activeIndex >= 0 ? `${baseId}-copt-${activeIndex}` : undefined
         }
-        className="min-h-[40px] w-full rounded-[8px] border border-[#E7E4DD] bg-[#FAFAF9] py-1.5 pr-9 pl-9 text-[16px] text-[#0F172A] placeholder:text-[#6B6860] focus:border-[#1F3A8A] focus:bg-white focus:outline-none md:text-[14px]"
+        className="min-h-[40px] w-full rounded-lg border border-field bg-paper py-1.5 pr-9 pl-9 text-body text-ink placeholder:text-subtle focus:border-primary focus:bg-white focus:outline-none md:text-body-sm"
       />
       {query && (
         <button
@@ -249,7 +249,7 @@ export default function Combobox({
             inputRef.current?.focus();
           }}
           aria-label={t("dropdown.clearSearch")}
-          className="absolute right-1.5 flex h-8 w-8 items-center justify-center rounded-full text-[#475569] hover:bg-[#E7E4DD]/60"
+          className="absolute right-1.5 flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-line/60"
         >
           <X className="h-4 w-4" strokeWidth={1.75} />
         </button>
@@ -280,17 +280,17 @@ export default function Combobox({
         lang={lang}
         onClick={() => (open ? closeMenu(false) : openMenu())}
         onKeyDown={handleTriggerKeyDown}
-        className={`inline-flex items-center justify-between gap-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${triggerClassName}`}
+        className={`inline-flex items-center justify-between gap-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${triggerClassName}`}
       >
         <span
           className={`min-w-0 flex-1 truncate ${
-            isPlaceholder ? "text-[#6B6860]" : ""
+            isPlaceholder ? "text-subtle" : ""
           }`}
         >
           {displayLabel}
         </span>
         <ChevronDown
-          className={`h-[18px] w-[18px] shrink-0 text-[#475569] transition-transform duration-150 ${
+          className={`h-[18px] w-[18px] shrink-0 text-muted transition-transform duration-150 ${
             open ? "rotate-180" : ""
           }`}
           strokeWidth={1.75}
@@ -299,7 +299,7 @@ export default function Combobox({
       </button>
 
       {disabled && disabledHint && (
-        <p className="mt-1 text-[12px] text-[#6B6860]">{disabledHint}</p>
+        <p className="mt-1 text-caption text-subtle">{disabledHint}</p>
       )}
 
       <ListboxPopover
@@ -316,20 +316,20 @@ export default function Combobox({
 
         {loading ? (
           <div className="space-y-1.5 p-1" aria-busy="true">
-            <div className="h-9 animate-pulse rounded-[8px] bg-[#F3F1EB]" />
-            <div className="h-9 animate-pulse rounded-[8px] bg-[#F3F1EB]" />
-            <p className="px-2 py-1 text-[13px] text-[#475569]">
+            <div className="h-9 animate-pulse rounded-lg bg-sidebar" />
+            <div className="h-9 animate-pulse rounded-lg bg-sidebar" />
+            <p className="px-2 py-1 text-caption text-muted">
               {t("dropdown.loading")}
             </p>
           </div>
         ) : error ? (
-          <div className="space-y-2 p-2 text-[13px] text-[#B42318]">
+          <div className="space-y-2 p-2 text-caption text-danger">
             <p>{error}</p>
             {onRetry && (
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#FDECEA] px-3 text-[13px] font-semibold text-[#B42318]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-danger-soft px-3 text-caption font-semibold text-danger"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{retryLabel}</span>
@@ -337,8 +337,8 @@ export default function Combobox({
             )}
           </div>
         ) : matches.length === 0 ? (
-          <div className="space-y-1 p-3 text-[13px] text-[#475569]">
-            <p className="font-semibold text-[#0F172A]">
+          <div className="space-y-1 p-3 text-caption text-muted">
+            <p className="font-semibold text-ink">
               {t("dropdown.noMatches")}
             </p>
             <p>{t("dropdown.noMatchesHint")}</p>
@@ -380,13 +380,13 @@ export default function Combobox({
                   onClick={() => {
                     if (!opt.disabled) commitMatchIndex(idx);
                   }}
-                  className={`indic-reading flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-[8px] px-3 text-[16px] md:min-h-[40px] md:text-[15px] ${
+                  className={`indic-reading flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-lg px-3 text-body md:min-h-[40px] md:text-body-sm ${
                     opt.disabled
                       ? "cursor-not-allowed opacity-50"
                       : active
-                      ? "border-l-[3px] border-l-[#1F3A8A] bg-[#E8EDF9] pl-[9px]"
-                      : "hover:bg-[#F3F1EB]"
-                  } ${selected ? "font-semibold text-[#1F3A8A]" : "text-[#0F172A]"}`}
+                      ? "border-l-[3px] border-l-primary bg-primary-soft pl-[9px]"
+                      : "hover:bg-sidebar"
+                  } ${selected ? "font-semibold text-primary" : "text-ink"}`}
                 >
                   <span className="min-w-0 flex-1 truncate">
                     <HighlightedLabel
@@ -397,7 +397,7 @@ export default function Combobox({
                   </span>
                   {selected && (
                     <Check
-                      className="h-4 w-4 shrink-0 text-[#1F3A8A]"
+                      className="h-4 w-4 shrink-0 text-primary"
                       strokeWidth={2}
                       aria-hidden="true"
                     />

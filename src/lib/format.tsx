@@ -6,7 +6,7 @@ function renderInlineBold(text: string): React.ReactNode {
     if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
       const boldText = part.slice(2, -2);
       return (
-        <strong key={index} className="font-semibold text-[#0F172A]">
+        <strong key={index} className="font-semibold text-ink">
           {boldText}
         </strong>
       );

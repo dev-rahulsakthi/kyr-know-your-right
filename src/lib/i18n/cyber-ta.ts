@@ -8,6 +8,7 @@ export const cyberTa: CyberCatalog = {
   notFilingNote:
     "KYR உங்களுக்காகப் புகாரைப் பதிவு செய்யாது. cybercrime.gov.in தளத்தில் அல்லது 1930 என்ற எண்ணை அழைத்து நீங்களே புகார் அளிக்க வேண்டும், ஏனெனில் தளத்திற்கு உங்கள் சொந்த கைபேசி எண்ணும் OTP-யும் தேவை.",
   stepsLabel: "படிகள்",
+  stepProgress: "படி {current} / {total}",
   steps: {
     describe: "சொல்லுங்கள்",
     review: "விவரங்களைச் சரிபார்",

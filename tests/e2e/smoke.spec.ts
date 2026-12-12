@@ -41,14 +41,11 @@ test.describe("KYR cross-browser smoke suite", () => {
     );
     expect(desktopOverflow).toBe(false);
 
-    // 3. Topic switching
-    const topicSelect = page.locator("#topbar-topic-select");
-    await expect(topicSelect).toBeVisible();
-    await topicSelect.selectOption("labour");
-    await expect(topicSelect).toHaveValue("labour");
+    // 3. The topic picker was removed: questions go to "general" and the
+    //    AI and law search work out the area from the question itself.
 
     // 4. Text chat against mocked /api/chat
-    const input = page.locator("textarea").first();
+    const input = page.locator("#kyr-composer");
     await input.fill("I have not been paid for 3 months");
     await input.press("Enter");
     await expect(

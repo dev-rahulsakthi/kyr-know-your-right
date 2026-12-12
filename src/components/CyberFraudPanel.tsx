@@ -10,6 +10,7 @@ import {
   ExternalLink,
   FileSearch,
   ImagePlus,
+  Info,
   Loader2,
   Mic,
   Phone,
@@ -134,15 +135,12 @@ function downloadText(filename: string, text: string, mime: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const card =
-  "rounded-2xl bg-white p-5 sm:p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]";
-const inputCls =
-  "w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-[15px] text-[#0F172A] focus:border-[#1F3A8A] focus:outline-none focus:ring-2 focus:ring-[#1F3A8A]/30";
-const labelCls = "mb-1 block text-[14px] font-medium text-[#0F172A]";
-const primaryBtn =
-  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#1F3A8A] px-5 text-[15px] font-semibold text-white transition-colors hover:bg-[#1A3275] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2";
-const secondaryBtn =
-  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-medium text-[#0F172A] transition-colors hover:bg-slate-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]";
+const card = "card";
+const inputCls = "field";
+const labelCls = "mb-1.5 block text-body-sm font-semibold text-ink";
+const primaryBtn = "btn btn-primary";
+const secondaryBtn = "btn btn-secondary";
+const emergencyBtn = "btn btn-emergency";
 
 /** Comma-separated list input that only commits on blur (so typing a comma is not swallowed). */
 function ListInput({
@@ -757,7 +755,7 @@ export default function CyberFraudPanel({
   };
 
   const screenshotControl = (
-    <div className="mt-4 rounded-xl border border-dashed border-[#CBD5E1] p-3">
+    <div className="mt-4 rounded-xl border border-dashed border-line-strong p-3">
       <input
         ref={shotInputRef}
         type="file"
@@ -780,7 +778,7 @@ export default function CyberFraudPanel({
         {readingShot ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
         {readingShot ? t("cyber.screenshot.reading") : t("cyber.screenshot.button")}
       </button>
-      <p className="mt-2 text-[13px] text-[#6B6860]">{t("cyber.screenshot.privacy")}</p>
+      <p className="mt-2 text-caption text-subtle">{t("cyber.screenshot.privacy")}</p>
     </div>
   );
 
@@ -1046,7 +1044,7 @@ export default function CyberFraudPanel({
 
   // ---- render helpers ----
   const callButton = (
-    <a href={`tel:${CYBER_HELPLINE}`} className={`${primaryBtn} bg-[#B91C1C] hover:bg-[#991B1B]`}>
+    <a href={`tel:${CYBER_HELPLINE}`} className={emergencyBtn}>
       <Phone className="h-5 w-5" strokeWidth={2} />
       {t("cyber.callNow")}
     </a>
@@ -1058,31 +1056,31 @@ export default function CyberFraudPanel({
     urgency === "call_now" || (!draft && step === 0) ? (
       <div
         role="alert"
-        className="rounded-2xl border border-red-200 bg-red-50 p-4 sm:p-5"
+        className="rounded-2xl border border-danger/25 bg-danger-soft p-4 sm:p-5"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex gap-3">
-            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-[#B91C1C]" />
+            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-danger" />
             <div>
-              <p className="text-[17px] font-bold text-[#7F1D1D]">{t("cyber.urgentTitle")}</p>
-              <p className="mt-1 text-[14px] text-[#7F1D1D]">{t("cyber.urgentBody")}</p>
-              <p className="mt-1 text-[14px] text-[#7F1D1D]">{t("cyber.urgentBank")}</p>
+              <p className="text-body-lg font-bold text-danger-strong">{t("cyber.urgentTitle")}</p>
+              <p className="mt-1 text-body-sm text-danger-strong">{t("cyber.urgentBody")}</p>
+              <p className="mt-1 text-body-sm text-danger-strong">{t("cyber.urgentBank")}</p>
               {draft?.moneyLost && daysSince !== null && (
-                <p className="mt-1 text-[14px] font-semibold text-[#7F1D1D]">
+                <p className="mt-1 text-body-sm font-semibold text-danger-strong">
                   {t("cyber.bankDeadline.daysSince", { days: daysSince })}
                 </p>
               )}
             </div>
           </div>
-          <div className="shrink-0">{callButton}</div>
+          <div className="shrink-0 [&>a]:w-full sm:[&>a]:w-auto">{callButton}</div>
         </div>
       </div>
     ) : urgency === "report_soon" ? (
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+      <div className="rounded-2xl border border-warning-line bg-warning-soft p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[16px] font-bold text-[#78350F]">{t("cyber.reportSoonTitle")}</p>
-            <p className="mt-1 text-[14px] text-[#78350F]">{t("cyber.reportSoonBody")}</p>
+            <p className="text-body font-bold text-warning-strong">{t("cyber.reportSoonTitle")}</p>
+            <p className="mt-1 text-body-sm text-warning-strong">{t("cyber.reportSoonBody")}</p>
           </div>
           <div className="shrink-0">{callButton}</div>
         </div>
@@ -1090,9 +1088,24 @@ export default function CyberFraudPanel({
     ) : null;
 
   const stepper = (
+    <div className="min-w-0 flex-1">
+    <div className="sm:hidden" aria-hidden="true">
+      <p className="text-body-sm font-semibold text-ink">
+        {t("cyber.stepProgress", { current: step + 1, total: STEP_KEYS.length })}
+        <span className="text-muted"> · {t(`cyber.steps.${STEP_KEYS[step]}`)}</span>
+      </p>
+      <div className="mt-2 flex gap-1">
+        {STEP_KEYS.map((key, i) => (
+          <span
+            key={key}
+            className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-line"}`}
+          />
+        ))}
+      </div>
+    </div>
     <ol
       ref={stepperRef}
-      className="flex scroll-mt-20 flex-wrap gap-2"
+      className="sr-only scroll-mt-20 sm:not-sr-only sm:flex sm:flex-wrap sm:gap-2"
       aria-label={t("cyber.stepsLabel")}
     >
       {STEP_KEYS.map((key, i) => {
@@ -1105,15 +1118,15 @@ export default function CyberFraudPanel({
               disabled={!enabled}
               aria-current={active ? "step" : undefined}
               onClick={() => setStep(i)}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:cursor-not-allowed disabled:opacity-40 ${
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-body-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40 ${
                 active
-                  ? "bg-[#1F3A8A] text-white"
-                  : "bg-white text-[#0F172A] ring-1 ring-slate-200 hover:bg-slate-50"
+                  ? "bg-primary text-white"
+                  : "bg-white text-ink ring-1 ring-line-strong hover:bg-sunken"
               }`}
             >
               <span
-                className={`flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-bold ${
-                  active ? "bg-white/20" : "bg-slate-100"
+                className={`flex h-6 w-6 items-center justify-center rounded-full text-caption font-bold ${
+                  active ? "bg-white/20" : "bg-sunken"
                 }`}
               >
                 {i + 1}
@@ -1124,6 +1137,7 @@ export default function CyberFraudPanel({
         );
       })}
     </ol>
+    </div>
   );
 
   const navButtons = (
@@ -1152,8 +1166,8 @@ export default function CyberFraudPanel({
   // ---- steps ----
   const describeStep = (
     <section className={card}>
-      <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.describeTitle")}</h3>
-      <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.describeHint")}</p>
+      <h3 className="text-body-lg font-bold text-ink">{t("cyber.describeTitle")}</h3>
+      <p className="mt-1 text-body-sm text-muted">{t("cyber.describeHint")}</p>
       <label htmlFor="cyber-description" className="sr-only">
         {t("cyber.describeTitle")}
       </label>
@@ -1169,13 +1183,13 @@ export default function CyberFraudPanel({
           setDescription(e.target.value);
         }}
       />
-      <div className="mt-1 flex justify-end text-[12px] text-[#6B6860]">
+      <div className="mt-1 flex justify-end text-caption text-subtle">
         {t("cyber.charCount", { count: description.length, max: MAX_DESCRIPTION_CHARS })}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button
           type="button"
-          className={recording ? `${secondaryBtn} border-red-300 text-[#B91C1C]` : secondaryBtn}
+          className={recording ? `${secondaryBtn} bg-danger-soft text-danger ring-1 ring-danger` : secondaryBtn}
           onClick={() => void toggleVoice()}
           disabled={transcribing || loading}
           aria-pressed={recording}
@@ -1193,32 +1207,32 @@ export default function CyberFraudPanel({
           {loading ? t("cyber.analysing") : t("cyber.analyse")}
         </button>
         {(recording || transcribing) && (
-          <span className="text-[14px] text-[#475569]" aria-live="polite">
+          <span className="text-body-sm text-muted" aria-live="polite">
             {recording ? t("cyber.listening") : t("cyber.transcribing")}
           </span>
         )}
       </div>
       {screenshotControl}
-      <p className="mt-4 text-[13px] text-[#6B6860]">{t("cyber.privacyNote")}</p>
+      <p className="mt-4 text-caption text-subtle">{t("cyber.privacyNote")}</p>
     </section>
   );
 
   const reviewStep = draft && (
     <section className={`${card} space-y-5`}>
       <div>
-        <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.reviewTitle")}</h3>
-        <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.reviewHint")}</p>
+        <h3 className="text-body-lg font-bold text-ink">{t("cyber.reviewTitle")}</h3>
+        <p className="mt-1 text-body-sm text-muted">{t("cyber.reviewHint")}</p>
         {readyMs !== null && (
-          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[13px] font-semibold text-emerald-800">
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-1 text-caption font-semibold text-success">
             <Check className="h-4 w-4" />
             {t("cyber.readyIn", { seconds: Math.max(1, Math.round(readyMs / 1000)) })}
           </p>
         )}
       </div>
       {guide.active ? (
-        <div className="rounded-xl border-2 border-[#1F3A8A] bg-[#E8EDF9] p-4" aria-live="polite">
+        <div className="rounded-xl border-2 border-primary bg-primary-soft p-4" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[13px] font-semibold text-[#1F3A8A]">
+            <p className="text-caption font-semibold text-primary">
               {t("cyber.voice.progress", { current: guide.index + 1, total: guide.total })}
             </p>
             <button type="button" className={secondaryBtn} onClick={stopVoice}>
@@ -1227,14 +1241,14 @@ export default function CyberFraudPanel({
             </button>
           </div>
           {guide.field && (
-            <p className="mt-2 text-[17px] font-semibold text-[#0F172A]">
+            <p className="mt-2 text-body-lg font-semibold text-ink">
               {t(`cyber.voice.questions.${guide.field}`)}
             </p>
           )}
           {(guide.phase === "listening" || guide.phase === "updating") && (
-            <p className="mt-2 flex items-center gap-2 text-[14px] text-[#475569]">
+            <p className="mt-2 flex items-center gap-2 text-body-sm text-muted">
               {guide.phase === "listening" ? (
-                <Mic className="h-4 w-4 animate-pulse text-[#B91C1C]" />
+                <Mic className="h-4 w-4 animate-pulse text-danger" />
               ) : (
                 <Loader2 className="h-4 w-4 animate-spin" />
               )}
@@ -1242,7 +1256,7 @@ export default function CyberFraudPanel({
             </p>
           )}
           {guide.heard && (
-            <p className="mt-1 text-[14px] text-[#0F172A]">
+            <p className="mt-1 text-body-sm text-ink">
               {t("cyber.voice.heard", { text: guide.heard })}
             </p>
           )}
@@ -1263,21 +1277,21 @@ export default function CyberFraudPanel({
       {!guide.active && screenshotControl}
 
       {!aiUsed && (
-        <p className="rounded-xl bg-amber-50 p-3 text-[14px] text-[#78350F]">
+        <p className="rounded-xl bg-warning-soft p-3 text-body-sm text-warning-strong">
           {t("cyber.aiUnavailable")}
         </p>
       )}
       {draft.summaryLocal && (
-        <div className="rounded-xl bg-[#F4F2EE] p-4">
+        <div className="rounded-xl bg-sunken p-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[13px] font-semibold uppercase tracking-wide text-[#6B6860]">
+            <p className="text-caption font-semibold uppercase tracking-wide text-subtle">
               {t("cyber.summaryLabel")}
             </p>
             {onSpeakText && (
               <button
                 type="button"
                 onClick={() => void onSpeakText(draft.summaryLocal)}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#1F3A8A] hover:bg-white"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-primary hover:bg-white"
                 aria-label={t("cyber.readAloud")}
                 title={t("cyber.readAloud")}
               >
@@ -1285,14 +1299,14 @@ export default function CyberFraudPanel({
               </button>
             )}
           </div>
-          <p className="mt-1 text-[15px] text-[#0F172A]">{draft.summaryLocal}</p>
+          <p className="mt-1 text-body-sm text-ink">{draft.summaryLocal}</p>
         </div>
       )}
 
       {missing.length > 0 && (
-        <div className="rounded-xl border border-slate-200 p-4">
-          <p className="text-[15px] font-semibold text-[#0F172A]">{t("cyber.missingTitle")}</p>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px] text-[#475569]">
+        <div className="rounded-xl border border-line p-4">
+          <p className="text-body-sm font-semibold text-ink">{t("cyber.missingTitle")}</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-body-sm text-muted">
             {missing.map((m) => (
               <li key={m}>{t(`cyber.missing.${m}`, { min: RECOMMENDED_NARRATIVE_CHARS })}</li>
             ))}
@@ -1321,11 +1335,11 @@ export default function CyberFraudPanel({
         <label className="flex min-h-[44px] items-center gap-3 sm:col-span-2">
           <input
             type="checkbox"
-            className="h-5 w-5 accent-[#1F3A8A]"
+            className="h-5 w-5 accent-primary"
             checked={draft.moneyLost}
             onChange={(e) => updateDraft({ moneyLost: e.target.checked })}
           />
-          <span className="text-[15px] text-[#0F172A]">{t("cyber.fields.moneyLost")}</span>
+          <span className="text-body-sm text-ink">{t("cyber.fields.moneyLost")}</span>
         </label>
         <div>
           <label htmlFor="cyber-date" className={labelCls}>
@@ -1386,10 +1400,10 @@ export default function CyberFraudPanel({
 
       {draft.moneyLost && (
         <div>
-          <p className="text-[15px] font-semibold text-[#0F172A]">{t("cyber.fields.transactions")}</p>
+          <p className="text-body-sm font-semibold text-ink">{t("cyber.fields.transactions")}</p>
           <div className="mt-2 space-y-3">
             {draft.transactions.map((tx, i) => (
-              <div key={i} className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2">
+              <div key={i} className="grid gap-3 rounded-xl border border-line p-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor={`tx-ref-${i}`} className={labelCls}>
                     {t("cyber.fields.reference")}
@@ -1454,7 +1468,7 @@ export default function CyberFraudPanel({
                 <div className="sm:col-span-2">
                   <button
                     type="button"
-                    className={`${secondaryBtn} text-[#B91C1C]`}
+                    className={`${secondaryBtn} text-danger`}
                     onClick={() =>
                       updateDraft({ transactions: draft.transactions.filter((_, j) => j !== i) })
                     }
@@ -1485,8 +1499,8 @@ export default function CyberFraudPanel({
       )}
 
       <div>
-        <p className="text-[15px] font-semibold text-[#0F172A]">{t("cyber.fields.suspect")}</p>
-        <p className="text-[13px] text-[#6B6860]">{t("cyber.fields.listHint")}</p>
+        <p className="text-body-sm font-semibold text-ink">{t("cyber.fields.suspect")}</p>
+        <p className="text-caption text-subtle">{t("cyber.fields.listHint")}</p>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
           {SUSPECT_KEYS.map((key) => (
             <div key={key}>
@@ -1507,7 +1521,7 @@ export default function CyberFraudPanel({
         <label htmlFor="cyber-narrative" className={labelCls}>
           {t("cyber.fields.narrative")}
         </label>
-        <p className="mb-2 text-[13px] text-[#6B6860]">{t("cyber.fields.narrativeHint")}</p>
+        <p className="mb-2 text-caption text-subtle">{t("cyber.fields.narrativeHint")}</p>
         <textarea
           id="cyber-narrative"
           rows={7}
@@ -1518,7 +1532,7 @@ export default function CyberFraudPanel({
             updateDraft({ narrativeEnglish: e.target.value });
           }}
         />
-        <div className="mt-1 flex justify-end text-[12px] text-[#6B6860]">
+        <div className="mt-1 flex justify-end text-caption text-subtle">
           {t("cyber.charCount", { count: draft.narrativeEnglish.length, max: 3000 })}
         </div>
       </div>
@@ -1527,9 +1541,9 @@ export default function CyberFraudPanel({
 
   const evidenceStep = draft && (
     <section className={card}>
-      <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.evidenceTitle")}</h3>
-      <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.evidenceHint")}</p>
-      <p className="mt-3 text-[14px] font-semibold text-[#1F3A8A]" aria-live="polite">
+      <h3 className="text-body-lg font-bold text-ink">{t("cyber.evidenceTitle")}</h3>
+      <p className="mt-1 text-body-sm text-muted">{t("cyber.evidenceHint")}</p>
+      <p className="mt-3 text-body-sm font-semibold text-primary" aria-live="polite">
         {t("cyber.evidenceProgress", {
           done: evidenceItems.filter((i) => evidenceDone.includes(i)).length,
           total: evidenceItems.length,
@@ -1552,10 +1566,10 @@ export default function CyberFraudPanel({
           const done = evidenceDone.includes(item);
           return (
             <li key={item}>
-              <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 hover:bg-slate-50">
+              <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border border-line p-3 hover:bg-sunken">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-5 w-5 shrink-0 accent-[#1F3A8A]"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
                   checked={done}
                   onChange={() =>
                     setEvidenceDone((prev) =>
@@ -1563,7 +1577,7 @@ export default function CyberFraudPanel({
                     )
                   }
                 />
-                <span className={`text-[15px] ${done ? "text-[#6B6860] line-through" : "text-[#0F172A]"}`}>
+                <span className={`text-body-sm ${done ? "text-subtle line-through" : "text-ink"}`}>
                   {t(`cyber.evidence.${item}`)}
                 </span>
               </label>
@@ -1571,15 +1585,15 @@ export default function CyberFraudPanel({
           );
         })}
       </ul>
-      <p className="mt-4 text-[13px] text-[#6B6860]">{t("cyber.evidenceTip")}</p>
+      <p className="mt-4 text-caption text-subtle">{t("cyber.evidenceTip")}</p>
     </section>
   );
 
   const portalStep = draft && (
     <div className="space-y-6">
       <section className={card}>
-        <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.portalTitle")}</h3>
-        <ol className="mt-3 list-decimal space-y-1 pl-5 text-[14px] text-[#475569]">
+        <h3 className="text-body-lg font-bold text-ink">{t("cyber.portalTitle")}</h3>
+        <ol className="mt-3 list-decimal space-y-1 pl-5 text-body-sm text-muted">
           {(["step1", "step2", "step3", "step4", "step5"] as const).map((k) => (
             <li key={k}>{t(`cyber.portalSteps.${k}`)}</li>
           ))}
@@ -1621,21 +1635,21 @@ export default function CyberFraudPanel({
             {t("cyber.copyAll")}
           </button>
         </div>
-        <p className="mt-3 text-[13px] text-[#6B6860]">{t("cyber.categoryNote")}</p>
+        <p className="mt-3 text-caption text-subtle">{t("cyber.categoryNote")}</p>
 
         <dl className="mt-4 divide-y divide-slate-100">
           {portalFields.map((f) => (
             <div key={f.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1">
-                <dt className="text-[13px] font-semibold text-[#6B6860]">
+                <dt className="text-caption font-semibold text-subtle">
                   {t(`cyber.portalFields.${f.id}`)}
                 </dt>
-                <dd className="mt-0.5 whitespace-pre-wrap break-words text-[15px] text-[#0F172A]">
-                  {f.value || <span className="italic text-[#6B6860]">{t("cyber.emptyValue")}</span>}
+                <dd className="mt-0.5 whitespace-pre-wrap break-words text-body-sm text-ink">
+                  {f.value || <span className="italic text-subtle">{t("cyber.emptyValue")}</span>}
                 </dd>
                 {f.id === "description" &&
                   f.value.length < RECOMMENDED_NARRATIVE_CHARS && (
-                    <p className="mt-1 text-[13px] text-[#B45309]">{t("cyber.descriptionTooShort")}</p>
+                    <p className="mt-1 text-caption text-warning">{t("cyber.descriptionTooShort")}</p>
                   )}
               </div>
               {f.value && (
@@ -1654,11 +1668,11 @@ export default function CyberFraudPanel({
       </section>
 
       {draft.moneyLost && (
-        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
-          <h3 className="text-[17px] font-bold text-[#78350F]">{t("cyber.bankDeadline.title")}</h3>
-          <p className="mt-1 text-[14px] text-[#78350F]">{t("cyber.bankDeadline.body")}</p>
+        <section className="rounded-2xl border border-warning-line bg-warning-soft p-4 sm:p-5">
+          <h3 className="text-body-lg font-bold text-warning-strong">{t("cyber.bankDeadline.title")}</h3>
+          <p className="mt-1 text-body-sm text-warning-strong">{t("cyber.bankDeadline.body")}</p>
           {daysSince !== null && (
-            <p className="mt-2 text-[14px] font-semibold text-[#78350F]">
+            <p className="mt-2 text-body-sm font-semibold text-warning-strong">
               {t("cyber.bankDeadline.daysSince", { days: daysSince })}
             </p>
           )}
@@ -1670,14 +1684,14 @@ export default function CyberFraudPanel({
           <Share2 className="h-5 w-5" />
           {t("cyber.share.button")}
         </button>
-        <p className="mt-2 text-[13px] text-[#6B6860]">{t("cyber.share.hint")}</p>
+        <p className="mt-2 text-caption text-subtle">{t("cyber.share.hint")}</p>
       </section>
 
       {draft.moneyLost && (
         <section className={card}>
-          <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.bankLetterTitle")}</h3>
-          <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.bankLetterHint")}</p>
-          <pre className="mt-3 max-h-[360px] overflow-auto whitespace-pre-wrap rounded-xl bg-[#F4F2EE] p-4 font-sans text-[14px] leading-relaxed text-[#0F172A]">
+          <h3 className="text-body-lg font-bold text-ink">{t("cyber.bankLetterTitle")}</h3>
+          <p className="mt-1 text-body-sm text-muted">{t("cyber.bankLetterHint")}</p>
+          <pre className="mt-3 max-h-[360px] overflow-auto whitespace-pre-wrap rounded-xl bg-sunken p-4 font-sans text-body-sm leading-relaxed text-ink">
             {bankLetter}
           </pre>
           <div className="mt-3 flex flex-wrap gap-3">
@@ -1706,8 +1720,8 @@ export default function CyberFraudPanel({
   const trackStep = draft && (
     <div className="space-y-6">
       <section className={card}>
-        <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.trackTitle")}</h3>
-        <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.trackHint")}</p>
+        <h3 className="text-body-lg font-bold text-ink">{t("cyber.trackTitle")}</h3>
+        <p className="mt-1 text-body-sm text-muted">{t("cyber.trackHint")}</p>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
@@ -1767,7 +1781,7 @@ export default function CyberFraudPanel({
           </div>
         </div>
         {entryError && (
-          <p id="trk-ref-err" className="mt-2 text-[14px] text-[#B91C1C]">
+          <p id="trk-ref-err" className="mt-2 text-body-sm text-danger">
             {entryError}
           </p>
         )}
@@ -1778,23 +1792,23 @@ export default function CyberFraudPanel({
 
         <div className="mt-5">
           {tracker.length === 0 ? (
-            <p className="text-[14px] text-[#6B6860]">{t("cyber.noEntries")}</p>
+            <p className="text-body-sm text-subtle">{t("cyber.noEntries")}</p>
           ) : (
             <ul className="space-y-3">
               {tracker.map((entry) => {
                 const next = nextFollowUpDate(entry, today);
                 return (
-                  <li key={entry.id} className="rounded-xl border border-slate-200 p-4">
+                  <li key={entry.id} className="rounded-xl border border-line p-4">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-[#6B6860]">
+                        <p className="text-caption font-semibold text-subtle">
                           {t(`cyber.channel.${entry.channel}`)} · {entry.filedOn}
                         </p>
-                        <p className="break-all font-mono text-[16px] font-semibold text-[#0F172A]">
+                        <p className="break-all font-mono text-body font-semibold text-ink">
                           {entry.reference}
                         </p>
-                        {entry.note && <p className="text-[14px] text-[#475569]">{entry.note}</p>}
-                        <p className="mt-1 text-[14px] text-[#1F3A8A]">
+                        {entry.note && <p className="text-body-sm text-muted">{entry.note}</p>}
+                        <p className="mt-1 text-body-sm text-primary">
                           {next ? t("cyber.nextCheck", { date: next }) : t("cyber.noMoreChecks")}
                         </p>
                       </div>
@@ -1809,7 +1823,7 @@ export default function CyberFraudPanel({
                         </button>
                         <button
                           type="button"
-                          className={`${secondaryBtn} text-[#B91C1C]`}
+                          className={`${secondaryBtn} text-danger`}
                           onClick={() => setTracker((prev) => prev.filter((e) => e.id !== entry.id))}
                           aria-label={t("cyber.removeEntry")}
                           title={t("cyber.removeEntry")}
@@ -1824,12 +1838,12 @@ export default function CyberFraudPanel({
             </ul>
           )}
         </div>
-        <p className="mt-4 text-[14px] text-[#475569]">{t("cyber.checkStatusHow")}</p>
+        <p className="mt-4 text-body-sm text-muted">{t("cyber.checkStatusHow")}</p>
       </section>
 
       <section className={card}>
-        <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.explainTitle")}</h3>
-        <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.explainHint")}</p>
+        <h3 className="text-body-lg font-bold text-ink">{t("cyber.explainTitle")}</h3>
+        <p className="mt-1 text-body-sm text-muted">{t("cyber.explainHint")}</p>
         <label htmlFor="cyber-status" className="sr-only">
           {t("cyber.explainTitle")}
         </label>
@@ -1845,7 +1859,7 @@ export default function CyberFraudPanel({
         <div className="mt-3 flex flex-wrap gap-3">
         <button
           type="button"
-          className={recording ? `${secondaryBtn} border-red-300 text-[#B91C1C]` : secondaryBtn}
+          className={recording ? `${secondaryBtn} bg-danger-soft text-danger ring-1 ring-danger` : secondaryBtn}
           aria-pressed={recording}
           onClick={async () => {
             if (recording) {
@@ -1875,14 +1889,14 @@ export default function CyberFraudPanel({
         </button>
         </div>
         {statusExplanation && (
-          <div className="mt-4 rounded-xl bg-[#F4F2EE] p-4" aria-live="polite">
+          <div className="mt-4 rounded-xl bg-sunken p-4" aria-live="polite">
             <div className="flex items-start justify-between gap-2">
-              <p className="whitespace-pre-wrap text-[15px] text-[#0F172A]">{statusExplanation}</p>
+              <p className="whitespace-pre-wrap text-body-sm text-ink">{statusExplanation}</p>
               {onSpeakText && (
                 <button
                   type="button"
                   onClick={() => void onSpeakText(statusExplanation)}
-                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-[#1F3A8A] hover:bg-white"
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-primary hover:bg-white"
                   aria-label={t("cyber.readAloud")}
                   title={t("cyber.readAloud")}
                 >
@@ -1895,7 +1909,7 @@ export default function CyberFraudPanel({
       </section>
 
       <section className={`${card} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
-        <p className="text-[14px] text-[#475569]">{t("cyber.courtLink")}</p>
+        <p className="text-body-sm text-muted">{t("cyber.courtLink")}</p>
         <button type="button" className={`${secondaryBtn} shrink-0`} onClick={onOpenCaseStatus}>
           <FileSearch className="h-4 w-4" />
           {t("cyber.openCaseStatus")}
@@ -1906,18 +1920,15 @@ export default function CyberFraudPanel({
 
   return (
     <div lang={uiLanguage === "xx" ? "en" : uiLanguage} className="space-y-5">
-      <header className={card}>
-        <h2 className="text-[22px] font-bold tracking-tight text-[#0F172A]">{t("cyber.title")}</h2>
-        <p className="mt-1 text-[15px] text-[#475569]">{t("cyber.subtitle")}</p>
-        <p className="mt-3 rounded-xl bg-[#E8EDF9] p-3 text-[14px] text-[#1F3A8A]">
-          {t("cyber.notFilingNote")}
-        </p>
+      <header className="pt-1">
+        <h2 className="text-title-lg font-bold tracking-tight text-ink">{t("cyber.title")}</h2>
+        <p className="mt-1 max-w-prose text-body text-muted">{t("cyber.subtitle")}</p>
       </header>
 
       {partner && (
-        <div className="rounded-2xl border border-[#CBD5E1] bg-white p-4 text-[14px] text-[#0F172A]">
+        <div className="rounded-2xl border border-line-strong bg-white p-4 text-body-sm text-ink">
           <p className="font-semibold">{t("cyber.partner.sentBy", { name: partner.name })}</p>
-          <p className="mt-1 text-[#475569]">{t("cyber.partner.trust")}</p>
+          <p className="mt-1 text-muted">{t("cyber.partner.trust")}</p>
           {partner.helpline && (
             <a href={`tel:${partner.helpline}`} className={`${secondaryBtn} mt-3`}>
               <Phone className="h-5 w-5" />
@@ -1928,10 +1939,10 @@ export default function CyberFraudPanel({
       )}
 
       {showSafety && (
-        <div role="alert" className="rounded-2xl border border-purple-200 bg-purple-50 p-4 sm:p-5">
-          <p className="text-[16px] font-bold text-[#581C87]">{t("cyber.safetyTitle")}</p>
-          <p className="mt-1 text-[14px] text-[#581C87]">{t("cyber.safetyBody")}</p>
-          <a href="tel:112" className={`${primaryBtn} mt-3 bg-[#7E22CE] hover:bg-[#6B21A8]`}>
+        <div role="alert" className="rounded-2xl border border-warning-line bg-warning-soft p-4 sm:p-5">
+          <p className="text-body font-bold text-warning-strong">{t("cyber.safetyTitle")}</p>
+          <p className="mt-1 text-body-sm text-warning-strong">{t("cyber.safetyBody")}</p>
+          <a href="tel:112" className={`${emergencyBtn} mt-3`}>
             <Phone className="h-5 w-5" />
             112
           </a>
@@ -1949,7 +1960,7 @@ export default function CyberFraudPanel({
           aria-pressed={commandListening}
           className={
             commandListening
-              ? `${secondaryBtn} shrink-0 border-red-300 text-[#B91C1C]`
+              ? `${secondaryBtn} shrink-0 bg-danger-soft text-danger ring-1 ring-danger`
               : `${secondaryBtn} shrink-0`
           }
         >
@@ -1961,14 +1972,16 @@ export default function CyberFraudPanel({
           {commandListening ? t("cyber.voice.listening") : t("cyber.voice.commandButton")}
         </button>
       </div>
-      <p className="-mt-2 text-[13px] text-[#6B6860]" aria-live="polite">
+      <p className="-mt-2 min-h-0 text-caption text-subtle" aria-live="polite">
         {lastCommandHeard
           ? t("cyber.voice.heard", { text: lastCommandHeard })
-          : t("cyber.voice.commandsHelp")}
+          : commandListening
+          ? t("cyber.voice.commandsHelp")
+          : null}
       </p>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-[14px] text-[#B91C1C]">
+        <p role="alert" className="rounded-xl bg-danger-soft p-3 text-body-sm text-danger">
           {error}
         </p>
       )}
@@ -1981,23 +1994,28 @@ export default function CyberFraudPanel({
 
       {navButtons}
 
+      <p className="flex gap-2.5 rounded-xl bg-primary-soft p-3.5 text-body-sm text-ink">
+        <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+        <span>{t("cyber.notFilingNote")}</span>
+      </p>
+
       <section className={`${card} space-y-3`}>
         <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
           <input
             type="checkbox"
-            className="mt-0.5 h-5 w-5 shrink-0 accent-[#1F3A8A]"
+            className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
             checked={remember}
             onChange={(e) => setRemember(e.target.checked)}
           />
           <span>
-            <span className="block text-[15px] font-medium text-[#0F172A]">{t("cyber.rememberLabel")}</span>
-            <span className="block text-[13px] text-[#6B6860]">{t("cyber.rememberHint")}</span>
+            <span className="block text-body-sm font-medium text-ink">{t("cyber.rememberLabel")}</span>
+            <span className="block text-caption text-subtle">{t("cyber.rememberHint")}</span>
           </span>
         </label>
         {confirmReset ? (
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[14px] text-[#0F172A]">{t("cyber.startOverConfirm")}</span>
-            <button type="button" className={`${primaryBtn} bg-[#B91C1C] hover:bg-[#991B1B]`} onClick={resetAll}>
+            <span className="text-body-sm text-ink">{t("cyber.startOverConfirm")}</span>
+            <button type="button" className={emergencyBtn} onClick={resetAll}>
               <Check className="h-4 w-4" />
               {t("cyber.startOver")}
             </button>
@@ -2018,7 +2036,7 @@ export default function CyberFraudPanel({
         )}
       </section>
 
-      <p className="text-center text-[13px] text-[#6B6860]">{t("cyber.disclaimer")}</p>
+      <p className="text-center text-caption text-subtle">{t("cyber.disclaimer")}</p>
     </div>
   );
 }
