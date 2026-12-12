@@ -22,15 +22,26 @@ Read the victim's account and reply with ONE JSON object only, no other text, us
 {
  "fraudType": one of ${FRAUD_TYPES.map((t) => `"${t}"`).join(", ")},
  "moneyLost": true or false,
- "incidentDate": "YYYY-MM-DD" or "" if not stated (resolve words like "yesterday" using TODAY given below),
+ "incidentDate": "YYYY-MM-DD" or "" if not stated. Resolve relative words in any language using TODAY given below: today / this morning / tonight / आज / आज सकाळी / இன்று / আজ = TODAY; yesterday / last night / कल / काल / நேற்று / গতকাল = TODAY minus 1; day before yesterday / परसों / परवा / முந்தாநாள் / পরশু = TODAY minus 2. If payments were made on several days, use the first day,
  "incidentTime": "HH:MM" (24h) or "",
- "totalAmount": number in rupees or null,
+ "totalAmount": total rupees the victim lost: the SUM of all payments or debits they describe (e.g. "₹10,000 and then ₹38,500" = 48500); a stated overall total wins; null if no money was lost,
  "platform": where it happened, e.g. "WhatsApp", "Telegram", "Phone call", "Instagram", or "",
  "transactions": [{"reference": UTR/transaction id or "", "amount": number or null, "date": "YYYY-MM-DD" or "", "fromBank": victim's bank/app or "", "toAccount": receiving UPI id/account or ""}],
  "suspect": {"phones": [], "upiIds": [], "urls": [], "emails": [], "bankAccounts": [], "socialHandles": []},
  "narrativeEnglish": a factual first-person account in simple English (120-220 words) for the portal's description box: what happened, in order, with dates, amounts and identifiers the victim gave,
  "summaryLocal": 2-3 short sentences summarising the incident in the requested reply language
 }
+fraudType meanings (pick the one that best describes HOW the victim was tricked, not how the money moved):
+- impersonation: someone pretended to be a bank, police, CBI, customs, courier, company or customer care (including fake KYC / "your account will be blocked" calls), even if the money then went by UPI or card
+- upi: a UPI trick with no impersonation, e.g. scanning a QR code or approving a "collect request" to receive money, or a stranger's "sent by mistake, please refund"
+- card_banking: a card, net-banking or account debit the victim did not make or approve, with no other story
+- investment: trading, stocks, crypto or "high returns" schemes
+- job_task: paid tasks, part-time jobs, registration or "prepaid task" fees
+- loan_app: instant-loan apps, harassment or threats over a loan
+- shopping: paid for goods or services that never came, fake sellers or buyers
+- sextortion: threats to share intimate photos or video
+- account_hacked: a social media, email or bank account taken over
+- other: anything else
 Rules: copy phone numbers, UPI ids, account numbers, URLs and transaction ids EXACTLY as the victim wrote them. Never invent or guess any value; use "" / null / [] when unknown.
 The narrative is a statement to the police: include ONLY facts the victim actually stated. Do not add anything they did not say, such as whether they shared or did not share an OTP, what they intended, how the fraud technically worked, or what they want as an outcome. If a detail is unknown, leave it out rather than guessing. Do not end with a summary or closing line such as "I did not authorise this transaction" unless the victim said it; end with the last fact they gave. Do not include the victim's own account number, card number, OTP, PIN or password anywhere.`;
 
