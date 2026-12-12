@@ -30,7 +30,7 @@ Before you start: **Voice replies: On**, language = the one you will speak, mic 
 | 0:00 | Open KYR (home/chat). Tap the mic and **speak** a scam story — e.g. Hindi: *"Kal shaam 4 baje kisi ne SBI ka banke call kiya, link bheja, aur mere account se 25 hazaar fraudster99@okaxis ko chale gaye."* | Chat recognises a **fraud report** and jumps straight to **Cyber fraud help** — no menu tapping. |
 | 0:20 | (nothing) | KYR **speaks** a summary in your language + "**Call 1930 now**" (red banner on screen, one-tap call button). |
 | 0:35 | KYR asks by voice: *"What is the UTR or transaction number?"* → **answer by voice** | Question card shows "Question 1 of N", "Listening…", "You said: …". Missing fields fill in by themselves. |
-| 1:00 | Tap **Evidence** → **Read aloud** | The checklist is specific to the fraud type (fake bank call ≠ sextortion ≠ loan app). |
+| 1:00 | Tap **Voice command** (or "Hey Kural" hands-free) and say **"सबूत"** / "evidence", then **"पढ़ो"** / "read" | The screen jumps to Evidence and reads the checklist aloud. The list is specific to the fraud type (fake bank call ≠ sextortion ≠ loan app). Say **"आगे"** / "next" to move on — no tapping. |
 | 1:15 | Tap **Report** | Portal answers in the portal's field order with **Copy** buttons + a **bank dispute letter**. Point at the English description: *"only facts the victim said — the AI is not allowed to add anything."* |
 | 1:35 | Tap **Follow up**, add an acknowledgement number → **Speak the status**: *"complaint transferred to police station"* → Explain | Next check date (7/14/30 days), calendar reminders, and a spoken plain-language explanation. |
 | 1:50 | Close: | "Speak → 1930 alert → complaint ready → follow-up. Five languages. Works even when the AI is down." |
@@ -53,12 +53,30 @@ Point at these; each one is real code with tests (`npm test` → all green).
 | **Privacy**: no database; status text is redacted (ack numbers, phones, UPI) before any AI call; saving on device is opt-in | DPDP-aligned | `redactIdentifiers`, `rememberHint` |
 | **Fraud-intent router**: chat detects "I was cheated, money went" in 5 languages but leaves "what is the punishment for fraud?" in chat | Voice users never navigate menus | `detectCyberFraudIntent` |
 
+### Measured accuracy (put this on a slide)
+
+`npm run eval:cyber` runs 20 labelled scam stories (English, Hinglish, Hindi, Marathi, Tamil, Bengali) through the live app. Latest run (`docs/cyber-eval-results.md`):
+
+| | KYR (AI + regex check) | Regex only (no AI) |
+|---|---|---|
+| All fields correct | **96%** (80/83) | 65% |
+| UTR / UPI id / scammer's phone | **100%** (31/31) | 100% |
+| Amount lost / date | **100% / 94%** | 81% / 0% |
+| Invented identifiers | **0** | 0 |
+| Time per story | ~1.4 s | instant |
+
+Say it this way: *"On 20 test stories in five languages, KYR got 96% of fields right, every UTR, UPI id and phone number exactly, and it never invented one. If the AI is down, the regex layer still gets 65% — and still invents nothing."* The stories are synthetic (written by us) — say so if asked.
+
+The test set also caught a real bug before the demo: "Rs 8,000 kat gaye" was read as ₹80 lakh (the "k" of "kat" taken as "thousand"). Fixed and covered by a test.
+
 ## 5. Live reliability (20%) — what mentors may try, and what happens
 
 | Mentor does | KYR does |
 |---|---|
-| Rapid-fire questions → Groq rate limit | Retries once, then Gemini/Claude, then local summary — **never an error** |
+| Rapid-fire questions → Groq rate limit | Switches instantly to a second Groq model (limits are per model), then Gemini/Claude, then local summary — **never an error**. At 20 stories in ~50 s the AI handled 20/20 |
 | Turns off Wi-Fi mid-demo | Installed PWA shows the offline page with verified helplines |
+| Says "next", "read", "call 1930" (any language) on the cyber screen | The screen moves, reads aloud, or opens the dialer — tap the Voice command button, or "Hey Kural, next" hands-free |
+| Has only a screenshot of the bank SMS | "Add a screenshot" copies out the UTR, amount, date and UPI id (needs a working Gemini or Claude key) |
 | Mumbles / says "I don't know" to a voice question | Silence → question skipped; a non-number like "hello" is never accepted as a UTR. The user checks every field on screen before copying |
 | Asks a legal question in Tamil | Answer in Tamil, grounded in live sections when available |
 | Asks "what is the punishment for online fraud?" | Stays in chat (not routed to the victim flow) |

@@ -307,3 +307,24 @@ test("before a story exists, a short story mentioning a call is the story, not a
   assert.equal(parseCyberCommand("call 1930", { storyExpected: true })?.type, "call");
   assert.equal(parseCyberCommand("help", { storyExpected: true })?.type, "help");
 });
+
+test("amounts: unit words must end the word; Indian-language currency words count", () => {
+  const cases: Record<string, number[]> = {
+    "Mere account se Rs 8,000 kat gaye": [8000], // not 80 lakh ("k" of "kat")
+    "Rs.500 kept": [500],
+    "Rs 5k": [5000],
+    "25 hazaar rupaye": [25000],
+    "25,000 rupaye chale gaye": [25000],
+    "2,500 रुपये": [2500],
+    "50 हज़ार रुपये": [50000],
+    "1.2 लाख रुपये": [120000],
+    "5000 ரூபாய்": [5000],
+    "15,000 টাকা": [15000],
+    "INR 2,00,000": [200000],
+    "4 baje 9876501234 se": [],
+    "hours 5000": [],
+  };
+  for (const [text, expected] of Object.entries(cases)) {
+    assert.deepEqual(extractAmounts(text), expected, text);
+  }
+});

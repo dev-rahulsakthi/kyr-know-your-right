@@ -134,8 +134,17 @@ const PHONE_RE = /(?:\+91[\s-]?|\b0)?\b[6-9]\d{4}[\s-]?\d{5}\b/g;
 const UTR_LABELLED_RE =
   /\b(?:utr|ref(?:erence)?|txn|transaction)\s*(?:id|no\.?|number)?\s*[:#-]?\s*([a-z0-9]{8,22})\b/gi;
 const UTR_BARE_RE = /\b\d{12}\b/g;
-const AMOUNT_RE =
-  /(?:₹|rs\.?|inr|rupees?)\s*([\d,]+(?:\.\d{1,2})?)\s*(lakh|lac|thousand|k|crore)?|([\d,]+(?:\.\d{1,2})?)\s*(lakh|lac|thousand|crore)?\s*(?:₹|rs\b|rupees?|inr\b)/gi;
+// Units must end the word ("Rs 8,000 kat gaye" is 8,000, not 8,000 thousand).
+const AMOUNT_UNIT =
+  "(lakh|lac|thousand|k|crore|hazaa?r|हज़ार|हजार|लाख|करोड़|ஆயிரம்|லட்சம்|হাজার|লাখ)(?![a-z\\u0900-\\u097F\\u0B80-\\u0BFF\\u0980-\\u09FF])";
+const CURRENCY_BEFORE = "(?:₹|\\brs\\.?|\\binr|\\brupees?)";
+const CURRENCY_AFTER =
+  "(?:₹|rs\\b|rupees?\\b|rupa(?:i|iy)?ye\\b|rupay\\b|inr\\b|रुपये|रुपए|रुपया|रुपयांचे|रु\\.|ரூபாய்|ரூ\\.|টাকা)";
+const NUM = "(\\d[\\d,]*(?:\\.\\d{1,2})?)";
+const AMOUNT_RE = new RegExp(
+  `${CURRENCY_BEFORE}\\s*${NUM}\\s*(?:${AMOUNT_UNIT})?|${NUM}\\s*(?:${AMOUNT_UNIT})?\\s*${CURRENCY_AFTER}`,
+  "gi"
+);
 const ACCOUNT_RE = /\b(?:a\/c|account)\s*(?:no\.?|number)?\s*[:#-]?\s*(\d{9,18})\b/gi;
 const HANDLE_RE = /(?:^|\s)@([a-z0-9_.]{3,30})\b/gi;
 
@@ -160,10 +169,13 @@ function normalizePhone(raw: string): string {
 function parseAmount(num: string, unit?: string): number | null {
   const n = Number(num.replace(/,/g, ""));
   if (!Number.isFinite(n) || n <= 0) return null;
-  const u = (unit || "").toLowerCase();
-  if (u === "lakh" || u === "lac") return Math.round(n * 100_000);
-  if (u === "crore") return Math.round(n * 10_000_000);
-  if (u === "thousand" || u === "k") return Math.round(n * 1000);
+  const u = (unit || "").toLowerCase().normalize("NFC");
+  const is = (list: string[]) => list.some((w) => w.normalize("NFC") === u);
+  if (is(["lakh", "lac", "लाख", "லட்சம்", "লাখ"])) return Math.round(n * 100_000);
+  if (is(["crore", "करोड़"])) return Math.round(n * 10_000_000);
+  if (is(["thousand", "k", "hazar", "hazaar", "हज़ार", "हजार", "ஆயிரம்", "হাজার"])) {
+    return Math.round(n * 1000);
+  }
   return Math.round(n * 100) / 100;
 }
 

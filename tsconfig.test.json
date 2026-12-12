@@ -27,6 +27,7 @@
     "tests/fallback.test.ts",
     "tests/voice-guided.test.ts",
     "tests/cyber.test.ts",
+    "tests/cyber-eval.test.ts",
     "tests/law-search.test.ts"
   ]
 }
