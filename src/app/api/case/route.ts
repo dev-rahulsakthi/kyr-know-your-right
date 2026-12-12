@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { caseRefreshSchema, parseBody } from "../../../lib/api-schemas";
 import { EcourtsApiError, fetchCaseByCnr, refreshCaseByCnr } from "@/lib/ecourts";
 import { recordCounterEvent } from "@/lib/counters";
 
@@ -58,15 +59,14 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = (await req.json()) as { cnr?: string; action?: string };
-    const cnr = typeof body.cnr === "string" ? body.cnr.trim() : "";
-    if (!cnr || body.action !== "refresh") {
+    const body = parseBody(caseRefreshSchema, await req.json().catch(() => null));
+    if (!body) {
       return NextResponse.json(
         { error: "Invalid refresh request." },
         { status: 400 }
       );
     }
-    const result = await refreshCaseByCnr(cnr);
+    const result = await refreshCaseByCnr(body.cnr);
     return NextResponse.json(result, { status: 202 });
   } catch (err) {
     if (err instanceof EcourtsApiError) {

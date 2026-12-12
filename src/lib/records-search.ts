@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { recordsSearchSchema } from "./api-schemas";
 import { normalizeRawCaseType } from "./records-format";
 
 const ECOURTSINDIA_BASE = "https://webapi.ecourtsindia.com";
@@ -296,8 +297,11 @@ export function validateRecordsSearchInput(raw: Record<string, unknown>): {
   status: RecordsStatusFilter;
   matchMode: RecordsMatchMode;
 } {
-  const name = typeof raw.name === "string" ? raw.name.trim() : "";
-  if (name.length < 3) {
+  // A body that is not an object reads as empty, so it gets the friendly
+  // "at least 3 characters" message instead of a server error.
+  const input =
+    recordsSearchSchema.safeParse(raw).data ?? recordsSearchSchema.parse({});
+  if (input.name.length < 3) {
     throw new RecordsApiError({
       errorType: "VALIDATION",
       message: "Please enter at least 3 characters of the name.",
@@ -305,7 +309,7 @@ export function validateRecordsSearchInput(raw: Record<string, unknown>): {
     });
   }
 
-  if (raw.consent !== true) {
+  if (input.consent !== true) {
     throw new RecordsApiError({
       errorType: "VALIDATION",
       message:
@@ -314,30 +318,8 @@ export function validateRecordsSearchInput(raw: Record<string, unknown>): {
     });
   }
 
-  const stateCode =
-    typeof raw.stateCode === "string" ? raw.stateCode.trim() : "";
-  const districtCode =
-    stateCode && typeof raw.districtCode === "string"
-      ? raw.districtCode.trim()
-      : "";
-
-  const role: RecordsRoleFilter =
-    raw.role === "petitioner" || raw.role === "respondent" ? raw.role : "any";
-
-  const status: RecordsStatusFilter =
-    raw.status === "pending" || raw.status === "disposed" ? raw.status : "any";
-
-  const matchMode: RecordsMatchMode =
-    raw.matchMode === "fuzzy" ? "fuzzy" : "exact";
-
-  return {
-    name,
-    stateCode,
-    districtCode,
-    role,
-    status,
-    matchMode,
-  };
+  const { name, stateCode, districtCode, role, status, matchMode } = input;
+  return { name, stateCode, districtCode, role, status, matchMode };
 }
 
 export function buildSearchQueryParams(

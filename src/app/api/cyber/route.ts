@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cyberRequestSchema, parseBody, type CyberRequest } from "../../../lib/api-schemas";
 import { generateAnswer } from "../../../lib/llm";
 import { hasEmergencySignal, hasSelfHarmSignal } from "../../../lib/safety";
 import { recordCounterEvent } from "../../../lib/counters";
@@ -14,8 +15,6 @@ import {
   type CyberCaseDraft,
 } from "../../../lib/cyber-fraud";
 import type { LanguageCode } from "../../../lib/types";
-
-const VALID_LANGS = new Set<LanguageCode>(["hi-IN", "mr-IN", "ta-IN", "bn-IN", "en-IN"]);
 
 const INTAKE_SYSTEM = `You help victims of cyber crime in India prepare a complaint for the National Cyber Crime Reporting Portal (cybercrime.gov.in). You do NOT file anything and you do NOT give legal advice.
 Read the victim's account and reply with ONE JSON object only, no other text, using exactly these keys:
@@ -57,22 +56,12 @@ Do not explain, guess, summarise or add anything that is not visible. If the tex
 
 /** ~5 MB image as base64; the client downsizes before upload, so this is a guard. */
 const MAX_SCREENSHOT_BASE64_LEN = 7_500_000;
+type IntakeBody = Extract<CyberRequest, { action: "intake" }>;
+type StatusBody = Extract<CyberRequest, { action: "status" }>;
+type ScreenshotBody = Extract<CyberRequest, { action: "screenshot" }>;
+
 const SCREENSHOT_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 const MAX_SCREENSHOT_TEXT_CHARS = 1500;
-
-interface IntakeBody {
-  action: "intake";
-  description?: string;
-  languageCode?: LanguageCode;
-  today?: string;
-}
-
-interface ScreenshotBody {
-  action: "screenshot";
-  imageBase64?: string;
-  mimeType?: string;
-  languageCode?: LanguageCode;
-}
 
 /** Funnel events the browser may report. Counts only; no content is accepted. */
 const CLIENT_EVENTS = {
@@ -84,18 +73,6 @@ const CLIENT_EVENTS = {
   tracker_add: "cyber_tracker_add",
 } as const;
 
-interface EventBody {
-  action: "event";
-  event?: string;
-}
-
-interface StatusBody {
-  action: "status";
-  statusText?: string;
-  fraudType?: string;
-  languageCode?: LanguageCode;
-}
-
 function safetyFlags(text: string) {
   return {
     selfHarm: hasSelfHarmSignal(text),
@@ -104,10 +81,8 @@ function safetyFlags(text: string) {
 }
 
 async function handleIntake(body: IntakeBody) {
-  const description = (body.description || "").trim();
-  const lang: LanguageCode = VALID_LANGS.has(body.languageCode as LanguageCode)
-    ? (body.languageCode as LanguageCode)
-    : "en-IN";
+  const description = body.description;
+  const lang: LanguageCode = body.languageCode;
   if (!description) {
     return NextResponse.json({ error: "Please describe what happened." }, { status: 400 });
   }
@@ -117,9 +92,7 @@ async function handleIntake(body: IntakeBody) {
       { status: 400 }
     );
   }
-  const today = /^\d{4}-\d{2}-\d{2}$/.test(body.today || "")
-    ? (body.today as string)
-    : new Date().toISOString().slice(0, 10);
+  const today = body.today ?? new Date().toISOString().slice(0, 10);
 
   const heuristic = extractHeuristicDraft(description);
   let draft: CyberCaseDraft = heuristic;
@@ -162,11 +135,9 @@ async function handleIntake(body: IntakeBody) {
 }
 
 async function handleScreenshot(body: ScreenshotBody) {
-  const data = body.imageBase64 || "";
-  const mimeType = body.mimeType || "";
-  const lang: LanguageCode = VALID_LANGS.has(body.languageCode as LanguageCode)
-    ? (body.languageCode as LanguageCode)
-    : "en-IN";
+  const data = body.imageBase64;
+  const mimeType = body.mimeType;
+  const lang: LanguageCode = body.languageCode;
   if (!data || !SCREENSHOT_TYPES.has(mimeType) || !/^[A-Za-z0-9+/=]+$/.test(data.slice(0, 200))) {
     return NextResponse.json({ error: "UNSUPPORTED_IMAGE" }, { status: 400 });
   }
@@ -199,10 +170,8 @@ async function handleScreenshot(body: ScreenshotBody) {
 }
 
 async function handleStatus(body: StatusBody) {
-  const statusText = (body.statusText || "").trim();
-  const lang: LanguageCode = VALID_LANGS.has(body.languageCode as LanguageCode)
-    ? (body.languageCode as LanguageCode)
-    : "en-IN";
+  const statusText = body.statusText;
+  const lang: LanguageCode = body.languageCode;
   if (!statusText) {
     return NextResponse.json({ error: "Please paste the status text." }, { status: 400 });
   }
@@ -239,16 +208,16 @@ async function handleStatus(body: StatusBody) {
 }
 
 export async function POST(req: NextRequest) {
-  let body: IntakeBody | StatusBody | ScreenshotBody | EventBody;
-  try {
-    body = (await req.json()) as IntakeBody | StatusBody | ScreenshotBody | EventBody;
-  } catch {
+  const raw: unknown = await req.json().catch(() => undefined);
+  if (raw === undefined) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
-  if (body?.action === "intake") return handleIntake(body);
-  if (body?.action === "status") return handleStatus(body);
-  if (body?.action === "screenshot") return handleScreenshot(body);
-  if (body?.action === "event") {
+  const body = parseBody(cyberRequestSchema, raw);
+  if (!body) return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+  if (body.action === "intake") return handleIntake(body);
+  if (body.action === "status") return handleStatus(body);
+  if (body.action === "screenshot") return handleScreenshot(body);
+  if (body.action === "event") {
     const key = CLIENT_EVENTS[body.event as keyof typeof CLIENT_EVENTS];
     if (!key) return NextResponse.json({ error: "Unknown event." }, { status: 400 });
     recordCounterEvent(key);

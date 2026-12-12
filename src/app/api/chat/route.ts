@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { chatAttachmentSchema, chatRequestSchema, parseBody } from "@/lib/api-schemas";
 import { recordCounterEvent } from "@/lib/counters";
 import {
   loadLawsContextFallback,
@@ -35,17 +36,6 @@ const ALLOWED_ATTACHMENT_TYPES = new Set([
 ]);
 const MAX_ATTACHMENT_BASE64_LEN = 7_500_000; // ~5 MB binary
 
-interface ChatRequestBody {
-  message?: string;
-  languageCode?: LanguageCode;
-  topic?: string;
-  history?: Array<{ role: "user" | "assistant"; text: string }>;
-  caseContext?: CaseRecord | null;
-  caseExplain?: boolean;
-  hiddenCaseContext?: Record<string, unknown> | null;
-  attachment?: ChatAttachmentPayload | null;
-}
-
 function formatNormalizedCaseForLlm(c: CaseRecord): string {
   const hearingsText =
     c.recent_hearings.length > 0
@@ -81,22 +71,20 @@ function formatNormalizedCaseForLlm(c: CaseRecord): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as ChatRequestBody;
-    const rawMessage = body.message?.trim() || "";
-    const languageCode: LanguageCode = body.languageCode || "en-IN";
-    const topic = typeof body.topic === "string" ? body.topic.trim() : "";
-    const history = Array.isArray(body.history) ? body.history : [];
-    const caseContext = body.caseContext ?? null;
-    const rawAttachment = body.attachment ?? null;
+    const body = parseBody(chatRequestSchema, await req.json().catch(() => null));
+    if (!body) {
+      return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    }
+    const rawMessage = body.message;
+    const languageCode: LanguageCode = body.languageCode;
+    const topic = body.topic;
+    const history = body.history;
+    const caseContext = body.caseContext;
 
     let attachment: ChatAttachmentPayload | null = null;
-    if (rawAttachment) {
-      if (
-        !rawAttachment.name ||
-        !rawAttachment.mimeType ||
-        !rawAttachment.dataBase64 ||
-        !ALLOWED_ATTACHMENT_TYPES.has(rawAttachment.mimeType)
-      ) {
+    if (body.attachment) {
+      const rawAttachment = parseBody(chatAttachmentSchema, body.attachment);
+      if (!rawAttachment || !ALLOWED_ATTACHMENT_TYPES.has(rawAttachment.mimeType)) {
         return NextResponse.json(
           {
             error:
@@ -114,7 +102,7 @@ export async function POST(req: NextRequest) {
         );
       }
       attachment = {
-        name: rawAttachment.name.slice(0, 120),
+        name: rawAttachment.name,
         mimeType: rawAttachment.mimeType,
         dataBase64: rawAttachment.dataBase64,
       };
@@ -294,7 +282,7 @@ export async function POST(req: NextRequest) {
       }
 
       let hiddenJsonBlock = "";
-      if (body.hiddenCaseContext && typeof body.hiddenCaseContext === "object") {
+      if (body.hiddenCaseContext) {
         const sanitizedHidden: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(body.hiddenCaseContext)) {
           if (
