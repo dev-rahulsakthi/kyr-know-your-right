@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import type { CaseRecord, LanguageCode } from "./types";
+import { LAWYER_CASE_TYPES } from "./lawyer-finder";
 
 export const LANGUAGE_CODES = [
   "hi-IN",
@@ -130,6 +131,31 @@ export const cyberRequestSchema = z.discriminatedUnion("action", [
 ]);
 
 export type CyberRequest = z.infer<typeof cyberRequestSchema>;
+
+// ---- /api/lawyer ----
+
+/** A 2-letter eCourts state code, or "" when not one. */
+const stateCode = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).catch("");
+/** A numeric eCourts district code, or "" when not one. */
+const districtCode = z.string().trim().regex(/^\d{1,4}$/).catch("");
+
+export const lawyerRequestSchema = z.discriminatedUnion("action", [
+  /** A place the user named → matching districts (+ courts of the first). */
+  z.object({ action: z.literal("place"), place: text }),
+  /** Court complexes of one district (the DLSA is at the main one). */
+  z.object({ action: z.literal("courts"), stateCode, districtCode, label: text }),
+  /** The lawyers on the user's own case, by CNR. */
+  z.object({ action: z.literal("case"), cnr: text }),
+  /** Advocates who often appear in this kind of case in the district. */
+  z.object({
+    action: z.literal("advocates"),
+    caseType: z.enum(LAWYER_CASE_TYPES).catch("other"),
+    stateCode,
+    districtCode,
+  }),
+]);
+
+export type LawyerRequest = z.infer<typeof lawyerRequestSchema>;
 
 // ---- /api/records/search ----
 

@@ -16,7 +16,7 @@ export {
   pickToolGroupsForConversation,
   type ToolGroup,
 } from "./catalog";
-export { callEcourtsTool, isEcourtsMcpEnabled } from "./client";
+export { callEcourtsTool, callEcourtsToolData, isEcourtsMcpEnabled } from "./client";
 export { buildEcourtsTools, ECOURTS_PLAYBOOK, MAX_TOOL_CALLS } from "./agent";
 export { compactSchema, resultText } from "./results";
 export { clearEcourtsCache, stableJson } from "./cache";

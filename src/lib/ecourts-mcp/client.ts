@@ -83,19 +83,63 @@ export async function callEcourtsTool(name: string, args: Record<string, unknown
   const cached = cacheKey ? readCache(cacheKey) : undefined;
   if (cached !== undefined) return cached;
 
-  const call = async () =>
-    (await getClient()).callTool({ name, arguments: input, options: { timeout: TOOL_CALL_TIMEOUT_MS } });
-  let res: unknown;
-  try {
-    res = await call();
-  } catch (err) {
-    if (!isConnectionError(err)) throw err;
-    resetClient();
-    res = await call();
-  }
+  const res = await callRaw(name, input, TOOL_CALL_TIMEOUT_MS);
   const text = resultText(res);
   if (cacheKey && !(res as { isError?: boolean })?.isError) writeCache(cacheKey, text);
   return text;
+}
+
+/** Longest a structured-data call may take (a district-wide case search can take ~25 s). */
+export const MAX_DATA_CALL_TIMEOUT_MS = 35_000;
+
+/**
+ * Calls one allowed tool for code, not the model: returns the structured data
+ * the server sends in <raw_json> (uncut), or null when there is none. Throws
+ * when the server reports an error. With `cache`, the answer is kept for a
+ * day even for tools the model's calls don't cache.
+ */
+export async function callEcourtsToolData(
+  name: string,
+  args: Record<string, unknown>,
+  opts: { timeoutMs?: number; cache?: boolean } = {}
+): Promise<unknown> {
+  if (!toolSpec(name)) throw new Error(`Tool not allowed: ${name}`);
+  const cacheKey = opts.cache ? `data:${name}:${stableJson(args)}` : null;
+  const cached = cacheKey ? readCache(cacheKey) : undefined;
+  if (cached !== undefined) return JSON.parse(cached);
+
+  const timeout = Math.min(opts.timeoutMs ?? TOOL_CALL_TIMEOUT_MS, MAX_DATA_CALL_TIMEOUT_MS);
+  const res = (await callRaw(name, { ...args }, timeout)) as {
+    content?: Array<{ type: string; text?: string }>;
+    isError?: boolean;
+  };
+  if (res?.isError) throw new Error(`Lookup failed: ${name}`);
+  const text = (res?.content ?? []).map((c) => (c.type === "text" ? c.text ?? "" : "")).join("\n");
+  const data = parseRawJsonBlock(text);
+  if (cacheKey && data !== null) writeCache(cacheKey, JSON.stringify(data));
+  return data;
+}
+
+function parseRawJsonBlock(text: string): unknown {
+  const m = text.match(/<raw_json>\s*([\s\S]*?)\s*(?:<\/raw_json>|$)/);
+  if (!m) return null;
+  try {
+    return JSON.parse(m[1]);
+  } catch {
+    return null;
+  }
+}
+
+/** One tool call; a dropped session is reconnected once. */
+async function callRaw(name: string, input: Record<string, unknown>, timeout: number): Promise<unknown> {
+  const call = async () => (await getClient()).callTool({ name, arguments: input, options: { timeout } });
+  try {
+    return await call();
+  } catch (err) {
+    if (!isConnectionError(err)) throw err;
+    resetClient();
+    return await call();
+  }
 }
 
 function isConnectionError(err: unknown): boolean {

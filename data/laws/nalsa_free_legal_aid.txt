@@ -1,29 +1,33 @@
 Title: NALSA Free Legal Aid (Legal Services Authorities Act, 1987)
-Source-URL: https://nalsa.gov.in
-Last-Verified: 2026-12-06
+Source-URL: https://nalsa.gov.in/legal-aid/
+Last-Verified: 2026-12-13
 Review-Status: draft_unreviewed
-Tags: nalsa, legal aid, free lawyer, 15100, lok adalat, dlsa, slsa
+Tags: nalsa, legal aid, free lawyer, find a lawyer, need a lawyer, 15100, tele-law, 14454, lok adalat, dlsa, slsa
 
 NALSA FREE LEGAL AID (LEGAL SERVICES AUTHORITIES ACT, 1987) - PLAIN LANGUAGE SUMMARY
 
 What is NALSA:
-- NALSA stands for the National Legal Services Authority. Along with State (SLSA) and District (DLSA) Legal Services Authorities, it provides free and competent legal services to eligible people across India.
+- NALSA is the National Legal Services Authority. With the State (SLSA) and District (DLSA) Legal Services Authorities, it gives free legal services to eligible people across India.
 
-Who is eligible for completely FREE legal aid:
-- Every woman and every child (irrespective of income).
+Who gets FREE legal aid (section 12 of the Act):
+- Every woman and every child (up to 18), whatever their income.
 - Members of Scheduled Castes (SC) and Scheduled Tribes (ST).
-- Industrial workers and victims of trafficking or forced labour.
-- Persons with disabilities.
-- Persons in custody (jail or protective home).
-- Victims of mass disasters, ethnic violence, flood, drought, or earthquake.
-- Anyone whose annual income is below the limit set by their state (typically Rs. 1 lakh to Rs. 5 lakh depending on the state; Rs. 5 lakh for Supreme Court cases).
+- Victims of trafficking or begar (forced labour).
+- Persons with a mental illness or other disability.
+- Victims of a mass disaster, ethnic violence, caste atrocity, flood, drought, earthquake or industrial disaster.
+- Industrial workers.
+- Persons in custody, including a protective home, juvenile home or psychiatric hospital.
+- Anyone whose yearly income is below the limit set by their state. NALSA lists Rs 3 lakh in most states and lower in some; Rs 5 lakh for Supreme Court cases. The DLSA confirms the limit.
+- An affidavit stating your income is usually enough (section 13).
 
 What free legal aid includes:
 - A free lawyer to represent you in court.
-- Payment of court fees, process fees, and witness expenses.
-- Help with drafting applications, appeals, and getting certified copies of orders.
-- Mediation and Lok Adalat (fast, amicable, no-court-fee settlement of disputes).
+- Court fees, process fees and witness expenses paid.
+- Help drafting applications and appeals, and getting certified copies of orders.
+- Mediation and Lok Adalat (quick settlement, no court fee).
 
-How to reach NALSA:
-- Toll-free 24x7 Legal Aid Helpline: 15100
-- Online portal: nalsa.gov.in (you can apply online or visit the District Legal Services Authority office at your local district court complex).
+How to get it:
+- Call the free 24x7 Legal Aid Helpline: 15100.
+- Visit the DLSA office, usually at the district court complex. Carry an ID, your papers and any FIR or case number.
+- Apply online through nalsa.gov.in.
+- Tele-Law (14454): free advice from a lawyer by phone or video, also at a Common Service Centre.

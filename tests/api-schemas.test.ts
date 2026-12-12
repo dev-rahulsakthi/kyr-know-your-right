@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   chatRequestSchema,
   cyberRequestSchema,
+  lawyerRequestSchema,
   parseBody,
   ttsRequestSchema,
 } from "../src/lib/api-schemas";
@@ -73,4 +74,25 @@ test("records: keeps its friendly messages, drops a district without a state", (
   assert.equal(ok.districtCode, "");
   assert.equal(ok.role, "any");
   assert.equal(ok.matchMode, "exact");
+});
+
+test("lawyer schema: codes are checked, unknown case types fall back to 'other'", () => {
+
+  assert.deepEqual(parseBody(lawyerRequestSchema, { action: "place", place: "  Pune " }), {
+    action: "place",
+    place: "Pune",
+  });
+  assert.deepEqual(
+    parseBody(lawyerRequestSchema, { action: "advocates", caseType: "cheque", stateCode: "mh", districtCode: "25" }),
+    { action: "advocates", caseType: "cheque", stateCode: "MH", districtCode: "25" }
+  );
+  const bad = parseBody(lawyerRequestSchema, {
+    action: "advocates",
+    caseType: "anything; DROP",
+    stateCode: "Maharashtra",
+    districtCode: "25 OR 1",
+    advocates: "Ramesh Kumar",
+  });
+  assert.deepEqual(bad, { action: "advocates", caseType: "other", stateCode: "", districtCode: "" });
+  assert.equal(parseBody(lawyerRequestSchema, { action: "search", name: "Ramesh" }), null);
 });
