@@ -204,3 +204,47 @@ test("when every AI provider fails, text questions get the local summary instead
     }
   }
 });
+
+test("Groq rate limit on the main model moves straight to the second Groq model", async () => {
+  const saved = {
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    GROQ_MODEL: process.env.GROQ_MODEL,
+    GROQ_FALLBACK_MODEL: process.env.GROQ_FALLBACK_MODEL,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+  };
+  const realFetch = globalThis.fetch;
+  const calls: Array<{ model: string; reasoning?: string }> = [];
+  process.env.GROQ_API_KEY = "mock-groq-val";
+  process.env.GROQ_MODEL = "main-model";
+  delete process.env.GROQ_FALLBACK_MODEL;
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  globalThis.fetch = (async (_url: string, init?: { body?: string }) => {
+    const body = JSON.parse(init?.body || "{}");
+    calls.push({ model: body.model, reasoning: body.reasoning_effort });
+    if (body.model === "main-model") {
+      return new Response(JSON.stringify({ error: { message: "rate limited" } }), { status: 429 });
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: "answer from second model" } }] }), {
+      status: 200,
+    });
+  }) as typeof fetch;
+  try {
+    const started = Date.now();
+    const result = await generateAnswer({ system: "s", context: "", question: "q", lang: "en-IN" });
+    assert.equal(result.provider, "groq");
+    assert.equal(result.text, "answer from second model");
+    assert.deepEqual(calls, [
+      { model: "main-model", reasoning: undefined },
+      { model: "openai/gpt-oss-120b", reasoning: "low" },
+    ]);
+    assert.ok(Date.now() - started < 500, "no retry wait before switching models");
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});

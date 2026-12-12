@@ -119,9 +119,13 @@ async function callGroqWithRetries(
   apiKey: string,
   model: string,
   messages: Array<{ role: string; content: string }>,
-  maxTokens = 600
+  maxTokens = 600,
+  opts: { retryRateLimit?: boolean } = {}
 ): Promise<string> {
   let lastError: unknown;
+  const retryRateLimit = opts.retryRateLimit ?? true;
+  // gpt-oss models reason before answering; keep that short and leave room for it.
+  const reasoning = /gpt-oss/i.test(model);
 
   for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt++) {
     try {
@@ -135,8 +139,9 @@ async function callGroqWithRetries(
           body: JSON.stringify({
             model,
             messages,
-            max_tokens: maxTokens,
+            max_tokens: reasoning ? maxTokens + 300 : maxTokens,
             temperature: 0.2,
+            ...(reasoning ? { reasoning_effort: "low" } : {}),
           }),
         }),
         ATTEMPT_TIMEOUT_MS
@@ -171,7 +176,8 @@ async function callGroqWithRetries(
         if (
           NON_RETRYABLE_STATUSES.has(status) ||
           !RETRYABLE_STATUSES.has(status) ||
-          attempt > retryBudget(status)
+          attempt > retryBudget(status) ||
+          (status === 429 && !retryRateLimit)
         ) {
           throw err;
         }
@@ -198,7 +204,8 @@ async function callGroqWithRetries(
       if (
         NON_RETRYABLE_STATUSES.has(status) ||
         !RETRYABLE_STATUSES.has(status) ||
-        attempt > retryBudget(status)
+        attempt > retryBudget(status) ||
+        (status === 429 && !retryRateLimit)
       ) {
         throw err;
       }
@@ -328,7 +335,15 @@ async function generateAnswerWithProviders({
 
   // 1. High-speed LLM: Groq (skip for binary image/PDF attachments so Gemini/Claude can inspect them)
   if (groqKey && !isBinaryAttachment) {
-    const model = process.env.GROQ_MODEL?.trim() || "qwen/qwen3.8-27b";
+    const primaryModel = process.env.GROQ_MODEL?.trim() || "qwen/qwen3.8-27b";
+    // Groq rate limits are per model, so a second model doubles free capacity.
+    // GROQ_FALLBACK_MODEL=none turns this off.
+    const fallbackSetting = process.env.GROQ_FALLBACK_MODEL?.trim();
+    const fallbackModel =
+      fallbackSetting === "none" ? "" : fallbackSetting || "openai/gpt-oss-120b";
+    const groqModels = [primaryModel, fallbackModel].filter(
+      (m, i, all) => m && all.indexOf(m) === i
+    );
     const recentHistory = history.slice(-8).map((turn) => ({
       role: turn.role,
       content: turn.text,
@@ -341,27 +356,33 @@ async function generateAnswerWithProviders({
       { role: "user", content: userContent },
     ];
 
-    try {
-      const text = await callGroqWithRetries(
-        groqKey,
-        model,
-        messages,
-        maxOutputTokens ?? 600
-      );
-      return {
-        text:
-          text ||
-          "I am not sure. Please call NALSA free legal aid at 15100.",
-        provider: "groq",
-        isFallback: false,
-      };
-    } catch (err) {
-      if (err instanceof LlmConfigError && !geminiKey && !anthropicKey) {
-        throw err;
+    let lastGroqError: unknown = null;
+    for (const [i, model] of groqModels.entries()) {
+      try {
+        const text = await callGroqWithRetries(
+          groqKey,
+          model,
+          messages,
+          maxOutputTokens ?? 600,
+          // With another model left to try, a rate limit moves on at once.
+          { retryRateLimit: i === groqModels.length - 1 }
+        );
+        return {
+          text:
+            text ||
+            "I am not sure. Please call NALSA free legal aid at 15100.",
+          provider: "groq",
+          isFallback: false,
+        };
+      } catch (err) {
+        lastGroqError = err;
       }
-      if (!geminiKey && !anthropicKey && !geminiCallerOverride) {
-        throw new LlmUnavailableError();
-      }
+    }
+    if (lastGroqError instanceof LlmConfigError && !geminiKey && !anthropicKey) {
+      throw lastGroqError;
+    }
+    if (!geminiKey && !anthropicKey && !geminiCallerOverride) {
+      throw new LlmUnavailableError();
     }
   }
 
