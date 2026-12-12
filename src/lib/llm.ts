@@ -352,12 +352,16 @@ async function generateAnswerWithProviders({
   // 1. High-speed LLM: Groq (skip for binary image/PDF attachments so Gemini/Claude can inspect them)
   if (groqKey && !isBinaryAttachment) {
     const primaryModel = process.env.GROQ_MODEL?.trim() || "qwen/qwen3.8-27b";
-    // Groq rate limits are per model, so a second model doubles free capacity.
-    // GROQ_FALLBACK_MODEL=none turns this off.
+    // Groq rate limits are per model, so each extra model adds free capacity.
+    // GROQ_FALLBACK_MODEL is a comma-separated list; "none" turns it off.
     const fallbackSetting = process.env.GROQ_FALLBACK_MODEL?.trim();
-    const fallbackModel =
-      fallbackSetting === "none" ? "" : fallbackSetting || "openai/gpt-oss-120b";
-    const groqModels = [primaryModel, fallbackModel].filter(
+    const fallbackModels =
+      fallbackSetting === "none"
+        ? []
+        : (fallbackSetting || "openai/gpt-oss-120b,openai/gpt-oss-20b")
+            .split(",")
+            .map((m) => m.trim());
+    const groqModels = [primaryModel, ...fallbackModels].filter(
       (m, i, all) => m && all.indexOf(m) === i
     );
     const recentHistory = history.slice(-8).map((turn) => ({

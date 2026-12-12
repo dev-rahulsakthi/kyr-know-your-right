@@ -248,3 +248,35 @@ test("Groq rate limit on the main model moves straight to the second Groq model"
     }
   }
 });
+
+test("when every Groq model is rate limited, each is tried once before giving up on Groq", async () => {
+  const saved = {
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    GROQ_MODEL: process.env.GROQ_MODEL,
+    GROQ_FALLBACK_MODEL: process.env.GROQ_FALLBACK_MODEL,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+  };
+  const realFetch = globalThis.fetch;
+  const models: string[] = [];
+  process.env.GROQ_API_KEY = "mock-groq-val";
+  process.env.GROQ_MODEL = "main-model";
+  delete process.env.GROQ_FALLBACK_MODEL;
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  globalThis.fetch = (async (_url: string, init?: { body?: string }) => {
+    models.push(JSON.parse(init?.body || "{}").model);
+    return new Response(JSON.stringify({ error: { message: "rate limited" } }), { status: 429 });
+  }) as typeof fetch;
+  try {
+    const result = await generateAnswer({ system: "s", context: "", question: "what is RTI", lang: "en-IN" });
+    assert.equal(result.provider, "local", "falls back to the local summary, never an error");
+    assert.deepEqual(models.slice(0, 3), ["main-model", "openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});

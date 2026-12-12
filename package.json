@@ -18,7 +18,9 @@
     "test:responsive": "playwright test tests/e2e/responsive.spec.ts",
     "cost:estimate": "node scripts/cost-estimate.mjs",
     "verify": "npm run typecheck && npm run i18n:check && npm run secrets:check && npm test && npm run build",
-    "eval:cyber": "tsc -p tsconfig.test.json && node scripts/eval-cyber.mjs"
+    "eval:cyber": "tsc -p tsconfig.test.json && node scripts/eval-cyber.mjs",
+    "check:screenshots": "node scripts/check-screenshots.mjs",
+    "check:offscript": "node scripts/offscript-check.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
