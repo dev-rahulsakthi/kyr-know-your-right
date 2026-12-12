@@ -169,20 +169,20 @@ export default function PwaShell() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2"
+      className="fixed right-4 bottom-4 left-4 z-50 flex flex-col items-end gap-2 sm:left-auto"
     >
       {isOffline && (
-        <div className="flex items-center gap-2 rounded-2xl bg-[#92400E] px-3.5 py-2 text-[13px] font-medium text-white shadow-lg">
+        <div className="flex max-w-full items-center gap-2 rounded-2xl bg-[#92400E] px-3.5 py-2 text-[13px] font-medium text-white shadow-lg">
           <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{t("chat.pwaOfflineNotice")}</span>
         </div>
       )}
       {waitingWorker && (
-        <div className="flex items-center gap-2 rounded-2xl bg-[#0F172A] px-3.5 py-2 text-[13px] font-medium text-white shadow-lg">
+        <div className="flex max-w-full items-center gap-2 rounded-2xl bg-[#0F172A] px-3.5 py-2 text-[13px] font-medium text-white shadow-lg">
           <button
             type="button"
             onClick={handleReload}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#1F3A8A] px-3 py-1 text-[12px] font-semibold text-white hover:bg-[#172D6B]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#1F3A8A] px-3 py-1 text-[12px] font-semibold text-white hover:bg-[#172D6B] sm:min-h-0"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>

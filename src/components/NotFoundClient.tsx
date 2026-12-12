@@ -10,11 +10,11 @@ export default function NotFoundClient() {
       lang={uiLanguage === "xx" ? "en" : uiLanguage}
       className="flex min-h-dvh flex-col items-center justify-center bg-[#FBFAF7] px-4 text-center text-[#1B1A17]"
     >
-      <div className="max-w-md rounded-[12px] border border-[#E7E4DD] bg-white p-8">
+      <div className="w-full max-w-md rounded-[12px] border border-[#E7E4DD] bg-white p-6 sm:p-8">
         <p className="text-sm font-semibold text-[#6B6860] tabular-nums">
           {t("notFound.code")}
         </p>
-        <h1 className="font-heading mt-2 text-[32px] font-semibold leading-tight text-[#1B1A17]">
+        <h1 className="font-heading mt-2 text-[26px] font-semibold leading-tight text-[#1B1A17] sm:text-[32px]">
           {t("notFound.title")}
         </h1>
         <p className="mt-3 text-base text-[#6B6860]">

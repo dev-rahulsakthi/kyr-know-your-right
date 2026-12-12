@@ -494,7 +494,7 @@ export default function CaseStatusPanel({
   if (!ecourtsConfigured) {
     return (
       <div className="space-y-4">
-        <div className="rounded-[12px] border border-[#E7E4DD] bg-white p-6">
+        <div className="rounded-[12px] border border-[#E7E4DD] bg-white p-4 sm:p-6">
           <div className="flex items-start gap-3">
             <AlertCircle
               className="mt-0.5 h-5 w-5 shrink-0 text-[#7A5200]"
@@ -517,7 +517,7 @@ export default function CaseStatusPanel({
 
   return (
     <div lang={uiLanguage === "xx" ? "en" : uiLanguage} className="space-y-6">
-      <section className="rounded-[12px] border border-[#E7E4DD] bg-white p-6">
+      <section className="rounded-[12px] border border-[#E7E4DD] bg-white p-4 sm:p-6">
         <h2 className="font-heading text-[24px] font-semibold leading-snug text-[#1B1A17]">
           {t("caseStatus.title")}
         </h2>
@@ -547,7 +547,7 @@ export default function CaseStatusPanel({
                 onChange={(e) => setCnrInput(e.target.value)}
                 placeholder={t("caseStatus.cnrPlaceholder")}
                 maxLength={16}
-                className="min-h-[48px] flex-1 rounded-[8px] border border-[#E7E4DD] bg-[#FBFAF7] px-3 text-[16px] font-medium uppercase tabular-nums text-[#1B1A17] placeholder:normal-case placeholder:text-[#6B6860] focus:border-[#1F3A8A] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2"
+                className="min-h-[48px] min-w-0 flex-1 rounded-[8px] border border-[#E7E4DD] bg-[#FBFAF7] px-3 text-[16px] font-medium uppercase tabular-nums text-[#1B1A17] placeholder:normal-case placeholder:text-[#6B6860] focus:border-[#1F3A8A] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2"
               />
               <button
                 type="button"
@@ -574,7 +574,7 @@ export default function CaseStatusPanel({
               type="checkbox"
               checked={consentChecked}
               onChange={(e) => setConsentChecked(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded-[4px] border-[#E7E4DD] accent-[#1F3A8A]"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded-[4px] border-[#E7E4DD] accent-[#1F3A8A]"
             />
             <span>{t("records.consentLabel")}</span>
           </label>
@@ -591,9 +591,9 @@ export default function CaseStatusPanel({
         {error && (
           <div
             role="alert"
-            className="mt-4 flex items-start justify-between gap-3 rounded-[8px] border border-[#B42318]/30 bg-[#FDECEA] p-3 text-[14px] font-medium text-[#B42318]"
+            className="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-[8px] border border-[#B42318]/30 bg-[#FDECEA] p-3 text-[14px] font-medium text-[#B42318]"
           >
-            <span>{error}</span>
+            <span className="min-w-0 flex-1">{error}</span>
             <button
               type="button"
               onClick={() => void lookupCnr(cnrInput)}
@@ -611,10 +611,10 @@ export default function CaseStatusPanel({
       </section>
 
       {loadedCase && (
-        <section className="space-y-4 rounded-[12px] border border-[#E7E4DD] bg-white p-6">
+        <section className="kyr-break-anywhere space-y-4 rounded-[12px] border border-[#E7E4DD] bg-white p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E4DD] pb-4">
-            <div>
-              <div className="flex items-center gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <h3 className="text-[18px] font-semibold tabular-nums text-[#1B1A17]">
                   {loadedCase.cnr}
                 </h3>
