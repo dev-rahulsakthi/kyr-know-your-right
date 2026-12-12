@@ -63,6 +63,21 @@ interface ScreenshotBody {
   languageCode?: LanguageCode;
 }
 
+/** Funnel events the browser may report. Counts only; no content is accepted. */
+const CLIENT_EVENTS = {
+  partner_visit: "cyber_partner_visit",
+  voice_guide: "cyber_voice_guide",
+  portal_copy: "cyber_portal_copy",
+  letter_copy: "cyber_letter_copy",
+  share: "cyber_share",
+  tracker_add: "cyber_tracker_add",
+} as const;
+
+interface EventBody {
+  action: "event";
+  event?: string;
+}
+
 interface StatusBody {
   action: "status";
   statusText?: string;
@@ -123,7 +138,8 @@ async function handleIntake(body: IntakeBody) {
     // AI unavailable: fall back to the regex extraction; the user fills the rest.
   }
 
-  recordCounterEvent(aiUsed ? "chat_turn" : "chat_fallback");
+  recordCounterEvent("cyber_intake");
+  if (!aiUsed) recordCounterEvent("ai_fallback");
   return NextResponse.json({
     draft,
     aiUsed,
@@ -146,6 +162,7 @@ async function handleScreenshot(body: ScreenshotBody) {
   if (data.length > MAX_SCREENSHOT_BASE64_LEN) {
     return NextResponse.json({ error: "IMAGE_TOO_LARGE" }, { status: 413 });
   }
+  recordCounterEvent("cyber_screenshot");
   // Nothing is stored: the image is passed to the AI provider once and dropped.
   const result = await generateAnswer({
     system: SCREENSHOT_SYSTEM,
@@ -211,14 +228,20 @@ async function handleStatus(body: StatusBody) {
 }
 
 export async function POST(req: NextRequest) {
-  let body: IntakeBody | StatusBody | ScreenshotBody;
+  let body: IntakeBody | StatusBody | ScreenshotBody | EventBody;
   try {
-    body = (await req.json()) as IntakeBody | StatusBody | ScreenshotBody;
+    body = (await req.json()) as IntakeBody | StatusBody | ScreenshotBody | EventBody;
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
   if (body?.action === "intake") return handleIntake(body);
   if (body?.action === "status") return handleStatus(body);
   if (body?.action === "screenshot") return handleScreenshot(body);
+  if (body?.action === "event") {
+    const key = CLIENT_EVENTS[body.event as keyof typeof CLIENT_EVENTS];
+    if (!key) return NextResponse.json({ error: "Unknown event." }, { status: 400 });
+    recordCounterEvent(key);
+    return NextResponse.json({ ok: true });
+  }
   return NextResponse.json({ error: "Unknown action." }, { status: 400 });
 }

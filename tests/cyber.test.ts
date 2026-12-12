@@ -374,3 +374,20 @@ test("partners: only listed ids are accepted", () => {
   assert.equal(findPartner("sbi"), null);
   assert.equal(findPartner(null), null);
 });
+
+test("funnel events: only allow-listed events are counted, and nothing else is accepted", async () => {
+  const { POST } = await import("../src/app/api/cyber/route");
+  const { NextRequest } = await import("next/server");
+  const send = (body: unknown) =>
+    POST(
+      new NextRequest("http://localhost/api/cyber", {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+  assert.equal((await send({ action: "event", event: "share" })).status, 200);
+  assert.equal((await send({ action: "event", event: "portal_copy" })).status, 200);
+  assert.equal((await send({ action: "event", event: "steal_data" })).status, 400);
+  assert.equal((await send({ action: "event" })).status, 400);
+});

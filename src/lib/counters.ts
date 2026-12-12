@@ -13,6 +13,15 @@ export const ALLOWED_COUNTER_KEYS = [
   "local_law_hit",
   "ai_fallback",
   "error_5xx",
+  // Cyber fraud help funnel (counts only, no content)
+  "cyber_intake",
+  "cyber_screenshot",
+  "cyber_partner_visit",
+  "cyber_voice_guide",
+  "cyber_portal_copy",
+  "cyber_letter_copy",
+  "cyber_share",
+  "cyber_tracker_add",
 ] as const;
 
 export type CounterKey = (typeof ALLOWED_COUNTER_KEYS)[number];

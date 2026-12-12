@@ -177,6 +177,29 @@ function ListInput({
   );
 }
 
+
+type FunnelEvent =
+  | "partner_visit"
+  | "voice_guide"
+  | "portal_copy"
+  | "letter_copy"
+  | "share"
+  | "tracker_add";
+
+/** Anonymous funnel count (no content). Fire and forget; never blocks the user. */
+function trackEvent(event: FunnelEvent) {
+  try {
+    void fetch("/api/cyber", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "event", event }),
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch {
+    // ignore
+  }
+}
+
 export default function CyberFraudPanel({
   languageCode,
   sarvamConfigured,
@@ -233,7 +256,9 @@ export default function CyberFraudPanel({
   };
 
   useEffect(() => {
-    setPartner(findPartner(new URLSearchParams(window.location.search).get("partner")));
+    const found = findPartner(new URLSearchParams(window.location.search).get("partner"));
+    setPartner(found);
+    if (found) trackEvent("partner_visit");
   }, []);
   const shotInputRef = useRef<HTMLInputElement | null>(null);
   const [lastCommandHeard, setLastCommandHeard] = useState("");
@@ -550,6 +575,7 @@ export default function CyberFraudPanel({
       return;
     }
     guideCancelRef.current = false;
+    trackEvent("voice_guide");
     await pauseHandsFree?.();
     const answers: Array<{ field: VoiceQuestionField; text: string }> = [];
     try {
@@ -926,9 +952,10 @@ export default function CyberFraudPanel({
         : d
     );
 
-  const copy = async (text: string) => {
+  const copy = async (text: string, event?: FunnelEvent) => {
     try {
       await navigator.clipboard.writeText(text);
+      if (event) trackEvent(event);
       onShowToast(t("cyber.copied"));
     } catch {
       // ignore
@@ -950,9 +977,11 @@ export default function CyberFraudPanel({
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({ title: t("cyber.share.heading"), text });
+        trackEvent("share");
         return;
       }
       await navigator.clipboard.writeText(text);
+      trackEvent("share");
       onShowToast(t("cyber.share.copied"));
     } catch (err) {
       // The user closing the share sheet is not an error.
@@ -965,6 +994,7 @@ export default function CyberFraudPanel({
       setEntryError(t("cyber.invalidReference"));
       return;
     }
+    trackEvent("tracker_add");
     setTracker((prev) => [
       ...prev,
       {
@@ -1582,7 +1612,8 @@ export default function CyberFraudPanel({
               void copy(
                 portalFields
                   .map((f) => `${t(`cyber.portalFields.${f.id}`)}:\n${f.value}`)
-                  .join("\n\n")
+                  .join("\n\n"),
+                "portal_copy"
               )
             }
           >
@@ -1611,7 +1642,7 @@ export default function CyberFraudPanel({
                 <button
                   type="button"
                   className={`${secondaryBtn} shrink-0`}
-                  onClick={() => void copy(f.value)}
+                  onClick={() => void copy(f.value, "portal_copy")}
                 >
                   <ClipboardCopy className="h-4 w-4" />
                   {t("cyber.copy")}
@@ -1650,14 +1681,17 @@ export default function CyberFraudPanel({
             {bankLetter}
           </pre>
           <div className="mt-3 flex flex-wrap gap-3">
-            <button type="button" className={secondaryBtn} onClick={() => void copy(bankLetter)}>
+            <button type="button" className={secondaryBtn} onClick={() => void copy(bankLetter, "letter_copy")}>
               <ClipboardCopy className="h-4 w-4" />
               {t("cyber.copy")}
             </button>
             <button
               type="button"
               className={secondaryBtn}
-              onClick={() => downloadText("kyr-bank-letter.txt", bankLetter, "text/plain")}
+              onClick={() => {
+                downloadText("kyr-bank-letter.txt", bankLetter, "text/plain");
+                trackEvent("letter_copy");
+              }}
             >
               <Download className="h-4 w-4" />
               {t("cyber.downloadLetter")}
