@@ -1,8 +1,9 @@
 import {
   ECOURTS_TOOL_RULES,
   MAX_TOOL_CALLS,
-  needsEcourtsTools,
   openEcourtsTools,
+  pickToolGroups,
+  type EcourtsToolSession,
 } from "@/lib/ecourts-agent";
 import { NextRequest, NextResponse } from "next/server";
 import { chatAttachmentSchema, chatRequestSchema, parseBody } from "@/lib/api-schemas";
@@ -76,6 +77,7 @@ function formatNormalizedCaseForLlm(c: CaseRecord): string {
 }
 
 export async function POST(req: NextRequest) {
+  let ecourts: EcourtsToolSession | null = null;
   try {
     const body = parseBody(chatRequestSchema, await req.json().catch(() => null));
     if (!body) {
@@ -154,6 +156,11 @@ export async function POST(req: NextRequest) {
         process.env.ANTHROPIC_API_KEY?.trim()
     );
 
+    // Court and law questions get live eCourts lookups (images and PDFs don't).
+    // The tools then replace the pre-fetched statute text and court search.
+    const toolGroups = hasLiveLlm && !attachment ? pickToolGroups(message) : [];
+    ecourts = toolGroups.length > 0 ? await openEcourtsTools(toolGroups) : null;
+
     let usedLawFallback = false;
     let usedLocalLaw: {
       title: string;
@@ -184,15 +191,31 @@ export async function POST(req: NextRequest) {
 
     if (hasLiveLlm) {
       const nalsaContext = loadNalsaProcessContext();
-      const [liveSections, courtSearch] = await Promise.all([
-        fetchLawSectionsForQuestion(message, resolvedCaseContext, topic),
-        !resolvedCaseContext
-          ? fetchCourtSearchForQuestion(message)
-          : Promise.resolve(null),
-      ]);
+      const [liveSections, courtSearch] = ecourts
+        ? [null, null]
+        : await Promise.all([
+            fetchLawSectionsForQuestion(message, resolvedCaseContext, topic),
+            !resolvedCaseContext
+              ? fetchCourtSearchForQuestion(message)
+              : Promise.resolve(null),
+          ]);
 
       let lawContext = "";
-      if (liveSections && liveSections.length > 0) {
+      if (ecourts) {
+        // Keep the prompt small: Groq's free tier allows 8,000 tokens a
+        // minute per model, and every lookup step sends the prompt again.
+        const matchedLocal = selectRelevantLawFiles(message, topic).slice(0, 2);
+        if (matchedLocal.length > 0) {
+          usedLocalLaw = {
+            title: matchedLocal.map((m) => m.title).join("; "),
+            lastVerified: matchedLocal[0].lastVerified,
+            reviewStatus: matchedLocal[0].reviewStatus,
+          };
+          lawContext = `=== LOCAL LAW SUMMARIES ===\n${matchedLocal
+            .map((m) => `=== ${m.fileName} ===\n${m.body}`)
+            .join("\n\n")}`;
+        }
+      } else if (liveSections && liveSections.length > 0) {
         const formattedSections = liveSections
           .map((s) => {
             const actLabel = s.actName || `Act ${s.actKey}`;
@@ -341,9 +364,6 @@ export async function POST(req: NextRequest) {
       ? `The user may be in danger. Start with the emergency numbers, keep it short and calm, then give general information.\n\n${baseSystem}`
       : baseSystem;
 
-    // Court and law questions get live eCourts lookups (Images and PDFs don't).
-    const ecourts =
-      !attachment && needsEcourtsTools(message) ? await openEcourtsTools() : null;
     let result: Awaited<ReturnType<typeof generateAnswer>>;
     try {
       result = await generateAnswer({
@@ -360,6 +380,10 @@ export async function POST(req: NextRequest) {
       });
     } finally {
       await ecourts?.close();
+      ecourts = null;
+    }
+    if (result.toolsUsed && result.toolsUsed.length > 0) {
+      sources.push({ label: "eCourtsIndia live lookup" });
     }
 
     recordCounterEvent("chat_turn");
@@ -390,6 +414,7 @@ export async function POST(req: NextRequest) {
       toolsUsed: result.toolsUsed ?? [],
     });
   } catch (err) {
+    await ecourts?.close();
     recordCounterEvent("error_5xx");
     if (err instanceof LlmConfigError || err instanceof LlmUnavailableError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

@@ -102,19 +102,37 @@ function statusOf(err: unknown): number {
   return 500;
 }
 
-function logAttempt(provider: ProviderName, model: string, status: number, code?: string): void {
-  // Log only provider, model, status and error code (never keys, prompts, or user text)
-  console.warn(JSON.stringify({ provider, model, status, ...(code ? { code } : {}) }));
+function logAttempt(
+  provider: ProviderName,
+  model: string,
+  status: number,
+  detail: { code?: string; limit?: number; used?: number; requested?: number } = {}
+): void {
+  // Log only provider, model, status, error code and token counts (never keys, prompts, or user text)
+  console.warn(JSON.stringify({ provider, model, status, ...detail }));
 }
 
-/** The provider's short error code (e.g. "tool_use_failed"), never its message. */
-function errorCodeOf(err: unknown): string | undefined {
-  if (!APICallError.isInstance(err) || !err.responseBody) return undefined;
+/**
+ * The provider's short error code (e.g. "tool_use_failed") and, for Groq's
+ * size limits, the token count it was asked for. Never the message itself.
+ */
+function errorDetailOf(err: unknown): { code?: string; limit?: number; used?: number; requested?: number } {
+  if (!APICallError.isInstance(err) || !err.responseBody) return {};
   try {
-    const code = (JSON.parse(err.responseBody) as { error?: { code?: unknown } }).error?.code;
-    return typeof code === "string" && /^[a-z_]{1,40}$/.test(code) ? code : undefined;
+    const e = (JSON.parse(err.responseBody) as { error?: { code?: unknown; message?: unknown } }).error;
+    const code = typeof e?.code === "string" && /^[a-z_]{1,40}$/.test(e.code) ? e.code : undefined;
+    const msg = typeof e?.message === "string" ? e.message : "";
+    const num = (label: string) => {
+      const m = new RegExp(`${label}:? (\\d+)`).exec(msg);
+      return m ? Number(m[1]) : undefined;
+    };
+    const counts = { limit: num("Limit"), used: num("Used"), requested: num("Requested") };
+    return {
+      code,
+      ...Object.fromEntries(Object.entries(counts).filter(([, v]) => v !== undefined)),
+    };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -188,7 +206,7 @@ async function callModel(call: ModelCall): Promise<ModelReply> {
         : undefined;
     return { text: result.text.trim(), usage, toolsUsed };
   } catch (err) {
-    logAttempt(call.provider, call.modelId, statusOf(err), errorCodeOf(err));
+    logAttempt(call.provider, call.modelId, statusOf(err), errorDetailOf(err));
     if (isUnknownModelError(err)) {
       const setting =
         call.provider === "groq"
