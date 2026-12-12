@@ -128,6 +128,8 @@ import { usePwaInstall } from "@/components/PwaShell";
 import { useVisualViewport } from "@/lib/use-visual-viewport";
 import RecordsPanel from "@/components/RecordsPanel";
 import CyberFraudPanel from "@/components/CyberFraudPanel";
+import LawyerPanel from "@/components/LawyerPanel";
+import { detectLawyerIntent } from "@/lib/lawyer-finder";
 import { detectCyberFraudIntent } from "@/lib/cyber-fraud";
 import SettingsPanel from "@/components/SettingsPanel";
 import { getCatalog, translate } from "@/lib/i18n/index";
@@ -151,6 +153,7 @@ type AppTab =
   | "case"
   | "records"
   | "cyber"
+  | "lawyer"
   | "help"
   | "privacy"
   | "settings";
@@ -351,10 +354,12 @@ function KyrWorkspace() {
   const activeTabRef = useRef<AppTab>("voice");
   const caseVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
   const cyberVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
-  /** The screen that owns hands-free speech right now (case status or cyber help). */
+  const lawyerVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
+  /** The screen that owns hands-free speech right now (case status, cyber help or find a lawyer). */
   const screenVoiceHandler = (): ScreenVoiceHandler | null => {
     if (activeTabRef.current === "case") return caseVoiceHandlerRef.current;
     if (activeTabRef.current === "cyber") return cyberVoiceHandlerRef.current;
+    if (activeTabRef.current === "lawyer") return lawyerVoiceHandlerRef.current;
     return null;
   };
   const [activeTopic, setActiveTopic] = useState<TopicId>("general");
@@ -397,6 +402,10 @@ function KyrWorkspace() {
   const [recordsClearSignal, setRecordsClearSignal] = useState(0);
   /** A fraud report from chat, handed to the Cyber fraud help screen. */
   const [cyberPrefill, setCyberPrefill] = useState<{ id: number; text: string } | null>(
+    null
+  );
+  /** "I need a lawyer…" from chat, handed to the Find a lawyer screen. */
+  const [lawyerPrefill, setLawyerPrefill] = useState<{ id: number; text: string } | null>(
     null
   );
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -571,6 +580,7 @@ function KyrWorkspace() {
       tabParam === "voice" ||
       tabParam === "case" ||
       tabParam === "cyber" ||
+      tabParam === "lawyer" ||
       tabParam === "help" ||
       tabParam === "privacy" ||
       tabParam === "settings"
@@ -1111,6 +1121,24 @@ function KyrWorkspace() {
       setDrawerOpen(false);
       setCyberPrefill({ id: Date.now(), text: trimmed });
       showToast(t("cyber.voice.routingToast"));
+      return { ok: true };
+    }
+
+    // "I need a lawyer", "मुझे वकील चाहिए", "free legal aid" → Find a lawyer.
+    if (
+      trimmed &&
+      !pendingAttachment &&
+      !options?.caseExplain &&
+      !effectiveCase &&
+      !effectiveHiddenCtx &&
+      effectiveTopic !== "records" &&
+      detectLawyerIntent(trimmed)
+    ) {
+      stopSpeaking();
+      setActiveTab("lawyer");
+      setDrawerOpen(false);
+      setLawyerPrefill({ id: Date.now(), text: trimmed });
+      showToast(t("lawyer.voice.routingToast"));
       return { ok: true };
     }
 
@@ -2105,6 +2133,8 @@ function KyrWorkspace() {
       ? ui.checkMyRecords
       : activeTab === "cyber"
       ? t("cyber.navLabel")
+      : activeTab === "lawyer"
+      ? t("lawyer.navLabel")
       : activeTab === "help"
       ? ui.help
       : activeTab === "privacy"
@@ -2121,6 +2151,8 @@ function KyrWorkspace() {
       ? "records"
       : activeTab === "cyber"
       ? "cyber"
+      : activeTab === "lawyer"
+      ? "lawyer"
       : activeTab === "help"
       ? "help"
       : activeTab === "privacy"
@@ -2213,6 +2245,21 @@ function KyrWorkspace() {
               }`}
             >
               <ShieldAlert className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+
+            <button
+              type="button"
+              aria-label={t("lawyer.navLabel")}
+              title={t("lawyer.navLabel")}
+              aria-current={activeKey === "lawyer" ? "page" : undefined}
+              onClick={() => setActiveTab("lawyer")}
+              className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                activeKey === "lawyer"
+                  ? "bg-primary-soft text-primary"
+                  : "text-muted hover:bg-line/50 hover:text-ink"
+              }`}
+            >
+              <Scale className="h-5 w-5" strokeWidth={1.75} />
             </button>
 
             <button
@@ -2375,6 +2422,21 @@ function KyrWorkspace() {
             >
               <ShieldAlert className="h-5 w-5 shrink-0" strokeWidth={1.75} />
               <span className="truncate">{t("cyber.navLabel")}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-current={activeKey === "lawyer" ? "page" : undefined}
+              onClick={() => {
+                setActiveTab("lawyer");
+                setDrawerOpen(false);
+              }}
+              className={`${rowBase} ${
+                activeKey === "lawyer" ? rowActive : rowIdle
+              }`}
+            >
+              <Scale className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{t("lawyer.navLabel")}</span>
             </button>
 
             <button
@@ -4535,6 +4597,25 @@ function KyrWorkspace() {
                   voiceRepliesEnabled={settings.voiceReplies}
                   prefill={cyberPrefill}
                   voiceHandlerRef={cyberVoiceHandlerRef}
+                  pauseHandsFree={handsFree.pauseForManualMic}
+                  resumeHandsFree={handsFree.resumeAfterManualMic}
+                />
+              </div>
+
+              <div
+                className={activeTab === "lawyer" ? "py-4" : "hidden"}
+                aria-hidden={activeTab !== "lawyer"}
+              >
+                <LawyerPanel
+                  languageCode={languageCode}
+                  sarvamConfigured={health.sarvamConfigured}
+                  clearSignal={recordsClearSignal}
+                  onShowToast={showToast}
+                  onSpeakText={handleSpeak}
+                  onOpenRecords={() => setActiveTab("records")}
+                  voiceRepliesEnabled={settings.voiceReplies}
+                  prefill={lawyerPrefill}
+                  voiceHandlerRef={lawyerVoiceHandlerRef}
                   pauseHandsFree={handsFree.pauseForManualMic}
                   resumeHandsFree={handsFree.resumeAfterManualMic}
                 />

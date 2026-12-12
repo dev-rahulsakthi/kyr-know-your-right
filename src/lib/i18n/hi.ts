@@ -1,5 +1,6 @@
 import type { TranslationCatalog } from "./types";
 import { cyberHi } from "./cyber-hi";
+import { lawyerHi } from "./lawyer-hi";
 
 export const hiCatalog: TranslationCatalog = {
   meta: {
@@ -864,6 +865,7 @@ export const hiCatalog: TranslationCatalog = {
     },
   },
   cyber: cyberHi,
+  lawyer: lawyerHi,
   dropdown: {
     searchStates: "राज्य खोजें",
     searchDistricts: "जिला खोजें",
