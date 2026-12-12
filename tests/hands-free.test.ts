@@ -15,6 +15,8 @@ import {
   VoiceUiState,
   createHandsFreeMachine,
   deriveVoiceUiState,
+  FOLLOW_UP_MAX_SECONDS,
+  QUESTION_MAX_SECONDS,
 } from "../src/lib/hands-free-machine";
 import {
   computeAdaptiveThreshold,
@@ -905,7 +907,11 @@ test("4b) tab hidden does not cut off active listening/recording after wake word
 
 test("4c) follow-up capture uses shorter ignoreInitialMs and minSpeechMs for short confirmations", async () => {
   const instances: MockRec[] = [];
-  const recorderOpts: Array<{ ignoreInitialMs?: number; minSpeechMs?: number }> = [];
+  const recorderOpts: Array<{
+    ignoreInitialMs?: number;
+    minSpeechMs?: number;
+    maxDurationSeconds?: number;
+  }> = [];
 
   const machine = createHandsFreeMachine({
     getLanguageCode: () => "en-IN",
@@ -918,6 +924,7 @@ test("4c) follow-up capture uses shorter ignoreInitialMs and minSpeechMs for sho
       recorderOpts.push({
         ignoreInitialMs: opts.ignoreInitialMs,
         minSpeechMs: opts.minSpeechMs,
+        maxDurationSeconds: opts.maxDurationSeconds,
       });
       setTimeout(() => {
         if (recorderOpts.length === 1) {
@@ -960,6 +967,9 @@ test("4c) follow-up capture uses shorter ignoreInitialMs and minSpeechMs for sho
   assert.equal(recorderOpts[0].ignoreInitialMs, undefined);
   assert.equal(recorderOpts[1].ignoreInitialMs, 150);
   assert.equal(recorderOpts[1].minSpeechMs, 80);
+  // Captures always end: steady background noise must not hold "Listening..." forever.
+  assert.equal(recorderOpts[0].maxDurationSeconds, QUESTION_MAX_SECONDS);
+  assert.equal(recorderOpts[1].maxDurationSeconds, FOLLOW_UP_MAX_SECONDS);
   await machine.turnOff();
 });
 

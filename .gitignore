@@ -48,3 +48,10 @@ test-results/responsive/
 test-results/round-a/
 test-results/baseline/
 test-results/dropdowns/
+
+# Release/snapshot archives (keep out of git)
+/*.zip
+/.next-dev/
+
+# Off-script eval output
+tests/eval/last-run.json

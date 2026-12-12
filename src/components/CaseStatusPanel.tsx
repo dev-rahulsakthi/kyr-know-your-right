@@ -497,34 +497,34 @@ export default function CaseStatusPanel({
   if (!ecourtsConfigured) {
     return (
       <div className="space-y-4">
-        <div className="rounded-[12px] border border-[#E7E4DD] bg-white p-4 sm:p-6">
+        <div className="rounded-xl border border-line bg-white p-4 sm:p-6">
           <div className="flex items-start gap-3">
             <AlertCircle
-              className="mt-0.5 h-5 w-5 shrink-0 text-[#7A5200]"
+              className="mt-0.5 h-5 w-5 shrink-0 text-warning-strong"
               strokeWidth={1.75}
             />
             <div>
-              <h2 className="font-heading text-[24px] font-semibold leading-snug text-[#1B1A17]">
+              <h2 className="font-heading text-title-lg font-semibold leading-snug text-ink">
                 {t("caseStatus.title")}
               </h2>
-              <p className="mt-1 text-[16px] text-[#6B6860]">
+              <p className="mt-1 text-body text-subtle">
                 {t("errors.CONFIG_MISSING")}
               </p>
             </div>
           </div>
         </div>
-        <p className="text-[14px] text-[#6B6860]">{t("records.dataFromNote")}</p>
+        <p className="text-body-sm text-subtle">{t("records.dataFromNote")}</p>
       </div>
     );
   }
 
   return (
     <div lang={uiLanguage === "xx" ? "en" : uiLanguage} className="space-y-6">
-      <section className="rounded-[12px] border border-[#E7E4DD] bg-white p-4 sm:p-6">
-        <h2 className="font-heading text-[24px] font-semibold leading-snug text-[#1B1A17]">
+      <section className="rounded-xl border border-line bg-white p-4 sm:p-6">
+        <h2 className="font-heading text-title-lg font-semibold leading-snug text-ink">
           {t("caseStatus.title")}
         </h2>
-        <p className="mt-1 text-[14px] text-[#6B6860]">
+        <p className="mt-1 text-body-sm text-subtle">
           {t("caseStatus.cnrFormatHint")}
         </p>
 
@@ -538,7 +538,7 @@ export default function CaseStatusPanel({
           <div>
             <label
               htmlFor="cnr-input"
-              className="mb-1.5 block text-[14px] font-semibold text-[#1B1A17]"
+              className="mb-1.5 block text-body-sm font-semibold text-ink"
             >
               {t("caseStatus.cnrLabel")}
             </label>
@@ -550,7 +550,7 @@ export default function CaseStatusPanel({
                 onChange={(e) => setCnrInput(e.target.value)}
                 placeholder={t("caseStatus.cnrPlaceholder")}
                 maxLength={16}
-                className="min-h-[48px] min-w-0 flex-1 rounded-[8px] border border-[#E7E4DD] bg-[#FBFAF7] px-3 text-[16px] font-medium uppercase tabular-nums text-[#1B1A17] placeholder:normal-case placeholder:text-[#6B6860] focus:border-[#1F3A8A] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2"
+                className="min-h-[48px] min-w-0 flex-1 rounded-lg border border-field bg-sunken px-3 text-body font-medium uppercase tabular-nums text-ink placeholder:normal-case placeholder:text-subtle focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 min-w-0"
               />
               <button
                 type="button"
@@ -558,9 +558,9 @@ export default function CaseStatusPanel({
                 aria-label={
                   listeningCnr ? t("chat.stopRecording") : t("chat.startVoice")
                 }
-                className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 ${listeningCnr
-                    ? "border-[#B42318] bg-[#FDECEA] text-[#B42318]"
-                    : "border-[#E7E4DD] bg-[#FBFAF7] text-[#1F3A8A] hover:bg-[#E8EDF9]"
+                className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${listeningCnr
+                    ? "border-danger bg-danger-soft text-danger"
+                    : "border-line bg-sunken text-primary hover:bg-primary-soft"
                   }`}
               >
                 {listeningCnr ? (
@@ -572,12 +572,12 @@ export default function CaseStatusPanel({
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-[8px] border border-[#E7E4DD] bg-[#FBFAF7] p-3 text-[14px] text-[#1B1A17]">
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-sunken p-3 text-body-sm text-ink">
             <input
               type="checkbox"
               checked={consentChecked}
               onChange={(e) => setConsentChecked(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded-[4px] border-[#E7E4DD] accent-[#1F3A8A]"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-line accent-primary"
             />
             <span>{t("records.consentLabel")}</span>
           </label>
@@ -585,7 +585,7 @@ export default function CaseStatusPanel({
           <button
             type="submit"
             disabled={loading || !consentChecked}
-            className="min-h-[48px] w-full rounded-[8px] bg-[#1F3A8A] px-4 text-[16px] font-semibold text-white transition-colors duration-150 hover:bg-[#172D6B] active:bg-[#132559] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:opacity-45"
+            className="min-h-[48px] w-full rounded-lg bg-primary px-4 text-body font-semibold text-white transition-colors duration-150 hover:bg-primary-hover active:bg-primary-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-45"
           >
             {loading ? t("caseStatus.lookingUp") : t("caseStatus.lookupBtn")}
           </button>
@@ -594,13 +594,13 @@ export default function CaseStatusPanel({
         {error && (
           <div
             role="alert"
-            className="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-[8px] border border-[#B42318]/30 bg-[#FDECEA] p-3 text-[14px] font-medium text-[#B42318]"
+            className="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3 text-body-sm font-medium text-danger"
           >
             <span className="min-w-0 flex-1">{error}</span>
             <button
               type="button"
               onClick={() => void lookupCnr(cnrInput)}
-              className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[8px] border border-[#B42318] bg-white px-3 text-[14px] font-semibold text-[#B42318] hover:bg-[#FDECEA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+              className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-danger bg-white px-3 text-body-sm font-semibold text-danger hover:bg-danger-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <RefreshCw className="h-5 w-5" strokeWidth={1.75} />
               <span>{t("chat.retry")}</span>
@@ -608,29 +608,29 @@ export default function CaseStatusPanel({
           </div>
         )}
 
-        <p className="mt-4 text-[14px] text-[#6B6860]">
+        <p className="mt-4 text-body-sm text-subtle">
           {t("records.dataFromNote")}
         </p>
       </section>
 
       {loadedCase && (
-        <section className="kyr-break-anywhere space-y-4 rounded-[12px] border border-[#E7E4DD] bg-white p-4 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E4DD] pb-4">
+        <section className="kyr-break-anywhere space-y-4 rounded-xl border border-line bg-white p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <h3 className="text-[18px] font-semibold tabular-nums text-[#1B1A17]">
+                <h3 className="text-body-lg font-semibold tabular-nums text-ink">
                   {loadedCase.cnr}
                 </h3>
                 <span
-                  className={`rounded-full px-3 py-0.5 text-[14px] font-semibold ${loadedCase.is_disposed
-                      ? "border border-[#E7E4DD] bg-[#FBFAF7] text-[#6B6860]"
-                      : "bg-[#E8EDF9] text-[#1F3A8A]"
+                  className={`rounded-full px-3 py-0.5 text-body-sm font-semibold ${loadedCase.is_disposed
+                      ? "border border-line bg-sunken text-subtle"
+                      : "bg-primary-soft text-primary"
                     }`}
                 >
                   {formatStatusLabel(loadedCase.status)}
                 </span>
               </div>
-              <p className="mt-0.5 text-[14px] text-[#6B6860]">
+              <p className="mt-0.5 text-body-sm text-subtle">
                 {loadedCase.case_type}
               </p>
             </div>
@@ -638,53 +638,53 @@ export default function CaseStatusPanel({
             <button
               type="button"
               onClick={() => void onSpeakText(buildSummaryText(loadedCase))}
-              className="flex min-h-[44px] items-center gap-2 rounded-[8px] border border-[#E7E4DD] bg-white px-3 text-[14px] font-semibold text-[#1B1A17] transition-colors duration-150 hover:bg-[#FBFAF7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2"
+              className="flex min-h-[44px] items-center gap-2 rounded-lg border border-line bg-white px-3 text-body-sm font-semibold text-ink transition-colors duration-150 hover:bg-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               <Volume2 className="h-5 w-5" strokeWidth={1.75} />
               <span>{t("chat.listen")}</span>
             </button>
           </div>
 
-          <dl className="divide-y divide-[#E7E4DD] text-[16px]">
+          <dl className="divide-y divide-line text-body">
             <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
-              <dt className="text-[14px] font-semibold text-[#6B6860]">
+              <dt className="text-body-sm font-semibold text-subtle">
                 {t("caseStatus.courtLabel")}
               </dt>
-              <dd className="sm:col-span-2 text-[#1B1A17]">
+              <dd className="sm:col-span-2 text-ink">
                 {loadedCase.court}
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
-              <dt className="text-[14px] font-semibold text-[#6B6860]">
+              <dt className="text-body-sm font-semibold text-subtle">
                 {t("caseStatus.caseTypeLabel")}
               </dt>
-              <dd className="sm:col-span-2 text-[#1B1A17]">
+              <dd className="sm:col-span-2 text-ink">
                 {loadedCase.case_type}
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
-              <dt className="text-[14px] font-semibold text-[#6B6860]">
+              <dt className="text-body-sm font-semibold text-subtle">
                 {t("caseStatus.stageLabel")}
               </dt>
-              <dd className="sm:col-span-2 font-semibold text-[#1B1A17]">
+              <dd className="sm:col-span-2 font-semibold text-ink">
                 {loadedCase.stage}
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
-              <dt className="text-[14px] font-semibold text-[#6B6860]">
+              <dt className="text-body-sm font-semibold text-subtle">
                 {loadedCase.is_disposed
                   ? t("caseCard.decidedOn")
                   : t("caseStatus.nextHearingLabel")}
               </dt>
-              <dd className="sm:col-span-2 font-semibold tabular-nums text-[#1F3A8A]">
+              <dd className="sm:col-span-2 font-semibold tabular-nums text-primary">
                 {formatHumanDate(loadedCase.next_hearing, uiLanguage)}
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
-              <dt className="text-[14px] font-semibold text-[#6B6860]">
+              <dt className="text-body-sm font-semibold text-subtle">
                 {t("caseStatus.partiesLabel")}
               </dt>
-              <dd className="sm:col-span-2 space-y-1 text-[14px] text-[#1B1A17]">
+              <dd className="sm:col-span-2 space-y-1 text-body-sm text-ink">
                 <div>
                   <span className="font-semibold">
                     {t("caseCard.petitionersLabel")}
@@ -700,18 +700,18 @@ export default function CaseStatusPanel({
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
-              <dt className="text-[14px] font-semibold text-[#6B6860]">
+              <dt className="text-body-sm font-semibold text-subtle">
                 {t("caseStatus.sectionsLabel")}
               </dt>
-              <dd className="sm:col-span-2 text-[14px] text-[#1B1A17]">
+              <dd className="sm:col-span-2 text-body-sm text-ink">
                 {loadedCase.acts_and_sections}
               </dd>
             </div>
           </dl>
 
           {hearingPrep && (
-            <div className="rounded-[8px] border border-[#E7E4DD] bg-[#FBFAF7] p-4">
-              <p className="text-[14px] text-[#1B1A17] whitespace-pre-line">
+            <div className="rounded-lg border border-line bg-sunken p-4">
+              <p className="text-body-sm text-ink whitespace-pre-line">
                 {renderFormattedText(hearingPrep)}
               </p>
             </div>
@@ -719,28 +719,28 @@ export default function CaseStatusPanel({
 
           {loadedCase.recent_hearings.length > 0 && (
             <div className="pt-2">
-              <h4 className="text-[16px] font-semibold text-[#1B1A17]">
+              <h4 className="text-body font-semibold text-ink">
                 {t("caseStatus.recentHearingsLabel")}
               </h4>
-              <ol className="mt-3 space-y-3 border-l-2 border-[#E7E4DD] pl-4">
+              <ol className="mt-3 space-y-3 border-l-2 border-line pl-4">
                 {loadedCase.recent_hearings.map((h, idx) => (
                   <li key={idx} className="relative">
                     <span
-                      className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-[#1F3A8A]"
+                      className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary"
                       aria-hidden="true"
                     />
-                    <div className="text-[14px] font-semibold tabular-nums text-[#6B6860]">
+                    <div className="text-body-sm font-semibold tabular-nums text-subtle">
                       {h.date
                         ? formatHumanDate(h.date, uiLanguage, {
                           includeRelative: false,
                         })
                         : t("caseCard.notRecorded")}
                     </div>
-                    <div className="text-[14px] font-medium text-[#1B1A17]">
+                    <div className="text-body-sm font-medium text-ink">
                       {h.purpose || t("caseCard.notSpecified")}
                     </div>
                     {h.business && (
-                      <div className="text-[14px] text-[#6B6860]">
+                      <div className="text-body-sm text-subtle">
                         {h.business}
                       </div>
                     )}
@@ -757,7 +757,7 @@ export default function CaseStatusPanel({
           <button
             type="button"
             onClick={onAskAboutCase}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] bg-[#1F3A8A] px-4 text-[16px] font-semibold text-white transition-colors duration-150 hover:bg-[#172D6B] active:bg-[#132559] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2"
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-body font-semibold text-white transition-colors duration-150 hover:bg-primary-hover active:bg-primary-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
             <span>{t("caseStatus.askAboutCaseBtn")}</span>

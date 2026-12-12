@@ -1,4 +1,6 @@
 import type { TranslationCatalog } from "./types";
+import { cyberMr } from "./cyber-mr";
+import { lawyerMr } from "./lawyer-mr";
 
 export const mrCatalog: TranslationCatalog = {
   meta: {
@@ -26,6 +28,9 @@ export const mrCatalog: TranslationCatalog = {
     expandSidebar: "साइडबार मोठा करा",
     selectLanguage: "भाषा निवडा",
     publicDemoLink: "सार्वजनिक लिंक",
+    on: "चालू",
+    off: "बंद",
+    moreOptions: "आणखी पर्याय",
   },
   topics: {
     consumer: "ग्राहक हक्क",
@@ -94,6 +99,12 @@ export const mrCatalog: TranslationCatalog = {
     featureVoice: "आवाजात उत्तर",
     featureFast: "त्वरित उत्तर",
     featureReliable: "विश्वासार्ह माहिती",
+    quickStartLabel: "किंवा थेट इथे जा",
+    trySaying: "असं बोलून पाहा",
+    speakingIn: "बोलण्याची भाषा",
+    stopListening: "ऐकणे थांबवा",
+    statusListeningTimed: "ऐकत आहे. आता बोला ({seconds} / {max} सेकंद)",
+    statusListening: "ऐकत आहे. आता बोला ({seconds} सेकंद)",
     sayWakePhrase: "'Hey Kural' ची प्रतीक्षा करत आहे",
     heardWakePhrase: "'Hey Kural' ऐकले",
     didNotHearWake: "मला प्रश्न ऐकू आला नाही. 'Hey Kural' म्हणून पुन्हा विचारा.",
@@ -122,7 +133,9 @@ export const mrCatalog: TranslationCatalog = {
     save: "जतन करा",
     shareWhatsApp: "WhatsApp वर शेअर करा",
     thinking: "विचार करत आहे",
+    waitingCue: "एक क्षण थांबा, माहिती शोधत आहोत.",
     retry: "पुन्हा प्रयत्न करा",
+    resume: "पुन्हा सुरू करा",
     attachFile: "कागदपत्र किंवा फोटो जोडा",
     removeAttachment: "जोडलेली फाइल काढा",
     removeLoadedCase: "लोड केलेला खटला काढा",
@@ -851,6 +864,8 @@ export const mrCatalog: TranslationCatalog = {
       },
     },
   },
+  cyber: cyberMr,
+  lawyer: lawyerMr,
   dropdown: {
     searchStates: "राज्य शोधा",
     searchDistricts: "जिल्हा शोधा",

@@ -76,6 +76,7 @@ import {
   playSampleVoice,
   speakText,
   startBrowserSpeechRecognition,
+  startWaitingCue,
   stopSpeaking,
   unlockAudioPlayback,
 } from "@/lib/speech-client";
@@ -126,6 +127,10 @@ import PrivacyPanel from "@/components/PrivacyPanel";
 import { usePwaInstall } from "@/components/PwaShell";
 import { useVisualViewport } from "@/lib/use-visual-viewport";
 import RecordsPanel from "@/components/RecordsPanel";
+import CyberFraudPanel from "@/components/CyberFraudPanel";
+import LawyerPanel from "@/components/LawyerPanel";
+import { detectLawyerIntent } from "@/lib/lawyer-finder";
+import { detectCyberFraudIntent } from "@/lib/cyber-fraud";
 import SettingsPanel from "@/components/SettingsPanel";
 import { getCatalog, translate } from "@/lib/i18n/index";
 import {
@@ -143,7 +148,15 @@ import { PUBLIC_DEMO_URL } from "@/lib/brand";
 import { EMERGENCY_HELPLINES } from "@/lib/helplines";
 import PrintableChecklistButton from "@/components/PrintableChecklistButton";
 
-type AppTab = "voice" | "case" | "records" | "help" | "privacy" | "settings";
+type AppTab =
+  | "voice"
+  | "case"
+  | "records"
+  | "cyber"
+  | "lawyer"
+  | "help"
+  | "privacy"
+  | "settings";
 type VoiceState = "idle" | "listening" | "thinking" | "speaking";
 
 interface TopicConfig {
@@ -340,6 +353,15 @@ function KyrWorkspace() {
   const [activeTab, setActiveTab] = useState<AppTab>("voice");
   const activeTabRef = useRef<AppTab>("voice");
   const caseVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
+  const cyberVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
+  const lawyerVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
+  /** The screen that owns hands-free speech right now (case status, cyber help or find a lawyer). */
+  const screenVoiceHandler = (): ScreenVoiceHandler | null => {
+    if (activeTabRef.current === "case") return caseVoiceHandlerRef.current;
+    if (activeTabRef.current === "cyber") return cyberVoiceHandlerRef.current;
+    if (activeTabRef.current === "lawyer") return lawyerVoiceHandlerRef.current;
+    return null;
+  };
   const [activeTopic, setActiveTopic] = useState<TopicId>("general");
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -378,6 +400,14 @@ function KyrWorkspace() {
   const [forceBrowserVoice, setForceBrowserVoice] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [recordsClearSignal, setRecordsClearSignal] = useState(0);
+  /** A fraud report from chat, handed to the Cyber fraud help screen. */
+  const [cyberPrefill, setCyberPrefill] = useState<{ id: number; text: string } | null>(
+    null
+  );
+  /** "I need a lawyer…" from chat, handed to the Find a lawyer screen. */
+  const [lawyerPrefill, setLawyerPrefill] = useState<{ id: number; text: string } | null>(
+    null
+  );
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
   const [editingListening, setEditingListening] = useState(false);
@@ -549,6 +579,8 @@ function KyrWorkspace() {
     if (
       tabParam === "voice" ||
       tabParam === "case" ||
+      tabParam === "cyber" ||
+      tabParam === "lawyer" ||
       tabParam === "help" ||
       tabParam === "privacy" ||
       tabParam === "settings"
@@ -585,7 +617,12 @@ function KyrWorkspace() {
     setShowDebugOverlay(searchParams.get("debug") === "1");
 
     const picovoiceKey = process.env.NEXT_PUBLIC_PICOVOICE_ACCESS_KEY;
-    void checkPorcupineFilesAvailable().then((hasKeywordFile) => {
+    // Only look for the Picovoice files when there is a key to use them with;
+    // without one the probe just produced two 404s on every page load.
+    const filesCheck = picovoiceKey?.trim()
+      ? checkPorcupineFilesAvailable()
+      : Promise.resolve(false);
+    void filesCheck.then((hasKeywordFile) => {
       const tier = selectWakeEngineTier({
         capabilities: caps,
         picovoiceKey,
@@ -1069,6 +1106,42 @@ function KyrWorkspace() {
         ? options.hiddenCaseContext
         : hiddenCaseContext;
 
+    // "I was cheated online, money went from my account" → the guided cyber flow.
+    if (
+      trimmed &&
+      !pendingAttachment &&
+      !options?.caseExplain &&
+      !effectiveCase &&
+      !effectiveHiddenCtx &&
+      effectiveTopic !== "records" &&
+      detectCyberFraudIntent(trimmed)
+    ) {
+      stopSpeaking();
+      setActiveTab("cyber");
+      setDrawerOpen(false);
+      setCyberPrefill({ id: Date.now(), text: trimmed });
+      showToast(t("cyber.voice.routingToast"));
+      return { ok: true };
+    }
+
+    // "I need a lawyer", "मुझे वकील चाहिए", "free legal aid" → Find a lawyer.
+    if (
+      trimmed &&
+      !pendingAttachment &&
+      !options?.caseExplain &&
+      !effectiveCase &&
+      !effectiveHiddenCtx &&
+      effectiveTopic !== "records" &&
+      detectLawyerIntent(trimmed)
+    ) {
+      stopSpeaking();
+      setActiveTab("lawyer");
+      setDrawerOpen(false);
+      setLawyerPrefill({ id: Date.now(), text: trimmed });
+      showToast(t("lawyer.voice.routingToast"));
+      return { ok: true };
+    }
+
     const displayQuestion =
       options?.displayLabel ||
       trimmed ||
@@ -1128,6 +1201,12 @@ function KyrWorkspace() {
     );
     setVoiceState("thinking");
 
+    // A spoken question that takes a while hears "one moment, looking that up".
+    const spokenTurn = Boolean(options?.fromHandsFree || options?.sttDoneAt !== undefined);
+    const cancelWaitingCue = spokenTurn
+      ? startWaitingCue(turnLanguage, translate(turnLanguage, "chat.waitingCue"))
+      : () => {};
+
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -1144,7 +1223,7 @@ function KyrWorkspace() {
           hiddenCaseContext: effectiveHiddenCtx,
           attachment: pendingAttachment,
         }),
-      });
+      }).finally(cancelWaitingCue);
 
       const data = (await res.json()) as {
         reply?: string;
@@ -1337,9 +1416,9 @@ function KyrWorkspace() {
         data.languageProbability
       ).language;
 
-      if (fromHandsFree && activeTabRef.current === "case") {
+      if (fromHandsFree && screenVoiceHandler()) {
         if (hasEmergencySignal(transcript)) {
-          caseVoiceHandlerRef.current?.cancel();
+          screenVoiceHandler()?.cancel();
           setActiveTab("voice");
           return await askQuestion(transcript, undefined, {
             fromHandsFree: true,
@@ -1347,7 +1426,7 @@ function KyrWorkspace() {
             sttDoneAt,
           });
         }
-        const handler = caseVoiceHandlerRef.current;
+        const handler = screenVoiceHandler();
         if (handler) {
           return await handler.onTranscript(transcript, replyLanguage);
         }
@@ -1437,21 +1516,21 @@ function KyrWorkspace() {
     picovoiceAccessKey: process.env.NEXT_PUBLIC_PICOVOICE_ACCESS_KEY,
     sendAudio: (wavBlob) => processSarvamAudio(wavBlob, true),
     sendTextQuestion: async (transcript) => {
-      if (activeTabRef.current === "case") {
+      if (screenVoiceHandler()) {
         const replyLanguage = resolveReplyLanguage(
           transcript,
           null,
           null
         ).language;
         if (hasEmergencySignal(transcript)) {
-          caseVoiceHandlerRef.current?.cancel();
+          screenVoiceHandler()?.cancel();
           setActiveTab("voice");
           return await askQuestion(transcript, undefined, {
             fromHandsFree: true,
             replyLanguage,
           });
         }
-        const handler = caseVoiceHandlerRef.current;
+        const handler = screenVoiceHandler();
         if (handler) {
           return await handler.onTranscript(transcript, replyLanguage);
         }
@@ -1479,16 +1558,14 @@ function KyrWorkspace() {
     speakReply: (reply, replyLanguage) => handleSpeak(reply, replyLanguage),
     onWakeDing: playWakeDing,
     onWakePrompt: async () => {
-      if (activeTabRef.current === "case") {
-        return caseVoiceHandlerRef.current?.onWake() ?? null;
-      }
-      return null;
+      return screenVoiceHandler()?.onWake() ?? null;
     },
   });
 
   useEffect(() => {
     activeTabRef.current = activeTab;
     caseVoiceHandlerRef.current?.cancel();
+    cyberVoiceHandlerRef.current?.cancel();
     stopSpeaking();
     void handsFree.cancelActiveTurnToWaiting();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1559,9 +1636,13 @@ function KyrWorkspace() {
   useEffect(() => {
     if (!awaitingFirstGesture) return;
 
-    const onFirstGesture = () => {
+    const onFirstGesture = (e: Event) => {
       unlockAudioPlayback();
       setAwaitingFirstGesture(false);
+      // A tap on a Hands-free switch toggles it itself. Arming here as well
+      // made that same tap's click turn hands-free straight back off.
+      const target = e.target as Element | null;
+      if (target?.closest?.("[data-kyr-hf-toggle]")) return;
       if (settings.handsFreeDefault) {
         enableHandsFree();
       }
@@ -1911,13 +1992,16 @@ function KyrWorkspace() {
         return (sttConfigured && !forceBrowserVoice) ||
           isHandsFreeRecording
           ? MAX_RECORDING_SECONDS > 0
-            ? `Listening, speak now (${activeSecondsElapsed}s / ${MAX_RECORDING_SECONDS}s)`
-            : `Listening, speak now (${activeSecondsElapsed}s)`
-          : "Listening, tap to stop";
+            ? t("chat.statusListeningTimed", {
+                seconds: activeSecondsElapsed,
+                max: MAX_RECORDING_SECONDS,
+              })
+            : t("chat.statusListening", { seconds: activeSecondsElapsed })
+          : t("chat.stopListening");
       case "thinking":
-        return "Thinking";
+        return t("chat.thinking");
       case "speaking":
-        return "Speaking";
+        return t("chat.speakingHint");
       default:
         return "";
     }
@@ -1936,7 +2020,12 @@ function KyrWorkspace() {
     );
 
     return (
-      <div className="hidden items-center gap-1 min-[360px]:flex sm:gap-1.5" aria-hidden="true">
+      <div
+        className={`hidden items-center gap-1 min-[360px]:flex sm:gap-1.5 ${
+          isActive ? "visible" : "invisible"
+        }`}
+        aria-hidden="true"
+      >
         {heights.map((h, i) => {
           const barVariation = 0.85 + ((i % 3) * 0.1);
           const dynamicHeight = useLiveVol
@@ -1990,16 +2079,16 @@ function KyrWorkspace() {
         <>
           <span>{hf.statusMessage || "Hands-free paused"}</span>
           {hf.permissionHint && (
-            <span className="text-[12px] text-[#1F3A8A] underline">
+            <span className="text-caption text-primary underline">
               {hf.permissionHint}
             </span>
           )}
           <button
             type="button"
             onClick={() => void handsFree.resume()}
-            className="rounded-full bg-[#1F3A8A] px-2.5 py-0.5 text-[12px] font-semibold text-white hover:bg-[#172D6B]"
+            className="rounded-full bg-primary px-2.5 py-0.5 text-caption font-semibold text-white hover:bg-primary-hover"
           >
-            {hf.pauseReason === "network" ? "Retry" : "Resume"}
+            {hf.pauseReason === "network" ? t("chat.retry") : t("chat.resume")}
           </button>
         </>
       );
@@ -2021,7 +2110,7 @@ function KyrWorkspace() {
         <>
           <span>{localizedMsg}</span>
           {hf.permissionHint && (
-            <span className="text-[12px] text-[#1F3A8A] underline">
+            <span className="text-caption text-primary underline">
               {hf.permissionHint}
             </span>
           )}
@@ -2042,6 +2131,10 @@ function KyrWorkspace() {
       ? ui.caseStatus
       : activeTab === "records"
       ? ui.checkMyRecords
+      : activeTab === "cyber"
+      ? t("cyber.navLabel")
+      : activeTab === "lawyer"
+      ? t("lawyer.navLabel")
       : activeTab === "help"
       ? ui.help
       : activeTab === "privacy"
@@ -2056,6 +2149,10 @@ function KyrWorkspace() {
       ? "case_status"
       : activeTab === "records"
       ? "records"
+      : activeTab === "cyber"
+      ? "cyber"
+      : activeTab === "lawyer"
+      ? "lawyer"
       : activeTab === "help"
       ? "help"
       : activeTab === "privacy"
@@ -2068,11 +2165,11 @@ function KyrWorkspace() {
 
   const renderSidebarContent = (isDrawer: boolean, collapsedRail: boolean) => {
     const rowBase =
-      "flex max-lg:min-h-[44px] lg:h-[36px] w-full items-center gap-2 rounded-[8px] px-3 text-left text-[15px] whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]";
+      "flex max-lg:min-h-[44px] lg:min-h-[44px] w-full items-center gap-2 rounded-lg px-3 text-left text-body-sm whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
     const rowActive =
-      "border-l-[3px] border-l-[#1F3A8A] bg-[#E8EDF9] pl-[9px] font-semibold text-[#1F3A8A]";
+      "border-l-[3px] border-l-primary bg-primary-soft pl-[9px] font-semibold text-primary";
     const rowIdle =
-      "font-medium text-[#0F172A] hover:bg-[#E7E4DD]/50 active:bg-[#E7E4DD]";
+      "font-medium text-ink hover:bg-line/50 active:bg-line";
 
     if (collapsedRail && !isDrawer) {
       return (
@@ -2084,7 +2181,7 @@ function KyrWorkspace() {
                 onClick={() => setSidebarExpanded(true)}
                 aria-label={t("nav.expandSidebar")}
                 title={t("nav.expandSidebar")}
-                className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#475569] transition-colors duration-150 hover:bg-[#E7E4DD]/50 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-line/50 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
               </button>
@@ -2096,10 +2193,10 @@ function KyrWorkspace() {
               aria-label={`KYR — ${ui.newChat}`}
               title={ui.newChat}
               aria-current={activeKey === "new_chat" ? "page" : undefined}
-              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+              className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 activeKey === "new_chat"
-                  ? "bg-[#E8EDF9] text-[#1F3A8A]"
-                  : "text-[#0F172A] hover:bg-[#E7E4DD]/50"
+                  ? "bg-primary-soft text-primary"
+                  : "text-ink hover:bg-line/50"
               }`}
             >
               <Plus className="h-5 w-5" strokeWidth={1.75} />
@@ -2111,10 +2208,10 @@ function KyrWorkspace() {
               title={ui.caseStatus}
               aria-current={activeKey === "case_status" ? "page" : undefined}
               onClick={() => setActiveTab("case")}
-              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+              className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 activeKey === "case_status"
-                  ? "bg-[#E8EDF9] text-[#1F3A8A]"
-                  : "text-[#475569] hover:bg-[#E7E4DD]/50 hover:text-[#0F172A]"
+                  ? "bg-primary-soft text-primary"
+                  : "text-muted hover:bg-line/50 hover:text-ink"
               }`}
             >
               <FileSearch className="h-5 w-5" strokeWidth={1.75} />
@@ -2126,13 +2223,43 @@ function KyrWorkspace() {
               title={ui.checkMyRecords}
               aria-current={activeKey === "records" ? "page" : undefined}
               onClick={() => setActiveTab("records")}
-              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+              className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 activeKey === "records"
-                  ? "bg-[#E8EDF9] text-[#1F3A8A]"
-                  : "text-[#475569] hover:bg-[#E7E4DD]/50 hover:text-[#0F172A]"
+                  ? "bg-primary-soft text-primary"
+                  : "text-muted hover:bg-line/50 hover:text-ink"
               }`}
             >
               <SearchCheck className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+
+            <button
+              type="button"
+              aria-label={t("cyber.navLabel")}
+              title={t("cyber.navLabel")}
+              aria-current={activeKey === "cyber" ? "page" : undefined}
+              onClick={() => setActiveTab("cyber")}
+              className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                activeKey === "cyber"
+                  ? "bg-primary-soft text-primary"
+                  : "text-muted hover:bg-line/50 hover:text-ink"
+              }`}
+            >
+              <ShieldAlert className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+
+            <button
+              type="button"
+              aria-label={t("lawyer.navLabel")}
+              title={t("lawyer.navLabel")}
+              aria-current={activeKey === "lawyer" ? "page" : undefined}
+              onClick={() => setActiveTab("lawyer")}
+              className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                activeKey === "lawyer"
+                  ? "bg-primary-soft text-primary"
+                  : "text-muted hover:bg-line/50 hover:text-ink"
+              }`}
+            >
+              <Scale className="h-5 w-5" strokeWidth={1.75} />
             </button>
 
             <button
@@ -2141,44 +2268,32 @@ function KyrWorkspace() {
               title={ui.help}
               aria-current={activeKey === "help" ? "page" : undefined}
               onClick={() => setActiveTab("help")}
-              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+              className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 activeKey === "help"
-                  ? "bg-[#E8EDF9] text-[#1F3A8A]"
-                  : "text-[#475569] hover:bg-[#E7E4DD]/50 hover:text-[#0F172A]"
+                  ? "bg-primary-soft text-primary"
+                  : "text-muted hover:bg-line/50 hover:text-ink"
               }`}
             >
               <HelpCircle className="h-5 w-5" strokeWidth={1.75} />
             </button>
           </div>
 
-          <div className="flex w-full flex-col items-center gap-1 border-t border-[#E7E4DD] p-2">
+          <div className="flex w-full flex-col items-center gap-1 border-t border-line p-2">
             <button
               type="button"
               aria-current={activeKey === "settings" ? "page" : undefined}
               onClick={() => setActiveTab("settings")}
               aria-label={ui.settings}
               title={ui.settings}
-              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+              className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 activeKey === "settings"
-                  ? "bg-[#E8EDF9] text-[#1F3A8A]"
-                  : "text-[#475569] hover:bg-[#E7E4DD]/50 hover:text-[#0F172A]"
+                  ? "bg-primary-soft text-primary"
+                  : "text-muted hover:bg-line/50 hover:text-ink"
               }`}
             >
               <Settings className="h-5 w-5" strokeWidth={1.75} />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setSidebarExpanded(true);
-                setConfirmClear(true);
-              }}
-              aria-label={ui.clearData}
-              title={ui.clearData}
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#475569] transition-colors duration-150 hover:bg-[#E7E4DD]/50 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
-            >
-              <Trash2 className="h-5 w-5" strokeWidth={1.75} />
-            </button>
 
             <button
               type="button"
@@ -2186,10 +2301,10 @@ function KyrWorkspace() {
               onClick={() => setActiveTab("privacy")}
               aria-label={ui.privacyAbout}
               title={ui.privacyAbout}
-              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+              className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 activeKey === "privacy"
-                  ? "bg-[#E8EDF9] text-[#1F3A8A]"
-                  : "text-[#475569] hover:bg-[#E7E4DD]/50 hover:text-[#0F172A]"
+                  ? "bg-primary-soft text-primary"
+                  : "text-muted hover:bg-line/50 hover:text-ink"
               }`}
             >
               <Info className="h-5 w-5" strokeWidth={1.75} />
@@ -2210,17 +2325,17 @@ function KyrWorkspace() {
               if (isDrawer) setDrawerOpen(false);
             }}
             aria-label={`KYR — ${ui.newChat}`}
-            className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2.5 rounded-[8px] px-2 text-left transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+            className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left transition-colors duration-150 hover:bg-line/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <img
               src="/kyr-logo.png"
-              alt={t("nav.appName")}
+              alt=""
               width={34}
               height={34}
               style={{ width: 34, height: 34 }}
-              className="shrink-0 rounded-[8px] bg-white object-contain p-0.5 ring-1 ring-slate-900/10"
+              className="shrink-0 rounded-lg bg-white object-contain p-0.5 ring-1 ring-slate-900/10"
             />
-            <span className="text-[18px] font-bold tracking-tight text-[#0F172A]">
+            <span className="text-body-lg font-bold tracking-tight text-ink">
               KYR
             </span>
           </button>
@@ -2232,7 +2347,7 @@ function KyrWorkspace() {
                 menuButtonRef.current?.focus();
               }}
               aria-label={t("nav.closeMenu")}
-              className="flex h-11 w-11 items-center justify-center rounded-[8px] text-[#475569] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-line/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <X className="h-5 w-5" strokeWidth={1.75} />
             </button>
@@ -2242,7 +2357,7 @@ function KyrWorkspace() {
               onClick={() => setSidebarExpanded(false)}
               aria-label={t("nav.collapseSidebar")}
               title={t("nav.collapseSidebar")}
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] text-[#475569] transition-colors duration-150 hover:bg-[#E7E4DD]/50 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-line/50 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <ChevronLeft className="h-5 w-5" strokeWidth={1.75} />
             </button>
@@ -2260,7 +2375,7 @@ function KyrWorkspace() {
                 activeKey === "new_chat" ? rowActive : rowIdle
               }`}
             >
-              <Plus className="h-5 w-5 shrink-0 text-[#1F3A8A]" strokeWidth={1.75} />
+              <Plus className="h-5 w-5 shrink-0 text-primary" strokeWidth={1.75} />
               <span className="truncate">{ui.newChat}</span>
             </button>
 
@@ -2296,6 +2411,36 @@ function KyrWorkspace() {
 
             <button
               type="button"
+              aria-current={activeKey === "cyber" ? "page" : undefined}
+              onClick={() => {
+                setActiveTab("cyber");
+                setDrawerOpen(false);
+              }}
+              className={`${rowBase} ${
+                activeKey === "cyber" ? rowActive : rowIdle
+              }`}
+            >
+              <ShieldAlert className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{t("cyber.navLabel")}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-current={activeKey === "lawyer" ? "page" : undefined}
+              onClick={() => {
+                setActiveTab("lawyer");
+                setDrawerOpen(false);
+              }}
+              className={`${rowBase} ${
+                activeKey === "lawyer" ? rowActive : rowIdle
+              }`}
+            >
+              <Scale className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{t("lawyer.navLabel")}</span>
+            </button>
+
+            <button
+              type="button"
               aria-current={activeKey === "help" ? "page" : undefined}
               onClick={() => {
                 setActiveTab("help");
@@ -2313,15 +2458,11 @@ function KyrWorkspace() {
           {/* Scrollable Recent (6px subtle scrollbar) */}
           <div className="kyr-thin-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {/* Recent */}
-            <div className="mt-6">
-              <p className="px-3 text-[13px] font-medium text-[#6B6860]">
+            <div className={sessionChats.length === 0 ? "hidden" : "mt-6"}>
+              <p className="px-3 text-caption font-medium text-subtle">
                 {ui.recent}
               </p>
-              {sessionChats.length === 0 ? (
-                <p className="mt-1 px-3 text-[13px] text-[#6B6860]">
-                  {ui.recentEmpty}
-                </p>
-              ) : (
+              {sessionChats.length === 0 ? null : (
                 <div className="mt-0.5 space-y-0.5">
                   {sessionChats.map((chat) => {
                     const active = activeKey === `recent:${chat.id}`;
@@ -2344,7 +2485,7 @@ function KyrWorkspace() {
         </nav>
 
         {/* 4. Pinned Footer */}
-        <div className="mt-auto shrink-0 space-y-0.5 border-t border-[#E7E4DD] p-2">
+        <div className="mt-auto shrink-0 space-y-0.5 border-t border-line p-2">
           <button
             type="button"
             aria-current={activeKey === "settings" ? "page" : undefined}
@@ -2360,41 +2501,6 @@ function KyrWorkspace() {
             <span className="truncate">{ui.settings}</span>
           </button>
 
-          {!confirmClear ? (
-            <button
-              type="button"
-              onClick={() => setConfirmClear(true)}
-              className={`${rowBase} ${rowIdle}`}
-            >
-              <Trash2
-                className="h-5 w-5 shrink-0 text-[#475569]"
-                strokeWidth={1.75}
-              />
-              <span className="truncate">{ui.clearData}</span>
-            </button>
-          ) : (
-            <div className="rounded-[8px] border border-[#E7E4DD] bg-white p-2">
-              <p className="text-[13px] font-medium text-[#0F172A]">
-                {ui.clearConfirm}
-              </p>
-              <div className="mt-1.5 flex gap-2">
-                <button
-                  type="button"
-                  onClick={executeClearData}
-                  className="min-h-[44px] flex-1 rounded-[8px] bg-[#B42318] py-1 text-[13px] font-semibold text-white hover:bg-[#911B12] lg:min-h-[34px]"
-                >
-                  {ui.clear}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmClear(false)}
-                  className="min-h-[44px] flex-1 rounded-[8px] border border-[#E7E4DD] bg-[#FAFAF9] py-1 text-[13px] font-medium text-[#0F172A] hover:bg-[#E7E4DD]/50 lg:min-h-[34px]"
-                >
-                  {ui.cancel}
-                </button>
-              </div>
-            </div>
-          )}
 
           <button
             type="button"
@@ -2430,7 +2536,7 @@ function KyrWorkspace() {
   const renderComposerAndNotice = (sticky: boolean) => {
     if (!sticky) {
       return (
-        <div className="w-full pt-2">
+        <div className="mx-auto w-full max-w-[560px] pt-2">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -2447,8 +2553,8 @@ function KyrWorkspace() {
               const dropped = e.dataTransfer.files?.[0] || null;
               handleFileSelected(dropped);
             }}
-            className={`rounded-2xl border bg-white px-3 py-2.5 shadow-[0_4px_24px_rgb(15,23,42,0.06)] transition-shadow duration-150 focus-within:border-[#1F3A8A]/40 focus-within:shadow-[0_8px_30px_rgb(31,58,138,0.1)] ${
-              isDraggingFile ? "border-[#1F3A8A] ring-2 ring-[#1F3A8A]/20" : "border-slate-200/80"
+            className={`rounded-[28px] border bg-surface p-1.5 transition-shadow duration-150 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 ${
+              isDraggingFile ? "border-primary ring-2 ring-primary/20" : "border-line-strong"
             }`}
           >
             <input
@@ -2463,16 +2569,16 @@ function KyrWorkspace() {
             />
 
             {attachedFile && (
-              <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-[#F3F1EB] px-3 py-2 text-[13px] text-[#0F172A]">
+              <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-sidebar px-3 py-2 text-caption text-ink">
                 <div className="flex min-w-0 items-center gap-2">
                   <FileText
-                    className="h-5 w-5 shrink-0 text-[#1F3A8A]"
+                    className="h-5 w-5 shrink-0 text-primary"
                     strokeWidth={1.75}
                   />
                   <span className="truncate font-medium">
                     {attachedFile.name}
                   </span>
-                  <span className="shrink-0 text-[#6B6860] tabular-nums">
+                  <span className="shrink-0 text-subtle tabular-nums">
                     ({Math.max(1, Math.round(attachedFile.size / 1024))} KB)
                   </span>
                 </div>
@@ -2480,14 +2586,26 @@ function KyrWorkspace() {
                   type="button"
                   onClick={() => setAttachedFile(null)}
                   aria-label={t("chat.removeAttachment")}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#475569] hover:bg-white hover:text-[#0F172A] sm:h-7 sm:w-7"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-white hover:text-ink"
                 >
                   <X className="h-4 w-4" strokeWidth={1.75} />
                 </button>
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-2.5">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={voiceState === "thinking"}
+                onClick={() => fileInputRef.current?.click()}
+                aria-label={t("chat.attachFile")}
+                title={t("chat.attachFile")}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-subtle transition-colors duration-150 hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+              >
+                <Paperclip className="h-5 w-5" strokeWidth={1.75} />
+              </button>
+
+
               <label htmlFor="kyr-composer" className="sr-only">
                 {ui.orTypeQuestion}
               </label>
@@ -2518,47 +2636,11 @@ function KyrWorkspace() {
                   }
                 }}
                 placeholder={ui.orTypeQuestion}
-                className={`order-1 min-h-[44px] w-full min-w-0 bg-transparent px-1 py-2 text-[16px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none sm:order-3 sm:min-h-[36px] sm:w-auto sm:flex-1 sm:px-0 sm:py-1.5 sm:text-[15px] ${
+                className={`min-h-[44px] min-w-0 flex-1 bg-transparent px-1 py-1.5 text-body text-ink placeholder:text-subtle focus:outline-none ${
                   isIndic ? "indic-reading" : ""
                 }`}
               />
 
-              <button
-                type="button"
-                disabled={voiceState === "thinking"}
-                onClick={() => fileInputRef.current?.click()}
-                aria-label={t("chat.attachFile")}
-                title={t("chat.attachFile")}
-                className="order-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F8FAFC] text-[#475569] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-50 sm:order-1 sm:h-10 sm:w-10"
-              >
-                <Paperclip className="h-5 w-5" strokeWidth={1.75} />
-              </button>
-
-              <div className="relative order-3 inline-flex shrink-0 items-center sm:order-2">
-                <span id="composer-language-label" className="sr-only">
-                  {t("nav.selectLanguage")}
-                </span>
-                <Select
-                  id="composer-language-select"
-                  ariaLabel={t("nav.selectLanguage")}
-                  ariaLabelledBy="composer-language-label"
-                  value={languageCode}
-                  lang={languageCode}
-                  icon={<Globe className="h-3.5 w-3.5 text-[#1F3A8A]" strokeWidth={1.75} />}
-                  chevronClassName="h-3.5 w-3.5"
-                  options={LANGUAGES.map((lang) => ({
-                    value: lang.code,
-                    label: lang.nativeLabel,
-                    hint: lang.label !== lang.nativeLabel ? lang.label : undefined,
-                  }))}
-                  onChange={(val) => {
-                    const nextLang = val as LanguageCode;
-                    setLanguageCode(nextLang);
-                    updateSettings({ uiLanguage: nextLang });
-                  }}
-                  triggerClassName="min-h-[44px] sm:min-h-0 sm:h-9 rounded-full border border-slate-200 bg-[#F8FAFC] py-1 px-3 text-[13px] font-medium text-[#0F172A] hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
-                />
-              </div>
 
               <motion.button
                 whileHover={{ scale: 1.04 }}
@@ -2570,7 +2652,7 @@ function KyrWorkspace() {
                 }
                 aria-label={t("chat.sendMessage")}
                 title={t("chat.sendMessage")}
-                className="order-4 ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1F3A8A] text-white shadow-xs transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:bg-[#E8EDF9] disabled:text-[#1F3A8A]/60 disabled:shadow-none sm:order-4 sm:ml-0 sm:h-10 sm:w-10"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-colors duration-150 hover:bg-primary-hover disabled:bg-transparent disabled:text-field"
               >
                 <Send className="h-4 w-4" strokeWidth={2} />
               </motion.button>
@@ -2579,14 +2661,14 @@ function KyrWorkspace() {
 
           <p
             lang={languageCode}
-            className={`mt-2.5 text-center text-[12px] text-[#64748B] ${
+            className={`mt-2.5 text-center text-caption text-muted ${
               isIndic ? "tracking-normal" : ""
             }`}
           >
             {ui.disclaimerPrefix}{" "}
             <a
               href="tel:15100"
-              className="-my-2 inline-flex min-h-[44px] items-center font-semibold tabular-nums text-[#1F3A8A] underline hover:text-[#172D6B] md:my-0 md:inline md:min-h-0"
+              className="-my-3.5 inline-flex min-h-[44px] items-center font-semibold tabular-nums text-primary underline hover:text-primary-hover"
             >
               {ui.freeLegalAid}
             </a>
@@ -2597,7 +2679,7 @@ function KyrWorkspace() {
     }
 
     return (
-      <div className="sticky bottom-0 z-10 bg-[#FAFAF9]/95 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-xs">
+      <div className="sticky bottom-0 z-10 bg-paper/95 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-xs">
       {(handsFree.snapshot.enabled ||
         Boolean(handsFree.snapshot.statusMessage)) && (
         <div
@@ -2619,32 +2701,32 @@ function KyrWorkspace() {
               hf.statusMessage?.includes("did not hear")
             );
             const pillStyle = isWakeHeard
-              ? "bg-[#DCFCE7] text-[#166534] ring-[#16A34A]/40"
+              ? "bg-success-soft text-success ring-success/40"
               : isListening
-              ? "bg-[#FDECEA] text-[#B42318] ring-[#B42318]/25"
+              ? "bg-danger-soft text-danger ring-danger/25"
               : isRetryError || hf.state === "PAUSED"
-              ? "bg-[#FFFBEB] text-[#92400E] ring-amber-900/20"
-              : "bg-white text-[#0F172A] ring-slate-300";
+              ? "bg-warning-soft text-warning ring-amber-900/20"
+              : "bg-white text-ink ring-line-strong";
 
             return (
               <div
-                className={`inline-flex flex-wrap items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-medium shadow-2xs ring-1 ${pillStyle}`}
+                className={`inline-flex flex-wrap items-center gap-2 rounded-full px-3.5 py-1.5 text-caption font-medium shadow-2xs ring-1 ${pillStyle}`}
               >
                 {isWakeHeard ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" aria-hidden="true" />
+                  <Check className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
                 ) : isListening ? (
                   <span
-                    className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-[#B42318]"
+                    className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-danger"
                     aria-hidden="true"
                   />
                 ) : isThinking ? (
-                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#1F3A8A]" aria-hidden="true" />
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
                 ) : isSpeaking ? (
-                  <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#1F3A8A]" aria-hidden="true" />
+                  <Volume2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
                 ) : isRetryError || hf.state === "PAUSED" ? (
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#92400E]" aria-hidden="true" />
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
                 ) : (
-                  <Mic className="h-3.5 w-3.5 shrink-0 text-[#64748B]" aria-hidden="true" />
+                  <Mic className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
                 )}
                 {isWakeHeard ? (
                   <span>{t("chat.wakeHeard")}</span>
@@ -2680,9 +2762,9 @@ function KyrWorkspace() {
           const dropped = e.dataTransfer.files?.[0] || null;
           handleFileSelected(dropped);
         }}
-        className={`rounded-3xl bg-white p-3 shadow-[0_8px_30px_rgb(0,0,0,0.06)] transition-shadow duration-150 focus-within:shadow-[0_12px_36px_rgb(31,58,138,0.1)] focus-within:ring-[#1F3A8A]/25 sm:p-4 ${
+        className={`rounded-3xl bg-white p-3 shadow-[0_8px_30px_rgb(0,0,0,0.06)] transition-shadow duration-150 focus-within:shadow-[0_12px_36px_rgb(31,58,138,0.1)] focus-within:ring-primary/25 sm:p-4 ${
           isDraggingFile
-            ? "ring-2 ring-[#1F3A8A]"
+            ? "ring-2 ring-primary"
             : "ring-1 ring-slate-900/[0.06]"
         }`}
       >
@@ -2698,14 +2780,14 @@ function KyrWorkspace() {
         />
 
         {attachedFile && (
-          <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-[#F3F1EB] px-3.5 py-2.5 text-[13px] text-[#0F172A]">
+          <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-sidebar px-3.5 py-2.5 text-caption text-ink">
             <div className="flex min-w-0 items-center gap-2.5">
               <FileText
-                className="h-5 w-5 shrink-0 text-[#1F3A8A]"
+                className="h-5 w-5 shrink-0 text-primary"
                 strokeWidth={1.75}
               />
               <span className="truncate font-medium">{attachedFile.name}</span>
-              <span className="shrink-0 text-[#6B6860] tabular-nums">
+              <span className="shrink-0 text-subtle tabular-nums">
                 ({Math.max(1, Math.round(attachedFile.size / 1024))} KB)
               </span>
             </div>
@@ -2713,7 +2795,7 @@ function KyrWorkspace() {
               type="button"
               onClick={() => setAttachedFile(null)}
               aria-label={t("chat.removeAttachment")}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#475569] hover:bg-white hover:text-[#0F172A] sm:h-7 sm:w-7"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-white hover:text-ink"
             >
               <X className="h-4 w-4" strokeWidth={1.75} />
             </button>
@@ -2728,7 +2810,7 @@ function KyrWorkspace() {
             role="status"
             aria-live="polite"
             data-testid="service-down-notice"
-            className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FFFBEB] px-3.5 py-2 text-[13px] font-medium text-[#92400E] ring-1 ring-amber-900/15"
+            className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-warning-soft px-3.5 py-2 text-caption font-medium text-warning ring-1 ring-amber-900/15"
           >
             <span>{serviceDownNotice.message}</span>
             {serviceDownNotice.retryQuestion && (
@@ -2739,7 +2821,7 @@ function KyrWorkspace() {
                   setServiceDownNotice(null);
                   void askQuestion(q);
                 }}
-                className="min-h-[44px] rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-[#92400E] ring-1 ring-amber-900/20 hover:bg-[#FEF3C7] sm:min-h-0"
+                className="min-h-[44px] rounded-full bg-white px-3 py-1 text-caption font-semibold text-warning ring-1 ring-amber-900/20 hover:bg-warning-line"
               >
                 {t("errors.TRY_AGAIN")}
               </button>
@@ -2750,24 +2832,24 @@ function KyrWorkspace() {
         {voiceState === "listening" && (
           <div
             aria-live="polite"
-            className="sticky bottom-0 z-20 mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[#E8EDF9] px-3.5 py-2 text-[14px] font-semibold text-[#1F3A8A]"
+            className="sticky bottom-0 z-20 mb-3 flex items-center justify-between gap-3 rounded-2xl bg-primary-soft px-3.5 py-2 text-body-sm font-semibold text-primary"
           >
             <div className="flex items-center gap-3">
               <div className="flex h-5 items-center gap-1" aria-hidden="true">
                 <span
-                  className="kyr-wave-bar h-4 w-1 rounded-full bg-[#1F3A8A]"
+                  className="kyr-wave-bar h-4 w-1 rounded-full bg-primary"
                   style={{ animationDelay: "0ms" }}
                 />
                 <span
-                  className="kyr-wave-bar h-5 w-1 rounded-full bg-[#1F3A8A]"
+                  className="kyr-wave-bar h-5 w-1 rounded-full bg-primary"
                   style={{ animationDelay: "150ms" }}
                 />
                 <span
-                  className="kyr-wave-bar h-3 w-1 rounded-full bg-[#1F3A8A]"
+                  className="kyr-wave-bar h-3 w-1 rounded-full bg-primary"
                   style={{ animationDelay: "300ms" }}
                 />
                 <span
-                  className="kyr-wave-bar h-4 w-1 rounded-full bg-[#1F3A8A]"
+                  className="kyr-wave-bar h-4 w-1 rounded-full bg-primary"
                   style={{ animationDelay: "450ms" }}
                 />
               </div>
@@ -2786,13 +2868,13 @@ function KyrWorkspace() {
                   <div className="flex flex-col items-end gap-1">
                     <span
                       aria-live="polite"
-                      className="text-[12px] font-semibold text-[#B42318]"
+                      className="text-caption font-semibold text-danger"
                     >
                       {t("chat.tenSecondsLeft")} ({cd.secondsLeft}s)
                     </span>
-                    <div className="h-1.5 w-24 overflow-hidden rounded-full bg-[#FDE8E8]">
+                    <div className="h-1.5 w-24 overflow-hidden rounded-full bg-danger-soft">
                       <div
-                        className="h-full bg-[#B42318] transition-all"
+                        className="h-full bg-danger transition-all"
                         style={{ width: `${cd.progressPct}%` }}
                       />
                     </div>
@@ -2847,7 +2929,7 @@ function KyrWorkspace() {
             }
           }}
           placeholder={sticky ? ui.inputPlaceholder : ui.orTypeQuestion}
-          className={`max-h-[132px] w-full resize-none overflow-y-auto bg-transparent text-[16px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none ${
+          className={`max-h-[132px] w-full resize-none overflow-y-auto bg-transparent text-body text-ink placeholder:text-muted focus:outline-none ${
             isIndic ? "indic-reading" : ""
           }`}
         />
@@ -2861,7 +2943,7 @@ function KyrWorkspace() {
               onClick={() => fileInputRef.current?.click()}
               aria-label={t("chat.attachFile")}
               title={t("chat.attachFile")}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FAFAF9] text-[#475569] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-50"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-paper text-muted ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
             >
               <Paperclip className="h-5 w-5" strokeWidth={1.75} />
             </button>
@@ -2877,7 +2959,7 @@ function KyrWorkspace() {
                 value={languageCode}
                 lang={languageCode}
                 compactLabel={languageCode.split("-")[0].toUpperCase()}
-                icon={<Globe className="h-3.5 w-3.5 text-[#1F3A8A]" strokeWidth={1.75} />}
+                icon={<Globe className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} />}
                 chevronClassName="h-3.5 w-3.5"
                 options={LANGUAGES.map((lang) => ({
                   value: lang.code,
@@ -2889,7 +2971,7 @@ function KyrWorkspace() {
                   setLanguageCode(nextLang);
                   updateSettings({ uiLanguage: nextLang });
                 }}
-                triggerClassName="min-h-[44px] sm:min-h-[36px] rounded-full bg-[#FAFAF9] py-1 px-2.5 sm:px-3 text-[13px] sm:text-[14px] font-medium text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
+                triggerClassName="min-h-[44px] rounded-full bg-paper py-1 px-2.5 sm:px-3 text-caption sm:text-body-sm font-medium text-ink ring-1 ring-slate-900/10 hover:bg-primary-soft hover:text-primary"
               />
             </div>
           </div>
@@ -2907,7 +2989,7 @@ function KyrWorkspace() {
                       duration: 1.2,
                       ease: "easeOut",
                     }}
-                    className="absolute inset-0 rounded-full bg-[#B42318]/25"
+                    className="absolute inset-0 rounded-full bg-danger/25"
                   />
                 )}
                 <motion.button
@@ -2929,17 +3011,17 @@ function KyrWorkspace() {
                   }
                   title={
                     voiceUiState === "listening"
-                      ? "Listening, tap to stop"
+                      ? t("chat.stopListening")
                       : voiceUiState === "speaking"
                       ? t("chat.stopSpeaking")
-                      : "Tap to speak"
+                      : ui.tapToSpeak
                   }
-                  className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full shadow-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:opacity-50 ${
+                  className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full shadow-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 ${
                     voiceUiState === "listening" || voiceUiState === "speaking"
-                      ? "bg-[#B42318] text-white hover:bg-[#911B12]"
+                      ? "bg-danger text-white hover:bg-danger-strong"
                       : voiceUiState === "thinking"
-                      ? "bg-[#E2E8F0] text-[#0F172A]"
-                      : "bg-[#1F3A8A] text-white hover:bg-[#172D6B]"
+                      ? "bg-line text-ink"
+                      : "bg-primary text-white hover:bg-primary-hover"
                   }`}
                 >
                   {voiceUiState === "listening" || voiceUiState === "speaking" ? (
@@ -2956,10 +3038,10 @@ function KyrWorkspace() {
                         aria-hidden="true"
                         className={`absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-white ${
                           handsFree.snapshot.state === "WAKE_HEARD"
-                            ? "bg-[#16A34A]"
+                            ? "bg-success"
                             : voiceUiState === "listening" ||
                               handsFree.snapshot.state === "RECORDING"
-                            ? "bg-[#B42318]"
+                            ? "bg-danger"
                             : "bg-slate-400"
                         }`}
                       />
@@ -2978,7 +3060,7 @@ function KyrWorkspace() {
               }
               aria-label={t("chat.sendMessage")}
               title={t("chat.sendMessage")}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1F3A8A] text-white shadow-sm transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2 disabled:bg-[#E8EDF9] disabled:text-[#1F3A8A]/50 disabled:shadow-none"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-sm transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:bg-primary-soft disabled:text-primary/50 disabled:shadow-none"
             >
               <Send className="h-4 w-4" strokeWidth={2} />
             </motion.button>
@@ -2988,14 +3070,14 @@ function KyrWorkspace() {
 
       <p
         lang={languageCode}
-        className={`mt-2.5 text-center text-[13px] text-[#475569] max-md:text-[12px] ${
+        className={`mt-2.5 text-center text-caption text-muted max-md:text-caption ${
           isIndic ? "tracking-normal" : ""
         }`}
       >
         {ui.disclaimerPrefix}{" "}
         <a
           href="tel:15100"
-          className="-my-2 inline-flex min-h-[44px] items-center font-semibold tabular-nums text-[#1F3A8A] underline hover:text-[#172D6B] md:my-0 md:inline md:min-h-0"
+          className="-my-3.5 inline-flex min-h-[44px] items-center font-semibold tabular-nums text-primary underline hover:text-primary-hover"
         >
           {ui.freeLegalAid}
         </a>
@@ -3007,10 +3089,10 @@ function KyrWorkspace() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="kyr-shell-height flex bg-[#FAFAF9] text-[#0F172A]">
+      <div className="kyr-shell-height flex bg-paper text-ink">
         {/* Flush Full-Height Sticky Desktop Sidebar */}
         <aside
-          className={`sticky top-0 hidden h-[100dvh] shrink-0 border-r border-[#E7E4DD] bg-[#F3F1EB] transition-[width] duration-150 lg:block ${
+          className={`sticky top-0 hidden h-[100dvh] shrink-0 border-r border-line bg-sidebar transition-[width] duration-150 lg:block ${
             sidebarExpanded ? "w-[260px]" : "w-[56px]"
           }`}
         >
@@ -3051,7 +3133,7 @@ function KyrWorkspace() {
                   menuButtonRef.current?.focus();
                 }
               }}
-              className="kyr-safe-top kyr-safe-bottom fixed inset-y-0 left-0 z-50 h-[100dvh] w-[85vw] max-w-[320px] border-r border-[#E7E4DD] bg-[#F3F1EB] md:w-[280px] md:max-w-[280px]"
+              className="kyr-safe-top kyr-safe-bottom fixed inset-y-0 left-0 z-50 h-[100dvh] w-[85vw] max-w-[320px] border-r border-line bg-sidebar md:w-[280px] md:max-w-[280px]"
             >
               {renderSidebarContent(true, false)}
             </aside>
@@ -3061,14 +3143,14 @@ function KyrWorkspace() {
         {/* Main Content (single document scroller) */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top Bar */}
-          <header className="kyr-safe-top kyr-landscape-compact-header sticky top-0 z-20 flex min-h-12 shrink-0 items-center justify-between gap-1 bg-[#FAFAF9]/95 px-2 py-1 backdrop-blur-xs sm:gap-2 sm:px-4">
+          <header className="kyr-safe-top kyr-landscape-compact-header sticky top-0 z-20 flex min-h-12 shrink-0 items-center justify-between gap-1 bg-paper/95 px-2 py-1 backdrop-blur-xs sm:gap-2 sm:px-4">
             <div className="flex min-w-0 flex-1 items-center gap-0.5 sm:gap-2">
               <button
                 ref={menuButtonRef}
                 type="button"
                 onClick={() => setDrawerOpen(true)}
                 aria-label={t("nav.openMenu")}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[#0F172A] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] lg:hidden"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink transition-colors duration-150 hover:bg-line/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
               >
                 <Menu className="h-5 w-5" strokeWidth={1.75} />
               </button>
@@ -3081,7 +3163,7 @@ function KyrWorkspace() {
                     <button
                       type="button"
                       onClick={handleBackToResults}
-                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full bg-[#E8EDF9] px-3 text-[12px] font-semibold text-[#1F3A8A] transition-colors hover:bg-[#DCE4F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:h-8 md:min-h-0"
+                      className="kyr-tap-44 inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-primary-soft px-3 text-caption font-semibold text-primary transition-colors hover:bg-primary-soft-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary min-h-[44px]"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
@@ -3091,42 +3173,24 @@ function KyrWorkspace() {
                         ).backToResults}
                       </span>
                     </button>
-                    <span className="min-w-0 truncate text-[14px] font-semibold text-[#0F172A]">
+                    <span className="min-w-0 truncate text-body-sm font-semibold text-ink">
                       {messages.some((m) => m.role === "user")
                         ? (
                             RECORDS_PAGE_COPY[languageCode] ??
                             RECORDS_PAGE_COPY["en-IN"]
                           ).caseExplanationTitle
-                        : "Case details"}
+                        : t("chat.caseDetailsTitle")}
                     </span>
                   </div>
                 ) : (
-                  <div className="relative flex min-w-0 max-w-full flex-1 items-center">
-                    <span id="topbar-topic-label" className="sr-only">
-                      {t("chat.selectTopicLabel")}
-                    </span>
-                    <Select
-                      id="topbar-topic-select"
-                      ariaLabel={t("chat.selectTopicLabel")}
-                      ariaLabelledBy="topbar-topic-label"
-                      value={activeTopic}
-                      lang={languageCode}
-                      chevronClassName="h-4 w-4"
-                      options={TOPICS.map((topic) => ({
-                        value: topic.id,
-                        label: ui.topics[topic.id],
-                      }))}
-                      onChange={(val) => setActiveTopic(val as TopicId)}
-                      triggerClassName={`min-h-[44px] md:min-h-[36px] max-w-full min-w-0 rounded-lg bg-transparent py-1 px-1.5 sm:px-2 text-[14px] font-medium text-[#0F172A] hover:bg-[#F3F1EB] ${
-                        isIndic ? "tracking-normal" : ""
-                      }`}
-                    />
-                  </div>
+                  messages.length > 0 ? (
+                    <h1 className="sr-only">{t("meta.title")}</h1>
+                  ) : null
                 )
               ) : (
-                <span className="min-w-0 truncate text-[14px] font-medium text-[#475569]">
+                <h1 className="min-w-0 truncate font-sans text-body-sm font-medium text-muted">
                   {pageTitle}
-                </span>
+                </h1>
               )}
             </div>
 
@@ -3135,10 +3199,11 @@ function KyrWorkspace() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("help")}
-                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full bg-[#FDECEA] px-2.5 text-[12px] font-semibold text-[#B42318] ring-1 ring-red-900/15 transition-colors hover:bg-[#FADBD8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] sm:gap-1.5 sm:px-3 sm:text-[13px] md:h-8 md:min-h-0 md:text-[12px]"
+                  className="kyr-tap-44 inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-danger-soft px-3.5 text-body-sm font-semibold text-danger ring-1 ring-danger/20 transition-colors hover:bg-danger-soft-hover min-h-[44px] gap-1 px-2.5 sm:gap-1.5 sm:px-3 sm:text-caption md:text-caption"
                 >
-                  <Phone className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="truncate whitespace-nowrap max-[400px]:max-w-[115px]">{t("help.callForHelpBtn")}</span>
+                  <Phone className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="whitespace-nowrap sm:hidden">{t("nav.help")}</span>
+                  <span className="hidden whitespace-nowrap sm:inline">{t("help.callForHelpBtn")}</span>
                 </button>
               )}
 
@@ -3147,8 +3212,9 @@ function KyrWorkspace() {
                   type="button"
                   onClick={() => setMoreMenuOpen((v) => !v)}
                   aria-expanded={moreMenuOpen}
-                  aria-label={t("nav.settings")}
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:hidden"
+                  aria-label={t("nav.moreOptions")}
+                  aria-haspopup="dialog"
+                  className="kyr-tap-44 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-muted ring-1 ring-slate-900/10 hover:bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:hidden"
                 >
                   <MoreVertical className="h-4 w-4" strokeWidth={1.75} />
                 </button>
@@ -3162,10 +3228,10 @@ function KyrWorkspace() {
                         role="switch"
                         aria-checked={hideCaseNames}
                         onClick={() => setHideCaseNames((v) => !v)}
-                        className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                        className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-caption font-medium transition-colors duration-150 ${
                           hideCaseNames
-                            ? "bg-[#1F3A8A] text-white"
-                            : "bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] hover:text-[#0F172A]"
+                            ? "bg-primary text-white"
+                            : "bg-white text-muted ring-1 ring-slate-900/10 hover:bg-sidebar hover:text-ink"
                         }`}
                       >
                         {hideCaseNames ? (
@@ -3174,95 +3240,13 @@ function KyrWorkspace() {
                           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
                         <span>
-                          {hideCaseNames ? "Names hidden" : "Hide names"}
+                          {hideCaseNames ? t("records.namesHidden") : t("records.hideNames")}
                         </span>
                       </button>
                     )}
-                  {wakeEngineTier !== null && wakeEngineTier !== "none" && (
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={handsFree.snapshot.enabled}
-                      onClick={handleHandsFreeToggle}
-                      title={ui.handsFreeTooltip}
-                      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
-                        handsFree.snapshot.enabled
-                          ? "bg-[#E8EDF9] text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
-                          : "bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] hover:text-[#0F172A]"
-                      }`}
-                    >
-                      {handsFree.snapshot.enabled && (
-                        <span
-                          className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#B42318]"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <Mic className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                      <span className="whitespace-nowrap">
-                        {handsFree.snapshot.enabled
-                          ? t("chat.handsFreeOn")
-                          : t("chat.handsFreeOff")}
-                      </span>
-                    </button>
-                  )}
-
-                  {wakeEngineTier === "none" && (
-                    <span className="hidden text-[12px] text-[#475569] md:inline">
-                      {t("chat.handsFreeUnavailableBar")}
-                    </span>
-                  )}
-
-                  <button
-                    type="button"
-                    aria-pressed={autoSpeak}
-                    onClick={() => setAutoSpeak((prev) => !prev)}
-                    title={t("chat.voiceRepliesOn")}
-                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
-                      autoSpeak
-                        ? "bg-[#E8EDF9] text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
-                        : "bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] hover:text-[#0F172A]"
-                    }`}
-                  >
-                    {autoSpeak ? (
-                      <Volume2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    ) : (
-                      <VolumeX className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    )}
-                    <span>
-                      {autoSpeak
-                        ? t("chat.voiceRepliesOn")
-                        : t("chat.voiceRepliesOff")}
-                    </span>
-                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    void promptInstall().then((opened) => {
-                      if (!opened) {
-                        showToast(t("chat.pwaInstallHint"));
-                      }
-                    });
-                  }}
-                  title={t("chat.pwaInstallApp")}
-                  aria-label={t("chat.pwaInstallApp")}
-                  className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#1F3A8A] ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-[#E8EDF9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:inline-flex"
-                >
-                  <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                </button>
 
-                {activeTab === "voice" && messages.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => startNewChat(activeTopic)}
-                    aria-label={t("nav.newChat")}
-                    title={t("nav.newChat")}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[#0F172A] transition-colors duration-150 hover:bg-[#E7E4DD]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:hidden"
-                  >
-                    <Plus className="h-5 w-5" strokeWidth={1.75} />
-                  </button>
-                )}
               </div>
           </header>
 
@@ -3279,12 +3263,12 @@ function KyrWorkspace() {
                     <div className="flex flex-1 flex-col justify-between pb-6 pt-2">
                       <div className="space-y-4">
                         {loadedCase && (
-                          <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-[14px] shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+                          <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-body-sm shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
                             <div className="min-w-0">
-                              <span className="font-semibold tabular-nums text-[#1F3A8A]">
+                              <span className="font-semibold tabular-nums text-primary">
                                 {loadedCase.cnr}
                               </span>{" "}
-                              <span className="text-[#475569]">
+                              <span className="text-muted">
                                 — {loadedCase.stage}
                               </span>
                             </div>
@@ -3292,7 +3276,7 @@ function KyrWorkspace() {
                               type="button"
                               onClick={() => setLoadedCase(null)}
                               aria-label={t("chat.removeLoadedCase")}
-                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#475569] hover:bg-slate-100 md:h-8 md:w-8"
+                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-sunken"
                             >
                               <X className="h-5 w-5" strokeWidth={1.75} />
                             </button>
@@ -3302,7 +3286,7 @@ function KyrWorkspace() {
                         {voiceFallbackNote && (
                           <div
                             role="status"
-                            className="rounded-2xl bg-[#FFFBEB] px-4 py-3 text-[14px] font-medium text-[#92400E] ring-1 ring-amber-900/10"
+                            className="rounded-2xl bg-warning-soft px-4 py-3 text-body-sm font-medium text-warning ring-1 ring-amber-900/10"
                           >
                             {voiceFallbackNote}
                           </div>
@@ -3311,7 +3295,7 @@ function KyrWorkspace() {
                         {errorMsg && (
                           <div
                             role="alert"
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDECEA] p-4 text-[14px] font-medium text-[#B42318] ring-1 ring-red-900/10"
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-danger-soft p-4 text-body-sm font-medium text-danger ring-1 ring-red-900/10"
                           >
                             <span className="min-w-0 flex-1">{errorMsg}</span>
                             {lastFailedQuestion && (
@@ -3320,7 +3304,7 @@ function KyrWorkspace() {
                                 onClick={() =>
                                   void askQuestion(lastFailedQuestion)
                                 }
-                                className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-semibold text-[#B42318] shadow-xs ring-1 ring-red-900/15 hover:bg-red-50 md:min-h-[36px]"
+                                className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-caption font-semibold text-danger shadow-xs ring-1 ring-red-900/15 hover:bg-danger-soft md:min-h-[44px]"
                               >
                                 <RefreshCw
                                   className="h-4 w-4"
@@ -3342,13 +3326,13 @@ function KyrWorkspace() {
                       >
                         <h1
                           lang={languageCode}
-                          className="max-w-full px-1 text-[24px] font-semibold leading-[1.35] tracking-normal text-[#0F172A] md:text-[30px]"
+                          className="max-w-full px-1 text-title-lg font-semibold leading-[1.35] tracking-normal text-ink md:text-display"
                         >
                           {ui.heroTitle}
                         </h1>
                         <p
                           lang={languageCode}
-                          className={`mt-1.5 max-w-full px-1 text-[14px] text-[#6B6860] ${
+                          className={`mt-1.5 max-w-full px-1 text-body-sm text-subtle ${
                             isIndic ? "tracking-normal" : ""
                           }`}
                         >
@@ -3373,13 +3357,13 @@ function KyrWorkspace() {
                                   duration: 1.25,
                                   ease: "easeOut",
                                 }}
-                                className="absolute inset-0 rounded-full bg-[#B42318]/25"
+                                className="absolute inset-0 rounded-full bg-danger/25"
                               />
                             )}
                             {voiceUiState === "idle" && (
                               <span
                                 aria-hidden="true"
-                                className="kyr-calm-idle absolute inset-0 rounded-full bg-[#1F3A8A]/25"
+                                className="kyr-calm-idle absolute inset-0 rounded-full bg-primary/25"
                               />
                             )}
                             <motion.button
@@ -3390,44 +3374,44 @@ function KyrWorkspace() {
                               disabled={voiceUiState === "thinking"}
                               aria-label={
                                 voiceUiState === "listening"
-                                  ? "Listening, tap to stop"
+                                  ? t("chat.stopListening")
                                   : voiceUiState === "speaking"
-                                  ? "Stop speaking"
+                                  ? t("chat.stopSpeaking")
                                   : ui.tapToSpeak
                               }
                               style={{
                                 boxShadow:
                                   voiceUiState === "listening"
-                                    ? "0 0 0 12px #FEE2E2, 0 12px 30px rgba(180,35,24,0.28)"
+                                    ? "0 0 0 12px var(--color-danger-soft), 0 12px 30px rgba(180,35,24,0.28)"
                                     : voiceUiState === "thinking"
-                                    ? "0 0 0 12px #F1F5F9, 0 12px 30px rgba(15,23,42,0.12)"
-                                    : "0 0 0 12px #E8EDF9, 0 12px 30px rgba(31,58,138,0.28)",
+                                    ? "0 0 0 12px var(--color-sunken), 0 12px 30px rgba(15,23,42,0.12)"
+                                    : "0 0 0 12px var(--color-primary-soft), 0 12px 30px rgba(31,58,138,0.28)",
                               }}
-                              className={`kyr-orb-size relative flex items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1F3A8A] disabled:opacity-80 ${
+                              className={`kyr-orb-size relative flex items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary disabled:opacity-80 ${
                                 voiceUiState === "listening"
-                                  ? "bg-[#B42318] text-white hover:bg-[#911B12]"
+                                  ? "bg-danger text-white hover:bg-danger-strong"
                                   : voiceUiState === "thinking"
-                                  ? "bg-[#E2E8F0] text-[#0F172A]"
-                                  : "bg-[#1F3A8A] text-white hover:bg-[#172D6B]"
+                                  ? "bg-line text-ink"
+                                  : "bg-primary text-white hover:bg-primary-hover"
                               }`}
                             >
                               {voiceUiState === "listening" ? (
                                 <Square
-                                  className="h-7 w-7 fill-current sm:h-8 sm:w-8"
+                                  className="h-7 w-7 fill-current"
                                   strokeWidth={1.75}
                                 />
                               ) : voiceUiState === "thinking" ? (
                                 <Loader2
-                                  className="h-8 w-8 animate-spin sm:h-9 sm:w-9"
+                                  className="h-8 w-8 animate-spin"
                                   strokeWidth={1.75}
                                 />
                               ) : voiceUiState === "speaking" ? (
                                 <Volume2
-                                  className="h-8 w-8 animate-pulse sm:h-9 sm:w-9"
+                                  className="h-8 w-8 animate-pulse"
                                   strokeWidth={1.75}
                                 />
                               ) : (
-                                <Mic className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.75} />
+                                <Mic className="h-8 w-8" strokeWidth={1.75} />
                               )}
                             </motion.button>
                           </div>
@@ -3442,23 +3426,23 @@ function KyrWorkspace() {
                         <div
                           aria-live="polite"
                           lang={languageCode}
-                          className={`kyr-landscape-compact-gap mt-6 inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] ${
+                          className={`kyr-landscape-compact-gap mt-6 inline-flex max-w-full flex-wrap items-center justify-center gap-2 text-body-sm font-medium text-muted ${
                             isIndic ? "tracking-normal" : ""
                           }`}
                         >
                           <span
                             className={`h-2 w-2 rounded-full ${
                               voiceUiState === "listening"
-                                ? "animate-pulse bg-[#B42318]"
+                                ? "animate-pulse bg-danger"
                                 : voiceUiState === "thinking"
-                                ? "animate-pulse bg-[#1F3A8A]"
+                                ? "animate-pulse bg-primary"
                                 : voiceUiState === "speaking"
-                                ? "animate-pulse bg-[#1F3A8A]"
+                                ? "animate-pulse bg-primary"
                                 : handsFree.snapshot.enabled &&
                                   handsFree.snapshot.state ===
                                     "WAITING_FOR_WAKE"
-                                ? "animate-pulse bg-[#16A34A]"
-                                : "bg-[#2563EB]"
+                                ? "animate-pulse bg-success"
+                                : "bg-primary"
                             }`}
                           />
                           {renderHandsFreeStatusContent(ui.tapToSpeak)}
@@ -3470,7 +3454,7 @@ function KyrWorkspace() {
                         </div>
 
                         {wakeEngineTier === "none" && (
-                          <p className="mt-2 text-center text-[12px] text-[#475569] md:hidden">
+                          <p className="mt-2 text-center text-caption text-muted md:hidden">
                             {t("chat.handsFreeUnavailableBar")}
                           </p>
                         )}
@@ -3482,7 +3466,7 @@ function KyrWorkspace() {
                               unlockAudioPlayback();
                               void handleSpeak(blockedReplyText);
                             }}
-                            className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#1F3A8A] px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:bg-[#172D6B]"
+                            className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-4 py-2 text-caption font-semibold text-white shadow-sm hover:bg-primary-hover"
                           >
                             <Volume2 className="h-4 w-4" strokeWidth={1.75} />
                             <span>{t("chat.playReply")}</span>
@@ -3514,7 +3498,7 @@ function KyrWorkspace() {
                           return (
                             <div className="mt-3 w-full max-w-[540px] text-center">
                               {deviceNotice && (
-                                <p className="mt-1.5 text-[12px] text-[#92400E]">
+                                <p className="mt-1.5 text-caption text-warning">
                                   {deviceNotice}
                                 </p>
                               )}
@@ -3525,7 +3509,7 @@ function KyrWorkspace() {
                                       <label
                                         id="handsfree-mic-label"
                                         htmlFor="handsfree-mic-select"
-                                        className="text-[12px] font-semibold text-[#475569]"
+                                        className="text-caption font-semibold text-muted"
                                       >
                                         {t("settings.micLabel")}
                                       </label>
@@ -3543,25 +3527,25 @@ function KyrWorkspace() {
                                           })),
                                         ]}
                                         onChange={(val) => handleSelectMic(val)}
-                                        triggerClassName="min-h-[44px] min-w-0 flex-1 rounded-full bg-[#FAFAF9] px-3 py-1.5 text-[12px] font-medium text-[#0F172A] ring-1 ring-slate-900/10 md:min-h-0"
+                                        triggerClassName="min-h-[44px] min-w-0 flex-1 rounded-full bg-paper px-3 py-1.5 text-caption font-medium text-ink ring-1 ring-slate-900/10"
                                       />
                                     <button
                                       type="button"
                                       onClick={() => void handleRunMicTest()}
                                       disabled={micTestRunning}
-                                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[#E8EDF9] px-3 text-[12px] font-semibold text-[#1F3A8A] hover:bg-[#DCE4F7] disabled:opacity-60 md:h-8 md:min-h-0"
+                                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-primary-soft px-3 text-caption font-semibold text-primary hover:bg-primary-soft-hover disabled:opacity-60"
                                     >
                                       {micTestRunning
-                                        ? "Testing (5s)..."
-                                        : "Test microphone"}
+                                        ? t("settings.micTesting")
+                                        : t("settings.micTestBtn")}
                                     </button>
                                   </div>
 
                                   {(micTestRunning || micTestMessage) && (
                                     <div className="mt-2.5 flex items-center gap-3">
-                                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-sunken">
                                         <div
-                                          className="h-full rounded-full bg-[#1F3A8A] transition-[width] duration-75"
+                                          className="h-full rounded-full bg-primary transition-[width] duration-75"
                                           style={{
                                             width: `${Math.min(
                                               100,
@@ -3571,7 +3555,7 @@ function KyrWorkspace() {
                                         />
                                       </div>
                                       {micTestMessage && (
-                                        <span className="text-[12px] font-medium text-[#0F172A]">
+                                        <span className="text-caption font-medium text-ink">
                                           {micTestMessage}
                                         </span>
                                       )}
@@ -3585,53 +3569,60 @@ function KyrWorkspace() {
                           );
                         })()}
 
-                        {/* 3 Feature / Trust Pills */}
-                        <div className="kyr-landscape-compact-gap mt-5 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
-                          <button
-                            type="button"
-                            aria-pressed={autoSpeak}
-                            onClick={() => setAutoSpeak((prev) => !prev)}
-                            lang={languageCode}
-                            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:min-h-[36px] md:px-4 ${
-                              isIndic ? "tracking-normal" : ""
-                            } ${
-                              autoSpeak
-                                ? "bg-[#E8EDF9] text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
-                                : "bg-white text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] hover:bg-[#F3F1EB]"
-                            }`}
-                          >
-                            <Headphones
-                              className="h-4 w-4 shrink-0 text-[#1F3A8A]"
-                              strokeWidth={1.75}
-                            />
-                            <span>{ui.featureVoice}</span>
-                          </button>
-
+                        {/* Voice language: what KYR listens for */}
+                        <div className="mt-6 flex items-center justify-center gap-2">
                           <span
+                            id="hero-language-label"
                             lang={languageCode}
-                            className={`inline-flex min-h-[38px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] md:min-h-[36px] md:px-4 ${
-                              isIndic ? "tracking-normal" : ""
-                            }`}
+                            className="text-caption text-subtle"
                           >
-                            <Zap
-                              className="h-4 w-4 shrink-0 text-[#1F3A8A]"
-                              strokeWidth={1.75}
-                            />
-                            <span>{ui.featureFast}</span>
+                            {t("chat.speakingIn")}
                           </span>
+                          <Select
+                            id="composer-language-select"
+                            ariaLabel={t("nav.selectLanguage")}
+                            ariaLabelledBy="hero-language-label"
+                            value={languageCode}
+                            lang={languageCode}
+                            chevronClassName="h-4 w-4"
+                            options={LANGUAGES.map((lang) => ({
+                              value: lang.code,
+                              label: lang.nativeLabel,
+                              hint: lang.label !== lang.nativeLabel ? lang.label : undefined,
+                            }))}
+                            onChange={(val) => {
+                              const nextLang = val as LanguageCode;
+                              setLanguageCode(nextLang);
+                              updateSettings({ uiLanguage: nextLang });
+                            }}
+                            triggerClassName="min-h-[44px] rounded-full px-3 text-body-sm font-semibold text-ink hover:bg-sidebar"
+                          />
+                        </div>
 
-                          <span
-                            lang={languageCode}
-                            className={`inline-flex min-h-[38px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] md:min-h-[36px] md:px-4 ${
-                              isIndic ? "tracking-normal" : ""
-                            }`}
-                          >
-                            <ShieldCheck
-                              className="h-4 w-4 shrink-0 text-[#1F3A8A]"
-                              strokeWidth={1.75}
-                            />
-                            <span>{ui.featureReliable}</span>
-                          </span>
+                        {/* Examples: shows what to say, one tap asks it */}
+                        <div className="mt-8 w-full max-w-[560px]">
+                          <p lang={languageCode} className="text-caption text-subtle">
+                            {t("chat.trySaying")}
+                          </p>
+                          <ul className="mt-2 flex flex-col items-center gap-1">
+                            {[
+                              getCatalog(uiLanguage).topicChips.labour[0],
+                              getCatalog(uiLanguage).topicChips.consumer[1],
+                            ]
+                              .filter(Boolean)
+                              .map((example) => (
+                                <li key={example}>
+                                  <button
+                                    type="button"
+                                    lang={languageCode}
+                                    onClick={() => void askQuestion(example)}
+                                    className="min-h-[44px] rounded-full px-3 text-body text-ink transition-colors duration-150 hover:bg-surface hover:text-primary"
+                                  >
+                                    “{example}”
+                                  </button>
+                                </li>
+                              ))}
+                          </ul>
                         </div>
                       </motion.div>
 
@@ -3642,12 +3633,12 @@ function KyrWorkspace() {
                     <div className="flex flex-1 flex-col justify-between gap-4 pt-2">
                       <div className="space-y-6 pb-24">
                         {loadedCase && (
-                          <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-[14px] shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+                          <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-body-sm shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
                             <div className="min-w-0">
-                              <span className="font-semibold tabular-nums text-[#1F3A8A]">
+                              <span className="font-semibold tabular-nums text-primary">
                                 {loadedCase.cnr}
                               </span>{" "}
-                              <span className="text-[#475569]">
+                              <span className="text-muted">
                                 — {loadedCase.stage}
                               </span>
                             </div>
@@ -3655,7 +3646,7 @@ function KyrWorkspace() {
                               type="button"
                               onClick={() => setLoadedCase(null)}
                               aria-label={t("chat.removeLoadedCase")}
-                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#475569] hover:bg-slate-100 md:h-8 md:w-8"
+                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-sunken"
                             >
                               <X className="h-5 w-5" strokeWidth={1.75} />
                             </button>
@@ -3665,7 +3656,7 @@ function KyrWorkspace() {
                         {voiceFallbackNote && (
                           <div
                             role="status"
-                            className="rounded-2xl bg-[#FFFBEB] px-4 py-3 text-[14px] font-medium text-[#92400E] ring-1 ring-amber-900/10"
+                            className="rounded-2xl bg-warning-soft px-4 py-3 text-body-sm font-medium text-warning ring-1 ring-amber-900/10"
                           >
                             {voiceFallbackNote}
                           </div>
@@ -3674,7 +3665,7 @@ function KyrWorkspace() {
                         {errorMsg && (
                           <div
                             role="alert"
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDECEA] p-4 text-[14px] font-medium text-[#B42318] ring-1 ring-red-900/10"
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-danger-soft p-4 text-body-sm font-medium text-danger ring-1 ring-red-900/10"
                           >
                             <span className="min-w-0 flex-1">{errorMsg}</span>
                             {lastFailedQuestion && (
@@ -3683,7 +3674,7 @@ function KyrWorkspace() {
                                 onClick={() =>
                                   void askQuestion(lastFailedQuestion)
                                 }
-                                className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-semibold text-[#B42318] shadow-xs ring-1 ring-red-900/15 hover:bg-red-50 md:min-h-[36px]"
+                                className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-caption font-semibold text-danger shadow-xs ring-1 ring-red-900/15 hover:bg-danger-soft md:min-h-[44px]"
                               >
                                 <RefreshCw
                                   className="h-4 w-4"
@@ -3801,7 +3792,7 @@ function KyrWorkspace() {
                                           e.currentTarget.blur();
                                           triggerExplainInSameChat();
                                         }}
-                                        className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#1F3A8A] px-5 text-[14px] font-semibold text-white shadow-sm hover:bg-[#172D6B] disabled:opacity-50"
+                                        className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 text-body-sm font-semibold text-white shadow-sm hover:bg-primary-hover disabled:opacity-50"
                                       >
                                         <MessageSquare
                                           className="h-4 w-4"
@@ -3832,7 +3823,7 @@ function KyrWorkspace() {
                                                 e.currentTarget.blur();
                                                 void askQuestion(chipText);
                                               }}
-                                              className="inline-flex min-h-[44px] items-center rounded-full bg-white px-3.5 py-1.5 text-left text-[13px] font-medium text-[#0F172A] ring-1 ring-slate-900/10 transition-colors hover:bg-[#E8EDF9] hover:text-[#1F3A8A] disabled:opacity-50 md:min-h-[36px]"
+                                              className="inline-flex min-h-[44px] items-center rounded-full bg-white px-3.5 py-1.5 text-left text-caption font-medium text-ink ring-1 ring-slate-900/10 transition-colors hover:bg-primary-soft hover:text-primary disabled:opacity-50 md:min-h-[44px]"
                                             >
                                               {chipText}
                                             </button>
@@ -3870,10 +3861,10 @@ function KyrWorkspace() {
                                     key={msg.id}
                                     className="flex justify-end"
                                   >
-                                    <div className="w-full max-w-[95%] rounded-2xl border border-[#E7E4DD] bg-[#FAF9F6] p-3.5 shadow-[0_2px_12px_rgb(0,0,0,0.04)] sm:max-w-[85%]">
+                                    <div className="w-full max-w-[95%] rounded-2xl border border-line bg-sunken p-3.5 shadow-[0_2px_12px_rgb(0,0,0,0.04)] sm:max-w-[85%]">
                                       {attachedFile && (
                                         <div className="mb-2.5 flex flex-wrap gap-2">
-                                          <div className="relative flex items-center gap-2 rounded-xl border border-[#E7E4DD] bg-white p-1.5 pr-7 shadow-2xs">
+                                          <div className="relative flex items-center gap-2 rounded-xl border border-line bg-white p-1.5 pr-7 shadow-2xs">
                                             {attachedFile.mimeType.startsWith(
                                               "image/"
                                             ) ? (
@@ -3883,7 +3874,7 @@ function KyrWorkspace() {
                                                 className="h-10 w-10 rounded-lg object-cover"
                                               />
                                             ) : (
-                                              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#E8EDF9] text-[#1F3A8A]">
+                                              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-primary">
                                                 <Paperclip
                                                   className="h-4 w-4"
                                                   aria-hidden="true"
@@ -3891,10 +3882,10 @@ function KyrWorkspace() {
                                               </div>
                                             )}
                                             <div className="min-w-0 max-w-[180px]">
-                                              <p className="truncate text-[12px] font-medium text-[#0F172A]">
+                                              <p className="truncate text-caption font-medium text-ink">
                                                 {attachedFile.name}
                                               </p>
-                                              <p className="text-[11px] text-[#6B6860]">
+                                              <p className="text-caption text-subtle">
                                                 {`${Math.max(
                                                   1,
                                                   Math.round(
@@ -3912,7 +3903,7 @@ function KyrWorkspace() {
                                                 "chat.removeAttachment"
                                               )}
                                               title={t("chat.removeAttachment")}
-                                              className="absolute top-1.5 right-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full text-[#6B6860] transition-colors hover:bg-[#F3F1EB] hover:text-[#0F172A]"
+                                              className="absolute top-1.5 right-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full text-subtle transition-colors hover:bg-sidebar hover:text-ink"
                                             >
                                               <X
                                                 className="h-3.5 w-3.5"
@@ -3944,11 +3935,11 @@ function KyrWorkspace() {
                                           }
                                         }}
                                         aria-label={t("chat.edit")}
-                                        className={`w-full resize-none bg-transparent text-[15px] leading-relaxed text-[#0F172A] focus:outline-none ${
+                                        className={`w-full resize-none bg-transparent text-body-sm leading-relaxed text-ink focus:outline-none ${
                                           isIndic ? "indic-reading" : ""
                                         }`}
                                       />
-                                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E4DD]/70 pt-2.5">
+                                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2.5">
                                         <div className="flex items-center gap-1">
                                           <button
                                             type="button"
@@ -3965,10 +3956,10 @@ function KyrWorkspace() {
                                                 ? t("chat.stopRecording")
                                                 : t("chat.startVoice")
                                             }
-                                            className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors sm:h-8 sm:w-8 ${
+                                            className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors ${
                                               editingListening
-                                                ? "animate-pulse bg-[#FEE2E2] text-[#B91C1C]"
-                                                : "text-[#475569] hover:bg-[#E7E4DD]/60 hover:text-[#0F172A]"
+                                                ? "animate-pulse bg-danger-soft text-danger"
+                                                : "text-muted hover:bg-line/60 hover:text-ink"
                                             }`}
                                           >
                                             {editingListening ? (
@@ -3990,7 +3981,7 @@ function KyrWorkspace() {
                                             }
                                             aria-label={t("chat.attachFile")}
                                             title={t("chat.attachFile")}
-                                            className="flex h-11 w-11 items-center justify-center rounded-lg text-[#475569] transition-colors hover:bg-[#E7E4DD]/60 hover:text-[#0F172A] sm:h-8 sm:w-8"
+                                            className="flex h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-line/60 hover:text-ink"
                                           >
                                             <Paperclip
                                               className="h-4 w-4"
@@ -4006,7 +3997,7 @@ function KyrWorkspace() {
                                               setEditingMessageId(null);
                                               setEditingText("");
                                             }}
-                                            className="min-h-[44px] rounded-lg border border-[#E7E4DD] bg-white px-3 py-1.5 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-[#F3F1EB] sm:min-h-0"
+                                            className="min-h-[44px] rounded-lg border border-line bg-white px-3 py-1.5 text-caption font-medium text-ink transition-colors hover:bg-sidebar"
                                           >
                                             {ui.cancel}
                                           </button>
@@ -4018,7 +4009,7 @@ function KyrWorkspace() {
                                               voiceState === "thinking"
                                             }
                                             onClick={submitEdit}
-                                            className="min-h-[44px] rounded-lg bg-[#1F3A8A] px-3.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#172D6B] disabled:bg-slate-200 disabled:text-slate-400 sm:min-h-0"
+                                            className="min-h-[44px] rounded-lg bg-primary px-3.5 py-1.5 text-caption font-semibold text-white transition-colors hover:bg-primary-hover disabled:bg-line disabled:text-slate-400"
                                           >
                                             {t("chat.save")}
                                           </button>
@@ -4040,12 +4031,12 @@ function KyrWorkspace() {
                                   <div className="group ml-auto flex max-w-[85%] flex-col items-end gap-1 md:max-w-[70%]">
                                     <div
                                       lang={languageCode}
-                                      className={`kyr-break-anywhere w-full rounded-2xl bg-[#E8EDF9] px-4 py-3 text-[16px] text-[#0F172A] shadow-2xs ${
+                                      className={`kyr-break-anywhere w-full rounded-2xl bg-primary-soft px-4 py-3 text-body text-ink shadow-2xs ${
                                         isIndic ? "indic-reading" : ""
                                       }`}
                                     >
                                       {msg.attachment && (
-                                        <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[12px] font-medium text-[#1F3A8A]">
+                                        <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-caption font-medium text-primary">
                                           <FileText
                                             className="h-3.5 w-3.5 shrink-0"
                                             strokeWidth={1.75}
@@ -4066,11 +4057,11 @@ function KyrWorkspace() {
                                         }
                                         aria-label={t("a11y.copyMessage")}
                                         title={t("chat.copy")}
-                                        className="flex h-11 w-11 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#E7E4DD]/60 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:h-7 md:w-7"
+                                        className="flex h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-line/60 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                       >
                                         {copiedId === msg.id ? (
                                           <Check
-                                            className="h-3.5 w-3.5 text-[#1F3A8A]"
+                                            className="h-3.5 w-3.5 text-primary"
                                             strokeWidth={1.75}
                                           />
                                         ) : (
@@ -4089,7 +4080,7 @@ function KyrWorkspace() {
                                         }}
                                         aria-label={t("chat.edit")}
                                         title={t("chat.edit")}
-                                        className="flex h-11 w-11 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#E7E4DD]/60 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:opacity-30 md:h-7 md:w-7"
+                                        className="flex h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-line/60 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-30"
                                       >
                                         <Pencil
                                           className="h-3.5 w-3.5"
@@ -4118,7 +4109,7 @@ function KyrWorkspace() {
                                   <div
                                     role="alert"
                                     aria-live="assertive"
-                                    className="rounded-2xl bg-[#FDECEA] p-4 text-[14px] font-semibold text-[#B42318] ring-1 ring-red-900/15"
+                                    className="rounded-2xl bg-danger-soft p-4 text-body-sm font-semibold text-danger ring-1 ring-red-900/15"
                                   >
                                     <div className="flex items-start gap-2.5">
                                       <ShieldAlert
@@ -4135,7 +4126,7 @@ function KyrWorkspace() {
                                             <a
                                               key={h.number}
                                               href={`tel:${h.number}`}
-                                              className="mr-2 mt-1.5 inline-flex min-h-[44px] items-center rounded-full bg-white px-3 text-[13px] font-bold text-[#B42318] ring-1 ring-red-900/15 hover:bg-red-50"
+                                              className="mr-2 mt-1.5 inline-flex min-h-[44px] items-center rounded-full bg-white px-3 text-caption font-bold text-danger ring-1 ring-red-900/15 hover:bg-danger-soft"
                                             >
                                               {translate(
                                                 msg.replyLanguage || uiLanguage,
@@ -4146,7 +4137,7 @@ function KyrWorkspace() {
                                           ))}
                                         </p>
                                         {msg.selfHarm && (
-                                          <p className="text-[13px] font-medium text-[#7F1D1D]">
+                                          <p className="text-caption font-medium text-danger-strong">
                                             {translate(
                                               msg.replyLanguage || uiLanguage,
                                               "chat.selfHarmSupport"
@@ -4169,18 +4160,18 @@ function KyrWorkspace() {
                                   animate={{ opacity: 1, y: 0 }}
                                   transition={{ duration: 0.18 }}
                                   lang={msg.replyLanguage || languageCode}
-                                  className={`kyr-break-anywhere space-y-4 text-[17px] text-[#0F172A] focus:outline-none ${
+                                  className={`kyr-break-anywhere space-y-4 text-body-lg text-ink focus:outline-none ${
                                     isIndic ? "indic-reading" : ""
                                   }`}
                                 >
                                   <div className="flex flex-wrap items-center gap-2">
                                     {msg.isFallback && (
-                                      <span className="inline-block rounded-full bg-[#FFFBEB] px-3 py-0.5 text-[13px] font-semibold text-[#92400E] ring-1 ring-amber-900/10">
+                                      <span className="inline-block rounded-full bg-warning-soft px-3 py-0.5 text-caption font-semibold text-warning ring-1 ring-amber-900/10">
                                         {t("chat.generalInfoFallback")}
                                       </span>
                                     )}
                                     {msg.replyLanguage && (
-                                      <span className="inline-block rounded-full bg-[#E8EDF9] px-3 py-0.5 text-[12px] font-semibold text-[#1F3A8A]">
+                                      <span className="inline-block rounded-full bg-primary-soft px-3 py-0.5 text-caption font-semibold text-primary">
                                         {t("chat.replyingIn", {
                                           language: t(
                                             `chat.langNames.${msg.replyLanguage}`
@@ -4196,7 +4187,7 @@ function KyrWorkspace() {
                                         {renderFormattedText(cleanedBody)}
                                       </div>
                                       {isSimpleGreeting && (
-                                        <p className="text-[14px] text-[#475569]">
+                                        <p className="text-body-sm text-muted">
                                           {t("chat.freeLegalAidLabel")}
                                         </p>
                                       )}
@@ -4225,7 +4216,7 @@ function KyrWorkspace() {
                                                 }
                                               );
                                             }}
-                                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-semibold text-[#1F3A8A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] disabled:opacity-50 md:min-h-[36px]"
+                                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-3.5 text-caption font-semibold text-primary ring-1 ring-slate-900/10 hover:bg-primary-soft disabled:opacity-50 md:min-h-[44px]"
                                           >
                                             <RefreshCw
                                               className="h-3.5 w-3.5"
@@ -4245,7 +4236,7 @@ function KyrWorkspace() {
                                   ) : (
                                     <>
                                       <div>
-                                        <h2 className="text-[18px] font-semibold text-[#0F172A]">
+                                        <h2 className="text-body-lg font-semibold text-ink">
                                           {t("chat.yourRightsHeading")}
                                         </h2>
                                         <div className="mt-1 space-y-1.5">
@@ -4254,7 +4245,7 @@ function KyrWorkspace() {
                                       </div>
 
                                       <div>
-                                        <h2 className="text-[18px] font-semibold text-[#0F172A]">
+                                        <h2 className="text-body-lg font-semibold text-ink">
                                           {t("chat.whatYouCanDoHeading")}
                                         </h2>
                                         <div className="mt-1 space-y-1.5">
@@ -4263,10 +4254,10 @@ function KyrWorkspace() {
                                       </div>
 
                                       <div>
-                                        <h2 className="text-[18px] font-semibold text-[#0F172A]">
+                                        <h2 className="text-body-lg font-semibold text-ink">
                                           {t("chat.whereToGetHelpHeading")}
                                         </h2>
-                                        <p className="mt-1 text-[14px] text-[#475569]">
+                                        <p className="mt-1 text-body-sm text-muted">
                                           {t("chat.whereToGetHelpBody")}{" "}
                                           <a
                                             href={
@@ -4275,7 +4266,7 @@ function KyrWorkspace() {
                                             }
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="inline-flex min-h-[44px] items-center gap-1 -my-2 font-semibold text-[#1F3A8A] underline md:my-0 md:min-h-0"
+                                            className="inline-flex min-h-[44px] items-center gap-1 -my-2 font-semibold text-primary underline md:my-0"
                                           >
                                             <span>
                                               {
@@ -4289,8 +4280,8 @@ function KyrWorkspace() {
                                             />
                                           </a>
                                         </p>
-                                        <p className="mt-1 text-[13px] text-[#6B6860]">
-                                          <span className="font-medium text-[#475569]">
+                                        <p className="mt-1 text-caption text-subtle">
+                                          <span className="font-medium text-muted">
                                             {t("chat.keepReadyLabel")}
                                           </span>{" "}
                                           {
@@ -4304,7 +4295,7 @@ function KyrWorkspace() {
 
                                   {/* Helpful contacts */}
                                   <div className="rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
-                                    <p className="text-[13px] font-semibold text-[#475569]">
+                                    <p className="text-caption font-semibold text-muted">
                                       {t("chat.helpfulContactsHeading")}
                                     </p>
                                     <div className="mt-2 flex flex-wrap gap-2">
@@ -4312,10 +4303,10 @@ function KyrWorkspace() {
                                         <a
                                           key={c.number}
                                           href={`tel:${c.number}`}
-                                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#FAFAF9] px-3.5 text-[13px] font-semibold text-[#0F172A] tabular-nums ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] md:min-h-[36px]"
+                                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-paper px-3.5 text-caption font-semibold text-ink tabular-nums ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-primary-soft hover:text-primary md:min-h-[44px]"
                                         >
                                           <span>{c.name}:</span>
-                                          <span className="text-[#1F3A8A]">
+                                          <span className="text-primary">
                                             {c.number}
                                           </span>
                                         </a>
@@ -4331,7 +4322,7 @@ function KyrWorkspace() {
 
                                   {/* Local Law Source Line (only when a local law file was used) */}
                                   {msg.usedLocalLaw && (
-                                    <p className="text-[12px] text-[#475569]">
+                                    <p className="text-caption text-muted">
                                       {t("chat.localLawSource", {
                                         title: msg.usedLocalLaw.title,
                                         date: msg.usedLocalLaw.lastVerified,
@@ -4367,10 +4358,10 @@ function KyrWorkspace() {
                                               ? t("chat.stopSpeaking")
                                               : t("chat.listen")
                                           }
-                                          className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold shadow-2xs ring-1 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:min-h-[40px] ${
+                                          className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-3 text-caption font-semibold shadow-2xs ring-1 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-[40px] ${
                                             isSpeakingThis
-                                              ? "bg-[#B42318] text-white ring-red-900/15 hover:bg-[#911B12]"
-                                              : "bg-white text-[#475569] ring-slate-900/[0.08] hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
+                                              ? "bg-danger text-white ring-red-900/15 hover:bg-danger-strong"
+                                              : "bg-white text-muted ring-slate-900/[0.08] hover:bg-primary-soft hover:text-primary"
                                           }`}
                                         >
                                           {isSpeakingThis ? (
@@ -4402,11 +4393,11 @@ function KyrWorkspace() {
                                       }
                                       aria-label={t("chat.copy")}
                                       title={t("chat.copy")}
-                                      className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#475569] shadow-2xs ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] md:h-10 md:w-10"
+                                      className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-muted shadow-2xs ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-primary-soft hover:text-primary"
                                     >
                                       {copiedId === msg.id ? (
                                         <Check
-                                          className="h-5 w-5 text-[#1F3A8A]"
+                                          className="h-5 w-5 text-primary"
                                           strokeWidth={1.75}
                                         />
                                       ) : (
@@ -4432,7 +4423,7 @@ function KyrWorkspace() {
                                         }
                                         aria-label={t("chat.shareWhatsApp")}
                                         title={t("chat.shareWhatsApp")}
-                                        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#475569] shadow-2xs ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-[#E8EDF9] hover:text-[#1F3A8A] md:h-10 md:w-10"
+                                        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-muted shadow-2xs ring-1 ring-slate-900/[0.08] transition-colors duration-150 hover:bg-primary-soft hover:text-primary"
                                       >
                                         <Share2
                                           className="h-5 w-5"
@@ -4449,7 +4440,7 @@ function KyrWorkspace() {
                                   !switchChipDismissed && (
                                     <div
                                       aria-live="polite"
-                                      className="mt-2 inline-flex max-w-full flex-wrap items-center gap-2 rounded-2xl bg-[#E8EDF9] px-3.5 py-2 text-[13px] font-medium text-[#0F172A] ring-1 ring-[#1F3A8A]/20 sm:rounded-full sm:py-1.5"
+                                      className="mt-2 inline-flex max-w-full flex-wrap items-center gap-2 rounded-2xl bg-primary-soft px-3.5 py-2 text-caption font-medium text-ink ring-1 ring-primary/20 sm:rounded-full sm:py-1.5"
                                     >
                                       <span>
                                         {t("chat.switchAppLangPrompt", {
@@ -4467,7 +4458,7 @@ function KyrWorkspace() {
                                           setChatLanguage(null);
                                           setSwitchChipDismissed(false);
                                         }}
-                                        className="min-h-[44px] rounded-full bg-[#1F3A8A] px-3 py-1 text-[12px] font-semibold text-white transition-colors hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:min-h-0"
+                                        className="min-h-[44px] rounded-full bg-primary px-3 py-1 text-caption font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                       >
                                         {t("chat.switchBtn")}
                                       </button>
@@ -4476,7 +4467,7 @@ function KyrWorkspace() {
                                         onClick={() => setSwitchChipDismissed(true)}
                                         aria-label={t("chat.dismissSwitch")}
                                         title={t("chat.dismissSwitch")}
-                                        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#475569] transition-colors hover:bg-white hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:h-6 md:w-6"
+                                        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:h-6 md:w-6"
                                       >
                                         <X className="h-3.5 w-3.5" aria-hidden="true" />
                                       </button>
@@ -4509,7 +4500,7 @@ function KyrWorkspace() {
                                               e.currentTarget.blur();
                                               void askQuestion(chipText);
                                             }}
-                                            className="inline-flex min-h-[44px] items-center rounded-full bg-white px-3.5 py-1.5 text-left text-[13px] font-medium text-[#0F172A] ring-1 ring-slate-900/10 transition-colors hover:bg-[#E8EDF9] hover:text-[#1F3A8A] md:min-h-[36px]"
+                                            className="inline-flex min-h-[44px] items-center rounded-full bg-white px-3.5 py-1.5 text-left text-caption font-medium text-ink ring-1 ring-slate-900/10 transition-colors hover:bg-primary-soft hover:text-primary md:min-h-[44px]"
                                           >
                                             {chipText}
                                           </button>
@@ -4527,15 +4518,15 @@ function KyrWorkspace() {
                               className="flex items-center gap-1.5 py-2"
                             >
                               <span
-                                className="h-2 w-2 animate-pulse rounded-full bg-[#1F3A8A]"
+                                className="h-2 w-2 animate-pulse rounded-full bg-primary"
                                 style={{ animationDelay: "0ms" }}
                               />
                               <span
-                                className="h-2 w-2 animate-pulse rounded-full bg-[#1F3A8A]"
+                                className="h-2 w-2 animate-pulse rounded-full bg-primary"
                                 style={{ animationDelay: "200ms" }}
                               />
                               <span
-                                className="h-2 w-2 animate-pulse rounded-full bg-[#1F3A8A]"
+                                className="h-2 w-2 animate-pulse rounded-full bg-primary"
                                 style={{ animationDelay: "400ms" }}
                               />
                             </div>
@@ -4552,90 +4543,7 @@ function KyrWorkspace() {
               )}
 
               {activeTab === "case" && (
-                <div className="space-y-4 py-4">
-                  <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E7E4DD] bg-white/80 px-4 py-5 text-center shadow-2xs">
-                    <div className="flex items-center justify-center gap-5 sm:gap-6">
-                      {renderWaveformBars([12, 22, 34, 48, 34, 22, 12], "cwl")}
-                      <div className="relative flex items-center justify-center">
-                        {voiceUiState === "listening" && (
-                          <motion.span
-                            aria-hidden="true"
-                            initial={{ scale: 1, opacity: 0.55 }}
-                            animate={{ scale: 1.45, opacity: 0 }}
-                            transition={{
-                              repeat: Infinity,
-                              duration: 1.25,
-                              ease: "easeOut",
-                            }}
-                            className="absolute inset-0 rounded-full bg-[#B42318]/25"
-                          />
-                        )}
-                        {voiceUiState === "idle" && (
-                          <span
-                            aria-hidden="true"
-                            className="kyr-calm-idle absolute inset-0 rounded-full bg-[#1F3A8A]/25"
-                          />
-                        )}
-                        <motion.button
-                          whileHover={{ scale: 1.04 }}
-                          whileTap={{ scale: 0.96 }}
-                          type="button"
-                          onClick={() => caseVoiceHandlerRef.current?.onTapOrb?.()}
-                          disabled={voiceUiState === "thinking"}
-                          aria-label={
-                            voiceUiState === "listening"
-                              ? "Listening, tap to stop"
-                              : voiceUiState === "speaking"
-                              ? "Stop speaking"
-                              : ui.tapToSpeak
-                          }
-                          style={{
-                            boxShadow:
-                              voiceUiState === "listening"
-                                ? "0 0 0 12px #FEE2E2, 0 12px 30px rgba(180,35,24,0.28)"
-                                : voiceUiState === "thinking"
-                                ? "0 0 0 12px #F1F5F9, 0 12px 30px rgba(15,23,42,0.12)"
-                                : "0 0 0 12px #E8EDF9, 0 12px 30px rgba(31,58,138,0.28)",
-                          }}
-                          className={`kyr-orb-size relative flex items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1F3A8A] disabled:opacity-80 ${
-                            voiceUiState === "listening"
-                              ? "bg-[#B42318] text-white hover:bg-[#911B12]"
-                              : voiceUiState === "thinking"
-                              ? "bg-[#E2E8F0] text-[#0F172A]"
-                              : "bg-[#1F3A8A] text-white hover:bg-[#172D6B]"
-                          }`}
-                        >
-                          {voiceUiState === "listening" ? (
-                            <Square className="h-7 w-7 fill-current sm:h-8 sm:w-8" strokeWidth={1.75} />
-                          ) : voiceUiState === "thinking" ? (
-                            <Loader2 className="h-8 w-8 animate-spin sm:h-9 sm:w-9" strokeWidth={1.75} />
-                          ) : voiceUiState === "speaking" ? (
-                            <Volume2 className="h-8 w-8 animate-pulse sm:h-9 sm:w-9" strokeWidth={1.75} />
-                          ) : (
-                            <Mic className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.75} />
-                          )}
-                        </motion.button>
-                      </div>
-                      {renderWaveformBars([12, 22, 34, 48, 34, 22, 12], "cwr")}
-                    </div>
-                    <div
-                      aria-live="polite"
-                      lang={languageCode}
-                      className="mt-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06]"
-                    >
-                      <span
-                        className={`h-2 w-2 rounded-full ${
-                          voiceUiState !== "idle"
-                            ? "animate-pulse bg-[#1F3A8A]"
-                            : handsFree.snapshot.enabled &&
-                              handsFree.snapshot.state === "WAITING_FOR_WAKE"
-                            ? "animate-pulse bg-[#16A34A]"
-                            : "bg-[#2563EB]"
-                        }`}
-                      />
-                      {renderHandsFreeStatusContent(ui.tapToSpeak)}
-                    </div>
-                  </div>
+                <div className="flex flex-col gap-4 py-4">
                   <CaseStatusPanel
                     languageCode={languageCode}
                     sarvamConfigured={health.sarvamConfigured}
@@ -4672,6 +4580,44 @@ function KyrWorkspace() {
                     }
                   }}
                   onOpenCaseChat={openCaseChatFromRecords}
+                />
+              </div>
+
+              <div
+                className={activeTab === "cyber" ? "py-4" : "hidden"}
+                aria-hidden={activeTab !== "cyber"}
+              >
+                <CyberFraudPanel
+                  languageCode={languageCode}
+                  sarvamConfigured={health.sarvamConfigured}
+                  clearSignal={recordsClearSignal}
+                  onShowToast={showToast}
+                  onSpeakText={handleSpeak}
+                  onOpenCaseStatus={() => setActiveTab("case")}
+                  voiceRepliesEnabled={settings.voiceReplies}
+                  prefill={cyberPrefill}
+                  voiceHandlerRef={cyberVoiceHandlerRef}
+                  pauseHandsFree={handsFree.pauseForManualMic}
+                  resumeHandsFree={handsFree.resumeAfterManualMic}
+                />
+              </div>
+
+              <div
+                className={activeTab === "lawyer" ? "py-4" : "hidden"}
+                aria-hidden={activeTab !== "lawyer"}
+              >
+                <LawyerPanel
+                  languageCode={languageCode}
+                  sarvamConfigured={health.sarvamConfigured}
+                  clearSignal={recordsClearSignal}
+                  onShowToast={showToast}
+                  onSpeakText={handleSpeak}
+                  onOpenRecords={() => setActiveTab("records")}
+                  voiceRepliesEnabled={settings.voiceReplies}
+                  prefill={lawyerPrefill}
+                  voiceHandlerRef={lawyerVoiceHandlerRef}
+                  pauseHandsFree={handsFree.pauseForManualMic}
+                  resumeHandsFree={handsFree.resumeAfterManualMic}
                 />
               </div>
 
@@ -4756,19 +4702,19 @@ function KyrWorkspace() {
           >
             <div className="w-full max-w-[440px] rounded-2xl bg-white p-6 shadow-xl ring-1 ring-slate-900/10">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8EDF9] text-[#1F3A8A]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
                   <Mic className="h-5 w-5" strokeWidth={1.75} />
                 </span>
                 <h2
                   id="hands-free-consent-title"
-                  className="text-[18px] font-bold text-[#0F172A]"
+                  className="text-body-lg font-bold text-ink"
                 >
                   {t("dialogs.handsFreeConsentTitle")}
                 </h2>
               </div>
               <p
                 lang={languageCode}
-                className="mt-3 text-[14px] leading-relaxed text-[#475569]"
+                className="mt-3 text-body-sm leading-relaxed text-muted"
               >
                 {t("dialogs.handsFreeConsentBody")}
               </p>
@@ -4778,14 +4724,14 @@ function KyrWorkspace() {
                   onClick={() => {
                     setShowHandsFreeConsent(false);
                   }}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#FAFAF9] px-4 text-[14px] font-semibold text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] hover:text-[#0F172A]"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-paper px-4 text-body-sm font-semibold text-muted ring-1 ring-slate-900/10 hover:bg-sidebar hover:text-ink"
                 >
                   {t("nav.cancel")}
                 </button>
                 <button
                   type="button"
                   onClick={enableHandsFree}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#1F3A8A] px-5 text-[14px] font-semibold text-white hover:bg-[#172D6B]"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-primary px-5 text-body-sm font-semibold text-white hover:bg-primary-hover"
                 >
                   {t("dialogs.allowHandsFree")}
                 </button>
@@ -4807,7 +4753,7 @@ function KyrWorkspace() {
           return (
             <div
               aria-label="Hands-free debug overlay"
-              className="fixed top-16 left-4 z-40 max-w-[calc(100vw-2rem)] rounded-xl bg-slate-900/90 px-3 py-2 font-mono text-[11px] leading-snug text-slate-100 shadow-lg ring-1 ring-white/10 sm:max-w-[320px] lg:left-[276px]"
+              className="fixed top-16 left-4 z-40 max-w-[calc(100vw-2rem)] rounded-xl bg-slate-900/90 px-3 py-2 font-mono text-caption leading-snug text-slate-100 shadow-lg ring-1 ring-white/10 sm:max-w-[320px] lg:left-[276px]"
             >
               <div>state: {handsFree.snapshot.debug.state}</div>
               <div>engine: {handsFree.snapshot.debug.wakeEngine}</div>
@@ -4836,7 +4782,7 @@ function KyrWorkspace() {
                   : "—"}
               </div>
               {scoredCandidates.length > 0 && (
-                <div className="mt-1 border-t border-white/10 pt-1 text-[10px] text-slate-300">
+                <div className="mt-1 border-t border-white/10 pt-1 text-caption text-slate-300">
                   {scoredCandidates.map((c) => (
                     <div key={c.deviceId} className="truncate">
                       [{c.excluded ? "excl" : c.score}] {c.label}
@@ -4850,7 +4796,7 @@ function KyrWorkspace() {
                   err: {handsFree.snapshot.debug.lastError}
                 </div>
               )}
-              <div className="mt-1 border-t border-white/10 pt-1 text-[10px] text-emerald-300">
+              <div className="mt-1 border-t border-white/10 pt-1 text-caption text-emerald-300">
                 <div>
                   stop-&gt;STT:{" "}
                   {debugTimings.stopToSttMs !== null
@@ -4881,7 +4827,7 @@ function KyrWorkspace() {
             className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 p-3 md:hidden"
             role="dialog"
             aria-modal="true"
-            aria-label={t("nav.settings")}
+            aria-labelledby="kyr-more-sheet-title"
             onClick={() => setMoreMenuOpen(false)}
             onKeyDown={(e) => {
               if (e.key === "Escape") setMoreMenuOpen(false);
@@ -4891,6 +4837,33 @@ function KyrWorkspace() {
               className="kyr-safe-bottom max-h-[85dvh] w-full max-w-sm space-y-2 overflow-y-auto rounded-2xl bg-white p-4 shadow-xl ring-1 ring-slate-900/10"
               onClick={(e) => e.stopPropagation()}
             >
+              <div className="flex items-center justify-between pb-1">
+                <h2 id="kyr-more-sheet-title" className="text-title-sm text-ink">
+                  {t("nav.moreOptions")}
+                </h2>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setMoreMenuOpen(false)}
+                  aria-label={t("settings.close")}
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-sunken"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+              {activeTab === "voice" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    startNewChat(activeTopic);
+                  }}
+                  className="flex min-h-[48px] w-full items-center justify-between rounded-xl bg-paper px-4 text-body font-medium text-ink"
+                >
+                  <span>{t("nav.newChat")}</span>
+                  <Plus className="h-5 w-5 text-primary" aria-hidden="true" />
+                </button>
+              )}
               {wakeEngineTier !== null && wakeEngineTier !== "none" && (
                 <button
                   type="button"
@@ -4898,11 +4871,12 @@ function KyrWorkspace() {
                     handleHandsFreeToggle();
                     setMoreMenuOpen(false);
                   }}
-                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[14px] font-medium text-[#0F172A]"
+                  data-kyr-hf-toggle=""
+                  className="flex min-h-[48px] w-full items-center justify-between rounded-xl bg-paper px-4 text-body font-medium text-ink"
                 >
                   <span>{t("chat.handsFreeShort")}</span>
-                  <span className="font-semibold text-[#1F3A8A]">
-                    {handsFree.snapshot.enabled ? "On" : "Off"}
+                  <span className="font-semibold text-primary">
+                    {handsFree.snapshot.enabled ? t("nav.on") : t("nav.off")}
                   </span>
                 </button>
               )}
@@ -4912,11 +4886,11 @@ function KyrWorkspace() {
                   setAutoSpeak((prev) => !prev);
                   setMoreMenuOpen(false);
                 }}
-                className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[14px] font-medium text-[#0F172A]"
+                className="flex min-h-[48px] w-full items-center justify-between rounded-xl bg-paper px-4 text-body font-medium text-ink"
               >
                 <span>{t("settings.spokenReplies")}</span>
-                <span className="font-semibold text-[#1F3A8A]">
-                  {autoSpeak ? "On" : "Off"}
+                <span className="font-semibold text-primary">
+                  {autoSpeak ? t("nav.on") : t("nav.off")}
                 </span>
               </button>
               {activeTopic === "records" &&
@@ -4927,11 +4901,11 @@ function KyrWorkspace() {
                       setHideCaseNames((v) => !v);
                       setMoreMenuOpen(false);
                     }}
-                    className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[14px] font-medium text-[#0F172A]"
+                    className="flex min-h-[48px] w-full items-center justify-between rounded-xl bg-paper px-4 text-body font-medium text-ink"
                   >
                     <span>{t("records.hideNames")}</span>
-                    <span className="font-semibold text-[#1F3A8A]">
-                      {hideCaseNames ? "On" : "Off"}
+                    <span className="font-semibold text-primary">
+                      {hideCaseNames ? t("nav.on") : t("nav.off")}
                     </span>
                   </button>
                 )}
@@ -4943,7 +4917,7 @@ function KyrWorkspace() {
                     if (!opened) showToast(t("chat.pwaInstallHint"));
                   });
                 }}
-                className="flex min-h-[44px] w-full items-center justify-between rounded-xl bg-[#FAFAF9] px-4 text-[14px] font-medium text-[#1F3A8A]"
+                className="flex min-h-[48px] w-full items-center justify-between rounded-xl bg-paper px-4 text-body font-medium text-primary"
               >
                 <span>{t("chat.pwaInstallApp")}</span>
                 <Download className="h-4 w-4" aria-hidden="true" />
@@ -4958,7 +4932,7 @@ function KyrWorkspace() {
           className="kyr-safe-bottom pointer-events-none fixed right-4 bottom-24 z-50 max-w-[calc(100vw-2rem)]"
         >
           {toastMsg && (
-            <div className="rounded-2xl bg-[#0F172A] px-4 py-2.5 text-[14px] font-medium text-white shadow-lg">
+            <div className="rounded-2xl bg-ink px-4 py-2.5 text-body-sm font-medium text-white shadow-lg">
               {toastMsg}
             </div>
           )}
@@ -4972,7 +4946,7 @@ export default function HomePage() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-dvh items-center justify-center bg-[#FAFAF9] text-[#475569]">
+        <div className="flex h-dvh items-center justify-center bg-paper text-muted">
           Loading KYR...
         </div>
       }

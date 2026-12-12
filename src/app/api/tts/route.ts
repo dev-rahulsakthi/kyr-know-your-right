@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { parseBody, ttsRequestSchema } from "../../../lib/api-schemas";
 import { LanguageCode } from "@/lib/types";
 import {
   CONFIRMED_BULBUL_V3_SPEAKER_SET,
@@ -62,24 +63,16 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = (await req.json()) as {
-      text?: string;
-      target_language_code?: LanguageCode;
-      speaker?: string;
-      pace?: number;
-    };
-
-    const text = body.text?.trim() || "";
-    const targetLanguageCode: LanguageCode = body.target_language_code || "en-IN";
-    const requestedSpeaker =
-      typeof body.speaker === "string" ? body.speaker.trim().toLowerCase() : "";
-    const speaker = CONFIRMED_BULBUL_V3_SPEAKER_SET.has(requestedSpeaker)
-      ? requestedSpeaker
+    const body = parseBody(ttsRequestSchema, await req.json().catch(() => null));
+    if (!body) {
+      return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    }
+    const text = body.text;
+    const targetLanguageCode: LanguageCode = body.target_language_code;
+    const speaker = CONFIRMED_BULBUL_V3_SPEAKER_SET.has(body.speaker)
+      ? body.speaker
       : SARVAM_BULBUL_V3_SPEAKERS.female;
-    const pace =
-      typeof body.pace === "number" && Number.isFinite(body.pace)
-        ? Math.min(2.0, Math.max(0.5, body.pace))
-        : 1.0;
+    const pace = body.pace;
 
     if (!text) {
       return NextResponse.json(

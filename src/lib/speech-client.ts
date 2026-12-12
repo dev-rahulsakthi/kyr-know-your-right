@@ -655,3 +655,40 @@ export function startBrowserSpeechRecognition(
     },
   };
 }
+
+/** How long a spoken question waits in silence before the waiting cue plays. */
+export const WAITING_CUE_DELAY_MS = 2_500;
+
+/**
+ * Says a short "one moment, looking that up" if the answer to a spoken
+ * question is slow, so a listener is not left wondering. Uses the browser's
+ * own voice (no network call) and stays silent if the device has no voice
+ * for that language. Returns a function that cancels the cue, or stops it
+ * mid-sentence, as soon as the answer arrives.
+ */
+export function startWaitingCue(
+  languageCode: string,
+  phrase: string,
+  delayMs: number = WAITING_CUE_DELAY_MS
+): () => void {
+  if (typeof window === "undefined" || !getCapabilities().speechSynthesis || !phrase) {
+    return () => {};
+  }
+  let spoken = false;
+  const timer = window.setTimeout(() => {
+    const synth = window.speechSynthesis;
+    const prefix = languageCode.slice(0, 2).toLowerCase();
+    const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith(prefix));
+    if (!voice) return;
+    const utterance = new SpeechSynthesisUtterance(phrase);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.volume = 0.85;
+    spoken = true;
+    synth.speak(utterance);
+  }, delayMs);
+  return () => {
+    window.clearTimeout(timer);
+    if (spoken) window.speechSynthesis.cancel();
+  };
+}

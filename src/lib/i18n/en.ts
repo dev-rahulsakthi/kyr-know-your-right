@@ -1,4 +1,6 @@
 import type { TranslationCatalog } from "./types";
+import { cyberEn } from "./cyber-en";
+import { lawyerEn } from "./lawyer-en";
 
 export const enCatalog: TranslationCatalog = {
   meta: {
@@ -26,6 +28,9 @@ export const enCatalog: TranslationCatalog = {
     expandSidebar: "Expand sidebar",
     selectLanguage: "Select language",
     publicDemoLink: "Public link",
+    on: "On",
+    off: "Off",
+    moreOptions: "More options",
   },
   topics: {
     consumer: "Consumer rights",
@@ -94,6 +99,12 @@ export const enCatalog: TranslationCatalog = {
     featureVoice: "Voice replies",
     featureFast: "Fast answer",
     featureReliable: "Reliable info",
+    quickStartLabel: "Or go straight to",
+    trySaying: "Try saying",
+    speakingIn: "Speaking in",
+    stopListening: "Stop listening",
+    statusListeningTimed: "Listening. Speak now ({seconds}s of {max}s)",
+    statusListening: "Listening. Speak now ({seconds}s)",
     sayWakePhrase: "Waiting for 'Hey Kural'",
     heardWakePhrase: "Heard 'Hey Kural'",
     didNotHearWake: "I did not hear a question. Say 'Hey Kural' and ask again.",
@@ -122,7 +133,9 @@ export const enCatalog: TranslationCatalog = {
     save: "Save",
     shareWhatsApp: "Share on WhatsApp",
     thinking: "Thinking",
+    waitingCue: "One moment, I'm looking that up.",
     retry: "Retry",
+    resume: "Resume",
     attachFile: "Attach document or photo",
     removeAttachment: "Remove attachment",
     removeLoadedCase: "Remove loaded case",
@@ -866,6 +879,8 @@ export const enCatalog: TranslationCatalog = {
       },
     },
   },
+  cyber: cyberEn,
+  lawyer: lawyerEn,
   dropdown: {
     searchStates: "Search states",
     searchDistricts: "Search districts",

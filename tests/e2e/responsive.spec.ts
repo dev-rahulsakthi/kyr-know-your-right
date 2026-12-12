@@ -48,6 +48,8 @@ async function assertTouchTargets(page: Page, label: string) {
     for (const el of els) {
       const style = window.getComputedStyle(el);
       if (style.display === "none" || style.visibility === "hidden") continue;
+      // Hidden from everyone (e.g. React Aria's 1px autofill <select>): not a target.
+      if (el.closest('[aria-hidden="true"]')) continue;
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) continue;
       if (rect.width < 43.5 || rect.height < 43.5) {

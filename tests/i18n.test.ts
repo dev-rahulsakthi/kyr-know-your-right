@@ -70,6 +70,11 @@ const ALLOWED_LATIN_TOKENS = [
   "MHPU010045212024",
   "ECOURTS_API_KEY",
   "AI",
+  "cybercrime.gov.in",
+  "UTR",
+  "OTP",
+  "PIN",
+  "PDF",
 ];
 
 function latinLetterRatio(s: string): number {

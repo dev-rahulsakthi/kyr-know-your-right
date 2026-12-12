@@ -36,19 +36,19 @@ class ErrorBoundaryInner extends React.Component<
     }
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAFAF9] p-6 text-[#0F172A]">
+      <div className="flex min-h-screen items-center justify-center bg-paper p-6 text-ink">
         <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-900/10">
-          <h1 className="text-[22px] font-bold text-[#0F172A]">
+          <h1 className="text-title font-bold text-ink">
             {this.props.title}
           </h1>
-          <p className="mt-2 text-[15px] text-[#475569]">{this.props.body}</p>
+          <p className="mt-2 text-body-sm text-muted">{this.props.body}</p>
 
           <div className="mt-4 flex flex-wrap gap-2">
             {VERIFIED_HELPLINES.slice(0, 4).map((h) => (
               <a
                 key={h.number}
                 href={`tel:${h.number}`}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#FDECEA] px-3.5 text-[13px] font-semibold text-[#B42318]"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-danger-soft px-3.5 text-caption font-semibold text-danger"
               >
                 <Phone className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
@@ -65,7 +65,7 @@ class ErrorBoundaryInner extends React.Component<
                 window.location.reload();
               }
             }}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#1F3A8A] px-5 text-[14px] font-semibold text-white hover:bg-[#172D6B]"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 text-body-sm font-semibold text-white hover:bg-primary-hover"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>{this.props.reloadLabel}</span>

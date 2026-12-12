@@ -8,21 +8,21 @@ export default function NotFoundClient() {
   return (
     <main
       lang={uiLanguage === "xx" ? "en" : uiLanguage}
-      className="flex min-h-dvh flex-col items-center justify-center bg-[#FBFAF7] px-4 text-center text-[#1B1A17]"
+      className="flex min-h-dvh flex-col items-center justify-center bg-sunken px-4 text-center text-ink"
     >
-      <div className="w-full max-w-md rounded-[12px] border border-[#E7E4DD] bg-white p-6 sm:p-8">
-        <p className="text-sm font-semibold text-[#6B6860] tabular-nums">
+      <div className="w-full max-w-md rounded-xl border border-line bg-white p-6 sm:p-8">
+        <p className="text-body-sm font-semibold text-subtle tabular-nums">
           {t("notFound.code")}
         </p>
-        <h1 className="font-heading mt-2 text-[26px] font-semibold leading-tight text-[#1B1A17] sm:text-[32px]">
+        <h1 className="font-heading mt-2 text-title-lg font-semibold leading-tight text-ink sm:text-display">
           {t("notFound.title")}
         </h1>
-        <p className="mt-3 text-base text-[#6B6860]">
+        <p className="mt-3 text-body text-subtle">
           {t("notFound.description")}
         </p>
         <Link
           href="/"
-          className="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-[8px] bg-[#1F3A8A] px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#172D6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2"
+          className="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-primary px-5 text-body-sm font-semibold text-white transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           {t("notFound.goHome")}
         </Link>

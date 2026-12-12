@@ -8,8 +8,17 @@ import {
   CaseRecord,
 } from "./types";
 import { normalizeRawCaseType } from "./records-format";
+import {
+  SEARCH_FETCH_LIMIT,
+  parseSectionPayload,
+  parseSectionSearchResponse,
+  questionKeywords,
+  rankSectionHits,
+  type SectionSearchHit,
+} from "./law-search";
 
 const ECOURTS_BASE_URL = "https://webapi.ecourtsindia.com";
+const MAX_SECTION_TEXT_CHARS = 2500;
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const REFRESH_IDEMPOTENCY_MS = 15 * 1000; // 15 seconds
 const CNR_REGEX = /^[A-Z]{4}[A-Z0-9]{2}[0-9]{10}$/;
@@ -585,21 +594,15 @@ async function fetchSingleSection(
   });
 
   if (!res.ok) return null;
-  const json = (await res.json()) as {
-    data?: Record<string, unknown>;
-    heading?: string;
-    title?: string;
-    text?: string;
-    content?: string;
-    body?: string;
-  };
-
-  const payload: Record<string, unknown> = json.data || json;
-  const heading = String(payload.heading || payload.title || "").trim();
-  const text = String(payload.text || payload.content || payload.body || "").trim();
-  const actName = String(payload.actName || payload.actTitle || payload.act || "").trim() || undefined;
-  const sourceUrl = String(payload.url || payload.link || payload.sourceUrl || "").trim() || undefined;
-  if (!text && !heading) return null;
+  const { heading, text: fullText, actName, sourceUrl } = parseSectionPayload(
+    await res.json()
+  );
+  if (!fullText && !heading) return null;
+  // Long sections (e.g. definitions) would crowd the AI prompt.
+  const text =
+    fullText.length > MAX_SECTION_TEXT_CHARS
+      ? `${fullText.slice(0, MAX_SECTION_TEXT_CHARS).trimEnd()} …`
+      : fullText;
 
   return {
     actKey: cleanKey,
@@ -614,8 +617,8 @@ async function fetchSingleSection(
 async function searchSections(
   query: string,
   apiKey: string,
-  limit = 3
-): Promise<Array<{ actKey: string; sectionNumber: string }>> {
+  limit = SEARCH_FETCH_LIMIT
+): Promise<SectionSearchHit[]> {
   const q = query.trim().slice(0, 200);
   if (!q) return [];
 
@@ -629,36 +632,27 @@ async function searchSections(
   });
 
   if (!res.ok) return [];
-
-  const json = (await res.json()) as {
-    data?: Array<Record<string, unknown>>;
-    hits?: Array<Record<string, unknown>>;
-    results?: Array<Record<string, unknown>>;
-  };
-
-  const items = json.data || json.hits || json.results || [];
-  if (!Array.isArray(items)) return [];
-
-  return items
-    .map((item) => ({
-      actKey: String(item.actKey || item.act_key || item.key || "").trim(),
-      sectionNumber: String(
-        item.sectionNumber || item.section_number || item.section || item.number || ""
-      ).trim(),
-    }))
-    .filter((x) => x.actKey && x.sectionNumber)
-    .slice(0, limit);
+  return parseSectionSearchResponse(await res.json());
 }
 
+/**
+ * Search phrases worded like statute section headings: the eCourtsIndia Law
+ * search is keyword based, and these return the right central sections
+ * (e.g. police_fir → BNSS s.173 "Information in cognizable cases").
+ */
 const TOPIC_SEARCH_HINTS: Record<string, string> = {
-  consumer: "Consumer Protection Act defective goods refund",
-  labour: "Payment of Wages Act unpaid wages labour",
-  women_family: "Protection of Women from Domestic Violence Act harassment",
-  police_fir: "BNSS Section 173 FIR police complaint",
-  property: "property land civil suit possession",
-  records: "BNSS FIR complaint summons warrant court record",
+  consumer: "consumer complaint defective goods deficiency service",
+  labour: "payment of wages delay deductions",
+  women_family: "domestic violence protection order aggrieved person",
+  police_fir: "information in cognizable cases police officer",
+  // Tenancy and land are mostly state law; the local summary is more accurate.
+  property: "",
+  records: "summons warrant",
   general: "",
 };
+
+/** Topics where central Acts rarely answer the question (rent, land: state laws). */
+const STATE_LAW_TOPICS = new Set(["property"]);
 
 /**
  * Fetches up to 3 relevant statutory sections from the eCourtsIndia Law API.
@@ -682,9 +676,17 @@ export async function fetchLawSectionsForQuestion(
         sectionNumber: p.sectionNumber,
       }));
     } else {
+      if (topic && STATE_LAW_TOPICS.has(topic)) return null;
       const hint = topic && TOPIC_SEARCH_HINTS[topic] ? TOPIC_SEARCH_HINTS[topic] : "";
-      const biasedQuery = hint ? `${hint} ${question}` : question;
-      targets = await searchSections(biasedQuery, apiKey, 3);
+      const keywords = questionKeywords(question);
+      // Topic phrase first (reliable); the question's own keywords only when the
+      // topic phrase is missing or thin. At most 2 search calls per question.
+      const hintHits = hint ? await searchSections(hint, apiKey) : [];
+      const questionHits =
+        hintHits.length < 3 && keywords.length > 0
+          ? await searchSections(keywords.join(" "), apiKey)
+          : [];
+      targets = rankSectionHits(hintHits, questionHits, keywords, 3);
     }
 
     if (targets.length === 0) return null;

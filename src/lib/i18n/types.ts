@@ -1,4 +1,6 @@
 import type { LanguageCode, TopicId } from "../types";
+import type { CyberCatalog } from "./cyber-en";
+import type { LawyerCatalog } from "./lawyer-en";
 
 export type UiLanguageCode = LanguageCode | "xx";
 
@@ -32,6 +34,9 @@ export interface TranslationCatalog {
     expandSidebar: string;
     selectLanguage: string;
     publicDemoLink: string;
+    on: string;
+    off: string;
+    moreOptions: string;
   };
   topics: Record<TopicId, string>;
   topicChips: Record<TopicId, string[]>;
@@ -49,6 +54,12 @@ export interface TranslationCatalog {
     featureVoice: string;
     featureFast: string;
     featureReliable: string;
+    quickStartLabel: string;
+    trySaying: string;
+    speakingIn: string;
+    stopListening: string;
+    statusListeningTimed: string;
+    statusListening: string;
     sayWakePhrase: string;
     heardWakePhrase: string;
     didNotHearWake: string;
@@ -75,7 +86,10 @@ export interface TranslationCatalog {
     save: string;
     shareWhatsApp: string;
     thinking: string;
+    /** Spoken while a voice question waits on a slow answer. */
+    waitingCue: string;
     retry: string;
+    resume: string;
     attachFile: string;
     removeAttachment: string;
     removeLoadedCase: string;
@@ -579,6 +593,8 @@ export interface TranslationCatalog {
     };
     topics: Record<TopicId, { title: string; items: string[] }>;
   };
+  cyber: CyberCatalog;
+  lawyer: LawyerCatalog;
   dropdown: {
     searchStates: string;
     searchDistricts: string;

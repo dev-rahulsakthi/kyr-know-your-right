@@ -1,4 +1,6 @@
 import type { TranslationCatalog } from "./types";
+import { cyberTa } from "./cyber-ta";
+import { lawyerTa } from "./lawyer-ta";
 
 export const taCatalog: TranslationCatalog = {
   meta: {
@@ -26,6 +28,9 @@ export const taCatalog: TranslationCatalog = {
     expandSidebar: "பக்கப்பட்டியை விரிவாக்கு",
     selectLanguage: "மொழியைத் தேர்ந்தெடு",
     publicDemoLink: "பொது இணைப்பு",
+    on: "இயக்கத்தில்",
+    off: "நிறுத்தத்தில்",
+    moreOptions: "மேலும் விருப்பங்கள்",
   },
   topics: {
     consumer: "நுகர்வோர் உரிமைகள்",
@@ -94,6 +99,12 @@ export const taCatalog: TranslationCatalog = {
     featureVoice: "குரல் பதில்கள்",
     featureFast: "விரைவான பதில்",
     featureReliable: "நம்பகமான தகவல்",
+    quickStartLabel: "அல்லது நேரடியாகச் செல்லுங்கள்",
+    trySaying: "இப்படிச் சொல்லிப் பாருங்கள்",
+    speakingIn: "பேசும் மொழி",
+    stopListening: "கேட்பதை நிறுத்து",
+    statusListeningTimed: "கேட்கிறது. இப்போது பேசுங்கள் ({seconds} / {max} வினாடி)",
+    statusListening: "கேட்கிறது. இப்போது பேசுங்கள் ({seconds} வினாடி)",
     sayWakePhrase: "'Hey Kural' சொல்லக் காத்திருக்கிறது",
     heardWakePhrase: "'Hey Kural' கேட்டது",
     didNotHearWake: "கேள்வி கேட்கவில்லை. 'Hey Kural' என்று சொல்லி மீண்டும் கேளுங்கள்.",
@@ -122,7 +133,9 @@ export const taCatalog: TranslationCatalog = {
     save: "சேமி",
     shareWhatsApp: "WhatsApp இல் பகிர்",
     thinking: "சிந்திக்கிறது",
+    waitingCue: "ஒரு நிமிடம், தகவலைப் பார்க்கிறேன்.",
     retry: "மீண்டும் முயற்சி செய்",
+    resume: "மீண்டும் தொடங்கு",
     attachFile: "ஆவணம் அல்லது படம் இணை",
     removeAttachment: "இணைப்பை நீக்கு",
     removeLoadedCase: "ஏற்றப்பட்ட வழக்கை நீக்கு",
@@ -851,6 +864,8 @@ export const taCatalog: TranslationCatalog = {
       },
     },
   },
+  cyber: cyberTa,
+  lawyer: lawyerTa,
   dropdown: {
     searchStates: "மாநிலத்தைத் தேடுங்கள்",
     searchDistricts: "மாவட்டத்தைத் தேடுங்கள்",

@@ -1,0 +1,312 @@
+{
+  "today": "2026-12-12",
+  "note": "Synthetic scam stories written for evaluation. All numbers, UPI ids and UTRs are made up. Expected values are what a careful human would extract; a field set to null is not checked.",
+  "cases": [
+    {
+      "id": "en-bank-call",
+      "lang": "en-IN",
+      "text": "Yesterday around 4 pm a man called me from 9876543210 saying he was from SBI and my KYC would expire. He sent a link and I entered my details. Rs 25,000 was debited to fraudster99@okaxis, UTR 412345678901.",
+      "expect": {
+        "fraudType": [
+          "impersonation",
+          "card_banking"
+        ],
+        "amount": 25000,
+        "date": "2026-12-11",
+        "utr": "412345678901",
+        "upi": "fraudster99@okaxis",
+        "phone": "9876543210"
+      }
+    },
+    {
+      "id": "en-task-job",
+      "lang": "en-IN",
+      "text": "On 2 December I joined a Telegram group for a part-time job liking YouTube videos. They paid me 150 first, then asked me to deposit for prepaid tasks. I sent ₹10,000 and then ₹38,500 to taskpay.reward@ybl. Now they ask for more to withdraw.",
+      "expect": {
+        "fraudType": [
+          "job_task"
+        ],
+        "amount": 48500,
+        "date": "2026-12-02",
+        "utr": null,
+        "upi": "taskpay.reward@ybl",
+        "phone": null
+      }
+    },
+    {
+      "id": "en-olx-shopping",
+      "lang": "en-IN",
+      "text": "I was buying a used iPhone on OLX on 8 December. The seller said he is in the army and asked for an advance. I paid ₹12,499 by Google Pay to armyseller@oksbi, transaction ID 334455667788. He blocked me after that. His number was 8123456789.",
+      "expect": {
+        "fraudType": [
+          "shopping"
+        ],
+        "amount": 12499,
+        "date": "2026-12-08",
+        "utr": "334455667788",
+        "upi": "armyseller@oksbi",
+        "phone": "8123456789"
+      }
+    },
+    {
+      "id": "en-sextortion",
+      "lang": "en-IN",
+      "text": "Last night a woman video called me on WhatsApp from +91 7012345678 and recorded the call. Now they are threatening to send the video to my family unless I pay. I already paid 5000 rupees to safe.delete@paytm.",
+      "expect": {
+        "fraudType": [
+          "sextortion"
+        ],
+        "amount": 5000,
+        "date": "2026-12-11",
+        "utr": null,
+        "upi": "safe.delete@paytm",
+        "phone": "7012345678"
+      }
+    },
+    {
+      "id": "en-loan-app",
+      "lang": "en-IN",
+      "text": "I took a small loan of 3000 from an app called QuickRupee. They took my contacts and now they are calling my relatives and asking 15000. They sent morphed photos from 9988776655.",
+      "expect": {
+        "fraudType": [
+          "loan_app"
+        ],
+        "amount": null,
+        "date": null,
+        "utr": null,
+        "upi": null,
+        "phone": "9988776655"
+      }
+    },
+    {
+      "id": "en-account-hacked",
+      "lang": "en-IN",
+      "text": "My Instagram account was hacked today morning. Someone changed the email and phone and is now asking my friends for money from my account.",
+      "expect": {
+        "fraudType": [
+          "account_hacked"
+        ],
+        "amount": null,
+        "date": "2026-12-12",
+        "utr": null,
+        "upi": null,
+        "phone": null
+      }
+    },
+    {
+      "id": "en-investment",
+      "lang": "en-IN",
+      "text": "From 20 November I invested in a stock trading app after joining a WhatsApp group. I transferred ₹1.5 lakh in total, last payment of 50,000 on 5 December with UTR 520011223344. The app shows profit but I cannot withdraw.",
+      "expect": {
+        "fraudType": [
+          "investment"
+        ],
+        "amount": 150000,
+        "date": null,
+        "utr": "520011223344",
+        "upi": null,
+        "phone": null
+      }
+    },
+    {
+      "id": "en-card",
+      "lang": "en-IN",
+      "text": "On 10 December I got an SMS that 19,999 was spent on my HDFC credit card at an online merchant. I did not make this payment. I still have the card with me.",
+      "expect": {
+        "fraudType": [
+          "card_banking"
+        ],
+        "amount": 19999,
+        "date": "2026-12-10",
+        "utr": null,
+        "upi": null,
+        "phone": null
+      }
+    },
+    {
+      "id": "hinglish-bank",
+      "lang": "hi-IN",
+      "text": "Kal shaam 4 baje kisi ne SBI ka banke call kiya 9876501234 se, link bheja, aur mere account se 25,000 rupaye fraudster99@okaxis ko chale gaye. UTR 412345678901 hai.",
+      "expect": {
+        "fraudType": [
+          "impersonation",
+          "card_banking"
+        ],
+        "amount": 25000,
+        "date": "2026-12-11",
+        "utr": "412345678901",
+        "upi": "fraudster99@okaxis",
+        "phone": "9876501234"
+      }
+    },
+    {
+      "id": "hinglish-upi-request",
+      "lang": "hi-IN",
+      "text": "Maine OLX pe sofa bechne ka ad dala tha. Buyer ne bola paise bhej raha hoon, QR scan karo. Scan karte hi mere account se Rs 8,000 kat gaye. 7 December ki baat hai. Uska number 9123498765 tha.",
+      "expect": {
+        "fraudType": [
+          "upi",
+          "shopping"
+        ],
+        "amount": 8000,
+        "date": "2026-12-07",
+        "utr": null,
+        "upi": null,
+        "phone": "9123498765"
+      }
+    },
+    {
+      "id": "hi-police-call",
+      "lang": "hi-IN",
+      "text": "परसों मुझे 9812345670 से फोन आया, उसने खुद को सीबीआई अफ़सर बताया और कहा कि मेरे नाम पर ड्रग्स का पार्सल पकड़ा गया है। डर के मारे मैंने ₹75,000 cbi.verify@okicici पर भेज दिए।",
+      "expect": {
+        "fraudType": [
+          "impersonation"
+        ],
+        "amount": 75000,
+        "date": "2026-12-10",
+        "utr": null,
+        "upi": "cbi.verify@okicici",
+        "phone": "9812345670"
+      }
+    },
+    {
+      "id": "hi-job",
+      "lang": "hi-IN",
+      "text": "नौकरी के नाम पर एक व्यक्ति ने रजिस्ट्रेशन फीस मांगी। 3 दिसंबर को मैंने 2,500 रुपये job.reg@ybl पर भेजे, लेन-देन संख्या 611122233344 है। अब उसका फोन बंद है।",
+      "expect": {
+        "fraudType": [
+          "job_task"
+        ],
+        "amount": 2500,
+        "date": "2026-12-03",
+        "utr": "611122233344",
+        "upi": "job.reg@ybl",
+        "phone": null
+      }
+    },
+    {
+      "id": "mr-bank-kyc",
+      "lang": "mr-IN",
+      "text": "काल मला 9765432109 वरून फोन आला, बँकेतून बोलतोय असे सांगितले आणि KYC अपडेट करायला लिंक पाठवली. त्यानंतर माझ्या खात्यातून ₹40,000 गेले. UTR 700123456789.",
+      "expect": {
+        "fraudType": [
+          "impersonation",
+          "card_banking"
+        ],
+        "amount": 40000,
+        "date": "2026-12-11",
+        "utr": "700123456789",
+        "upi": null,
+        "phone": "9765432109"
+      }
+    },
+    {
+      "id": "mr-shopping",
+      "lang": "mr-IN",
+      "text": "इन्स्टाग्रामवरच्या एका पेजवरून मी साडी ऑर्डर केली आणि 9 डिसेंबरला ₹3,200 sareeshop@paytm वर भरले. साडी आलीच नाही आणि पेज ब्लॉक केले.",
+      "expect": {
+        "fraudType": [
+          "shopping"
+        ],
+        "amount": 3200,
+        "date": "2026-12-09",
+        "utr": null,
+        "upi": "sareeshop@paytm",
+        "phone": null
+      }
+    },
+    {
+      "id": "ta-bank",
+      "lang": "ta-IN",
+      "text": "நேற்று 9840012345 என்ற எண்ணிலிருந்து வங்கி அதிகாரி என்று ஒருவர் அழைத்து OTP கேட்டார். அதன் பிறகு என் கணக்கிலிருந்து ₹30,000 எடுக்கப்பட்டது. UTR 433221100998.",
+      "expect": {
+        "fraudType": [
+          "impersonation",
+          "card_banking"
+        ],
+        "amount": 30000,
+        "date": "2026-12-11",
+        "utr": "433221100998",
+        "upi": null,
+        "phone": "9840012345"
+      }
+    },
+    {
+      "id": "ta-investment",
+      "lang": "ta-IN",
+      "text": "டெலிகிராம் குழுவில் கிரிப்டோ முதலீடு என்று சொல்லி 1 டிசம்பர் அன்று ₹60,000 crypto.gain@okhdfcbank க்கு அனுப்பினேன். இப்போது பணத்தை எடுக்க முடியவில்லை.",
+      "expect": {
+        "fraudType": [
+          "investment"
+        ],
+        "amount": 60000,
+        "date": "2026-12-01",
+        "utr": null,
+        "upi": "crypto.gain@okhdfcbank",
+        "phone": null
+      }
+    },
+    {
+      "id": "bn-upi",
+      "lang": "bn-IN",
+      "text": "গতকাল একজন 9830098300 নম্বর থেকে ফোন করে বলল ভুল করে টাকা পাঠিয়েছে, ফেরত দিতে হবে। আমি ₹15,000 refund.help@ybl এ পাঠিয়ে দিই। UTR 812345098765।",
+      "expect": {
+        "fraudType": [
+          "upi",
+          "impersonation"
+        ],
+        "amount": 15000,
+        "date": "2026-12-11",
+        "utr": "812345098765",
+        "upi": "refund.help@ybl",
+        "phone": "9830098300"
+      }
+    },
+    {
+      "id": "bn-hacked",
+      "lang": "bn-IN",
+      "text": "আজ সকালে আমার ফেসবুক অ্যাকাউন্ট হ্যাক হয়েছে। কেউ আমার বন্ধুদের কাছে টাকা চাইছে।",
+      "expect": {
+        "fraudType": [
+          "account_hacked"
+        ],
+        "amount": null,
+        "date": "2026-12-12",
+        "utr": null,
+        "upi": null,
+        "phone": null
+      }
+    },
+    {
+      "id": "en-no-money",
+      "lang": "en-IN",
+      "text": "Someone sent me a link on WhatsApp from 9090909090 saying my electricity will be cut tonight. I did not click it and did not pay anything.",
+      "expect": {
+        "fraudType": null,
+        "amount": null,
+        "date": null,
+        "utr": null,
+        "upi": null,
+        "phone": "9090909090"
+      }
+    },
+    {
+      "id": "en-multi-upi",
+      "lang": "en-IN",
+      "text": "On 6 December a fake customer care number for Swiggy, 7788990011, asked me to install an app. Then ₹9,999 went to refund.swiggy@axl and ₹4,999 to help.desk@ibl.",
+      "expect": {
+        "fraudType": [
+          "impersonation",
+          "upi",
+          "card_banking"
+        ],
+        "amount": 14998,
+        "date": "2026-12-06",
+        "utr": null,
+        "upi": "refund.swiggy@axl",
+        "phone": "7788990011"
+      }
+    }
+  ]
+}

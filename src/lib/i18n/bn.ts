@@ -1,4 +1,6 @@
 import type { TranslationCatalog } from "./types";
+import { cyberBn } from "./cyber-bn";
+import { lawyerBn } from "./lawyer-bn";
 
 export const bnCatalog: TranslationCatalog = {
   meta: {
@@ -26,6 +28,9 @@ export const bnCatalog: TranslationCatalog = {
     expandSidebar: "সাইডবার বড় করুন",
     selectLanguage: "ভাষা বেছে নিন",
     publicDemoLink: "পাবলিক লিংক",
+    on: "চালু",
+    off: "বন্ধ",
+    moreOptions: "আরও বিকল্প",
   },
   topics: {
     consumer: "ভোক্তা অধিকার",
@@ -94,6 +99,12 @@ export const bnCatalog: TranslationCatalog = {
     featureVoice: "কণ্ঠে উত্তর",
     featureFast: "দ্রুত উত্তর",
     featureReliable: "নির্ভরযোগ্য তথ্য",
+    quickStartLabel: "অথবা সরাসরি যান",
+    trySaying: "এভাবে বলে দেখুন",
+    speakingIn: "বলার ভাষা",
+    stopListening: "শোনা বন্ধ করুন",
+    statusListeningTimed: "শুনছে। এখন বলুন ({seconds} / {max} সেকেন্ড)",
+    statusListening: "শুনছে। এখন বলুন ({seconds} সেকেন্ড)",
     sayWakePhrase: "'Hey Kural' শোনার অপেক্ষায়",
     heardWakePhrase: "'Hey Kural' শোনা গেছে",
     didNotHearWake: "আমি প্রশ্ন শুনতে পাইনি। 'Hey Kural' বলে আবার জিজ্ঞাসা করুন।",
@@ -122,7 +133,9 @@ export const bnCatalog: TranslationCatalog = {
     save: "সংরক্ষণ",
     shareWhatsApp: "WhatsApp-এ শেয়ার করুন",
     thinking: "ভাবছি",
+    waitingCue: "এক মুহূর্ত, তথ্য দেখছি।",
     retry: "আবার চেষ্টা করুন",
+    resume: "আবার শুরু করুন",
     attachFile: "নথি বা ছবি সংযুক্ত করুন",
     removeAttachment: "সংযুক্তি সরান",
     removeLoadedCase: "লোড করা মামলা সরান",
@@ -851,6 +864,8 @@ export const bnCatalog: TranslationCatalog = {
       },
     },
   },
+  cyber: cyberBn,
+  lawyer: lawyerBn,
   dropdown: {
     searchStates: "রাজ্য খুঁজুন",
     searchDistricts: "জেলা খুঁজুন",
