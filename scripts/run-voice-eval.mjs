@@ -43,8 +43,10 @@ for (const [i, item] of questions.entries()) {
     data = { error: String(err) };
   }
   const seconds = (Date.now() - t0) / 1000;
-  // Models often write "non‑bailable" with a non-breaking hyphen.
-  const reply = String(data.reply ?? "").replace(/[\u2010-\u2015\u2212]/g, "-");
+  // Models often write "non‑bailable" with a non-breaking hyphen, and "can’t" with a curly apostrophe.
+  const reply = String(data.reply ?? "")
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .replace(/[\u2018\u2019\u02BC]/g, "'");
   const used = data.toolsUsed ?? [];
   const problems = [];
   if (status !== 200 || !reply) problems.push(`no answer (${status}${data.error ? `: ${String(data.error).slice(0, 60)}` : ""})`);
