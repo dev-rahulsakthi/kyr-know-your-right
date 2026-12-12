@@ -63,6 +63,14 @@ export const HANDOVER_PRE_RECORD_MS = 0;
 export const HANDOVER_POST_SPEAK_MS = 500;
 export const FOLLOW_UP_SECONDS = 10;
 export const MAX_CONSECUTIVE_EMPTY_CAPTURES = 2;
+/**
+ * Hard limits for one hands-free capture. Without them a steady noise (fan,
+ * traffic, TV) that never leaves 1.5 s of quiet kept the recorder on
+ * "Listening..." forever, so hands-free never went back to "Hey Kural".
+ * What was recorded is still sent when a limit is reached.
+ */
+export const QUESTION_MAX_SECONDS = 60;
+export const FOLLOW_UP_MAX_SECONDS = 15;
 
 export interface HandsFreeSendResult {
   ok: boolean;
@@ -553,6 +561,7 @@ export function createHandsFreeMachine(
       const handle = await startRecorder({
         deviceId: deps.getDeviceId?.() ?? null,
         noSpeechTimeoutMs: (isFollowUp ? followUpSeconds : 6) * 1000,
+        maxDurationSeconds: isFollowUp ? FOLLOW_UP_MAX_SECONDS : QUESTION_MAX_SECONDS,
         ...(isFollowUp ? { ignoreInitialMs: 150, minSpeechMs: 80 } : {}),
         onDeviceFallback: (msg) => {
           if (gen !== generation) return;

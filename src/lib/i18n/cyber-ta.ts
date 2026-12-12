@@ -76,6 +76,7 @@ export const cyberTa: CyberCatalog = {
     removeTransaction: "நீக்கு",
     suspect: "மோசடியாளரின் விவரங்கள்",
     listHint: "ஒன்றுக்கு மேல் இருந்தால் காற்புள்ளியால் பிரியுங்கள்.",
+    moreSuspect: "மோசடி செய்தவரின் கூடுதல் விவரங்கள்",
     phones: "தொலைபேசி எண்கள்",
     upiIds: "யுபிஐ முகவரிகள்",
     bankAccounts: "வங்கிக் கணக்கு எண்கள்",

@@ -76,6 +76,7 @@ export const cyberMr: CyberCatalog = {
     removeTransaction: "काढा",
     suspect: "फसवणूक करणाऱ्याची माहिती",
     listHint: "एकापेक्षा जास्त असल्यास स्वल्पविरामाने वेगळे करा.",
+    moreSuspect: "फसवणूक करणाऱ्याची आणखी माहिती",
     phones: "फोन नंबर",
     upiIds: "यूपीआय आयडी",
     bankAccounts: "बँक खाते क्रमांक",

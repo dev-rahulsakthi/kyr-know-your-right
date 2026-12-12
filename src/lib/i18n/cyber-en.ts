@@ -74,6 +74,7 @@ export const cyberEn = {
     removeTransaction: "Remove",
     suspect: "Scammer's details",
     listHint: "Separate more than one with commas.",
+    moreSuspect: "More scammer details",
     phones: "Phone numbers",
     upiIds: "UPI IDs",
     bankAccounts: "Bank account numbers",

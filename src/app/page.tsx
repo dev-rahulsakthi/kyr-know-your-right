@@ -606,7 +606,12 @@ function KyrWorkspace() {
     setShowDebugOverlay(searchParams.get("debug") === "1");
 
     const picovoiceKey = process.env.NEXT_PUBLIC_PICOVOICE_ACCESS_KEY;
-    void checkPorcupineFilesAvailable().then((hasKeywordFile) => {
+    // Only look for the Picovoice files when there is a key to use them with;
+    // without one the probe just produced two 404s on every page load.
+    const filesCheck = picovoiceKey?.trim()
+      ? checkPorcupineFilesAvailable()
+      : Promise.resolve(false);
+    void filesCheck.then((hasKeywordFile) => {
       const tier = selectWakeEngineTier({
         capabilities: caps,
         picovoiceKey,
@@ -1596,9 +1601,13 @@ function KyrWorkspace() {
   useEffect(() => {
     if (!awaitingFirstGesture) return;
 
-    const onFirstGesture = () => {
+    const onFirstGesture = (e: Event) => {
       unlockAudioPlayback();
       setAwaitingFirstGesture(false);
+      // A tap on a Hands-free switch toggles it itself. Arming here as well
+      // made that same tap's click turn hands-free straight back off.
+      const target = e.target as Element | null;
+      if (target?.closest?.("[data-kyr-hf-toggle]")) return;
       if (settings.handsFreeDefault) {
         enableHandsFree();
       }
@@ -4774,6 +4783,7 @@ function KyrWorkspace() {
                     handleHandsFreeToggle();
                     setMoreMenuOpen(false);
                   }}
+                  data-kyr-hf-toggle=""
                   className="flex min-h-[48px] w-full items-center justify-between rounded-xl bg-paper px-4 text-body font-medium text-ink"
                 >
                   <span>{t("chat.handsFreeShort")}</span>

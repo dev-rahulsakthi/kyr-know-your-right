@@ -76,6 +76,7 @@ export const cyberBn: CyberCatalog = {
     removeTransaction: "সরান",
     suspect: "প্রতারকের তথ্য",
     listHint: "একাধিক হলে কমা দিয়ে আলাদা করুন।",
+    moreSuspect: "প্রতারকের আরও তথ্য",
     phones: "ফোন নম্বর",
     upiIds: "ইউপিআই আইডি",
     bankAccounts: "ব্যাংক অ্যাকাউন্ট নম্বর",

@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CalendarPlus,
   Check,
+  ChevronDown,
   ClipboardCopy,
   Download,
   ExternalLink,
@@ -755,7 +756,7 @@ export default function CyberFraudPanel({
   };
 
   const screenshotControl = (
-    <div className="mt-4 rounded-xl border border-dashed border-line-strong p-3">
+    <div>
       <input
         ref={shotInputRef}
         type="file"
@@ -771,14 +772,14 @@ export default function CyberFraudPanel({
       />
       <button
         type="button"
-        className={secondaryBtn}
+        className="btn btn-quiet -ml-3 text-primary"
         onClick={() => shotInputRef.current?.click()}
         disabled={readingShot || loading || recording || guide.active}
       >
         {readingShot ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
         {readingShot ? t("cyber.screenshot.reading") : t("cyber.screenshot.button")}
       </button>
-      <p className="mt-2 text-caption text-subtle">{t("cyber.screenshot.privacy")}</p>
+      <p className="mt-1 text-caption text-subtle">{t("cyber.screenshot.privacy")}</p>
     </div>
   );
 
@@ -1056,15 +1057,18 @@ export default function CyberFraudPanel({
     urgency === "call_now" || (!draft && step === 0) ? (
       <div
         role="alert"
-        className="rounded-2xl border border-danger/25 bg-danger-soft p-4 sm:p-5"
+        className="rounded-2xl border border-danger/25 bg-danger-soft p-4"
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
           <div className="flex gap-3">
-            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-danger" />
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden="true" />
             <div>
-              <p className="text-body-lg font-bold text-danger-strong">{t("cyber.urgentTitle")}</p>
-              <p className="mt-1 text-body-sm text-danger-strong">{t("cyber.urgentBody")}</p>
-              <p className="mt-1 text-body-sm text-danger-strong">{t("cyber.urgentBank")}</p>
+              <p className="text-body font-bold text-danger-strong">{t("cyber.urgentTitle")}</p>
+              {!draft && (
+                <p className="mt-1 text-body-sm text-danger-strong">
+                  {t("cyber.urgentBody")} {t("cyber.urgentBank")}
+                </p>
+              )}
               {draft?.moneyLost && daysSince !== null && (
                 <p className="mt-1 text-body-sm font-semibold text-danger-strong">
                   {t("cyber.bankDeadline.daysSince", { days: daysSince })}
@@ -1140,16 +1144,19 @@ export default function CyberFraudPanel({
     </div>
   );
 
-  const navButtons = (
-    <div className="flex flex-wrap justify-between gap-3 pt-2">
-      <button
-        type="button"
-        className={secondaryBtn}
-        onClick={() => setStep((s) => Math.max(0, s - 1))}
-        disabled={step === 0}
-      >
-        {t("cyber.back")}
-      </button>
+  const navButtons = step === 0 && !draft ? null : (
+    <div className="flex flex-wrap justify-between gap-3">
+      {step > 0 ? (
+        <button
+          type="button"
+          className={secondaryBtn}
+          onClick={() => setStep((s) => Math.max(0, s - 1))}
+        >
+          {t("cyber.back")}
+        </button>
+      ) : (
+        <span />
+      )}
       {step < STEP_KEYS.length - 1 && (
         <button
           type="button"
@@ -1183,13 +1190,21 @@ export default function CyberFraudPanel({
           setDescription(e.target.value);
         }}
       />
-      <div className="mt-1 flex justify-end text-caption text-subtle">
-        {t("cyber.charCount", { count: description.length, max: MAX_DESCRIPTION_CHARS })}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
+      {description.length > 0 && (
+        <div className="mt-1 flex justify-end text-caption text-subtle">
+          {t("cyber.charCount", { count: description.length, max: MAX_DESCRIPTION_CHARS })}
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <button
           type="button"
-          className={recording ? `${secondaryBtn} bg-danger-soft text-danger ring-1 ring-danger` : secondaryBtn}
+          className={
+            recording
+              ? `${secondaryBtn} bg-danger-soft text-danger ring-1 ring-danger`
+              : description.trim()
+              ? secondaryBtn
+              : primaryBtn
+          }
           onClick={() => void toggleVoice()}
           disabled={transcribing || loading}
           aria-pressed={recording}
@@ -1197,23 +1212,27 @@ export default function CyberFraudPanel({
           {recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
           {recording ? t("cyber.stopSpeaking") : t("cyber.speak")}
         </button>
-        <button
-          type="button"
-          className={primaryBtn}
-          onClick={() => void analyse()}
-          disabled={!description.trim() || loading || recording || transcribing}
-        >
-          {loading && <Loader2 className="h-5 w-5 animate-spin" />}
-          {loading ? t("cyber.analysing") : t("cyber.analyse")}
-        </button>
+        {(description.trim() || loading) && (
+          <button
+            type="button"
+            className={primaryBtn}
+            onClick={() => void analyse()}
+            disabled={!description.trim() || loading || recording || transcribing}
+          >
+            {loading && <Loader2 className="h-5 w-5 animate-spin" />}
+            {loading ? t("cyber.analysing") : t("cyber.analyse")}
+          </button>
+        )}
         {(recording || transcribing) && (
           <span className="text-body-sm text-muted" aria-live="polite">
             {recording ? t("cyber.listening") : t("cyber.transcribing")}
           </span>
         )}
       </div>
-      {screenshotControl}
-      <p className="mt-4 text-caption text-subtle">{t("cyber.privacyNote")}</p>
+      <div className="mt-5 border-t border-line pt-4">
+        {screenshotControl}
+        <p className="mt-3 text-caption text-subtle">{t("cyber.privacyNote")}</p>
+      </div>
     </section>
   );
 
@@ -1501,8 +1520,12 @@ export default function CyberFraudPanel({
       <div>
         <p className="text-body-sm font-semibold text-ink">{t("cyber.fields.suspect")}</p>
         <p className="text-caption text-subtle">{t("cyber.fields.listHint")}</p>
-        <div className="mt-2 grid gap-3 sm:grid-cols-2">
-          {SUSPECT_KEYS.map((key) => (
+        {(() => {
+          const shown = SUSPECT_KEYS.filter(
+            (key, i) => i < 2 || draft.suspect[key].length > 0
+          );
+          const folded = SUSPECT_KEYS.filter((key) => !shown.includes(key));
+          const field = (key: (typeof SUSPECT_KEYS)[number]) => (
             <div key={key}>
               <label htmlFor={`sus-${key}`} className={labelCls}>
                 {t(`cyber.fields.${key}`)}
@@ -1513,8 +1536,22 @@ export default function CyberFraudPanel({
                 onCommit={(v) => updateSuspect(key, v)}
               />
             </div>
-          ))}
-        </div>
+          );
+          return (
+            <>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2">{shown.map(field)}</div>
+              {folded.length > 0 && (
+                <details className="group mt-3">
+                  <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 rounded-full text-body-sm font-semibold text-primary hover:text-primary-hover [&::-webkit-details-marker]:hidden">
+                    <Plus className="h-4 w-4 transition-transform group-open:rotate-45" aria-hidden="true" />
+                    {t("cyber.fields.moreSuspect")}
+                  </summary>
+                  <div className="mt-2 grid gap-3 sm:grid-cols-2">{folded.map(field)}</div>
+                </details>
+              )}
+            </>
+          );
+        })()}
       </div>
 
       <div>
@@ -1615,7 +1652,12 @@ export default function CyberFraudPanel({
               {t("cyber.readAloud")}
             </button>
           )}
-          <a href={CYBER_PORTAL_URL} target="_blank" rel="noopener noreferrer" className={primaryBtn}>
+          <a
+            href={CYBER_PORTAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${primaryBtn} max-sm:order-first max-sm:w-full`}
+          >
             <ExternalLink className="h-5 w-5" />
             {t("cyber.openPortal")}
           </a>
@@ -1634,19 +1676,25 @@ export default function CyberFraudPanel({
             <ClipboardCopy className="h-5 w-5" />
             {t("cyber.copyAll")}
           </button>
+          <button type="button" className={secondaryBtn} onClick={() => void shareWithFamily()}>
+            <Share2 className="h-5 w-5" />
+            {t("cyber.share.button")}
+          </button>
         </div>
-        <p className="mt-3 text-caption text-subtle">{t("cyber.categoryNote")}</p>
+        <p className="mt-3 text-caption text-subtle">
+          {t("cyber.share.hint")} {t("cyber.categoryNote")}
+        </p>
 
-        <dl className="mt-4 divide-y divide-slate-100">
+        <ul className="mt-4 divide-y divide-line">
           {portalFields.map((f) => (
-            <div key={f.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
+            <li key={f.id} className="flex items-start justify-between gap-3 py-3">
               <div className="min-w-0 flex-1">
-                <dt className="text-caption font-semibold text-subtle">
+                <p className="text-caption font-semibold text-subtle">
                   {t(`cyber.portalFields.${f.id}`)}
-                </dt>
-                <dd className="mt-0.5 whitespace-pre-wrap break-words text-body-sm text-ink">
+                </p>
+                <p className="mt-0.5 whitespace-pre-wrap break-words text-body-sm text-ink">
                   {f.value || <span className="italic text-subtle">{t("cyber.emptyValue")}</span>}
-                </dd>
+                </p>
                 {f.id === "description" &&
                   f.value.length < RECOMMENDED_NARRATIVE_CHARS && (
                     <p className="mt-1 text-caption text-warning">{t("cyber.descriptionTooShort")}</p>
@@ -1655,16 +1703,16 @@ export default function CyberFraudPanel({
               {f.value && (
                 <button
                   type="button"
-                  className={`${secondaryBtn} shrink-0`}
+                  className="btn btn-quiet -mr-3 shrink-0 text-primary"
                   onClick={() => void copy(f.value, "portal_copy")}
                 >
                   <ClipboardCopy className="h-4 w-4" />
                   {t("cyber.copy")}
                 </button>
               )}
-            </div>
+            </li>
           ))}
-        </dl>
+        </ul>
       </section>
 
       {draft.moneyLost && (
@@ -1679,19 +1727,19 @@ export default function CyberFraudPanel({
         </section>
       )}
 
-      <section className={card}>
-        <button type="button" className={secondaryBtn} onClick={() => void shareWithFamily()}>
-          <Share2 className="h-5 w-5" />
-          {t("cyber.share.button")}
-        </button>
-        <p className="mt-2 text-caption text-subtle">{t("cyber.share.hint")}</p>
-      </section>
-
       {draft.moneyLost && (
-        <section className={card}>
-          <h3 className="text-body-lg font-bold text-ink">{t("cyber.bankLetterTitle")}</h3>
-          <p className="mt-1 text-body-sm text-muted">{t("cyber.bankLetterHint")}</p>
-          <pre className="mt-3 max-h-[360px] overflow-auto whitespace-pre-wrap rounded-xl bg-sunken p-4 font-sans text-body-sm leading-relaxed text-ink">
+        <details className={`${card} group`}>
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-start justify-between gap-3 [&::-webkit-details-marker]:hidden">
+            <span>
+              <span className="block font-display text-body-lg font-bold text-ink">{t("cyber.bankLetterTitle")}</span>
+              <span className="mt-1 block text-body-sm text-muted">{t("cyber.bankLetterHint")}</span>
+            </span>
+            <ChevronDown className="mt-1 h-5 w-5 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <pre
+            tabIndex={0}
+            aria-label={t("cyber.bankLetterTitle")}
+            className="mt-3 max-h-[360px] overflow-auto whitespace-pre-wrap rounded-xl bg-sunken p-4 font-sans text-body-sm leading-relaxed text-ink">
             {bankLetter}
           </pre>
           <div className="mt-3 flex flex-wrap gap-3">
@@ -1711,7 +1759,7 @@ export default function CyberFraudPanel({
               {t("cyber.downloadLetter")}
             </button>
           </div>
-        </section>
+        </details>
       )}
     </div>
   );
@@ -1951,7 +1999,7 @@ export default function CyberFraudPanel({
 
       {urgentBanner}
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex items-center gap-3">
         {stepper}
         <button
           type="button"
@@ -1960,8 +2008,8 @@ export default function CyberFraudPanel({
           aria-pressed={commandListening}
           className={
             commandListening
-              ? `${secondaryBtn} shrink-0 bg-danger-soft text-danger ring-1 ring-danger`
-              : `${secondaryBtn} shrink-0`
+              ? `${secondaryBtn} shrink-0 bg-danger-soft text-danger ring-1 ring-danger max-sm:w-11 max-sm:px-0`
+              : `${secondaryBtn} shrink-0 max-sm:w-11 max-sm:px-0`
           }
         >
           {commandListening ? (
@@ -1969,10 +2017,12 @@ export default function CyberFraudPanel({
           ) : (
             <Mic className="h-5 w-5" />
           )}
-          {commandListening ? t("cyber.voice.listening") : t("cyber.voice.commandButton")}
+          <span className="sr-only sm:not-sr-only">
+            {commandListening ? t("cyber.voice.listening") : t("cyber.voice.commandButton")}
+          </span>
         </button>
       </div>
-      <p className="-mt-2 min-h-0 text-caption text-subtle" aria-live="polite">
+      <p className="-mt-3 text-caption text-subtle empty:hidden" aria-live="polite">
         {lastCommandHeard
           ? t("cyber.voice.heard", { text: lastCommandHeard })
           : commandListening
@@ -1994,12 +2044,11 @@ export default function CyberFraudPanel({
 
       {navButtons}
 
-      <p className="flex gap-2.5 rounded-xl bg-primary-soft p-3.5 text-body-sm text-ink">
-        <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-        <span>{t("cyber.notFilingNote")}</span>
-      </p>
-
-      <section className={`${card} space-y-3`}>
+      <footer className="space-y-3 border-t border-line pt-5">
+        <p className="flex gap-2.5 text-body-sm text-muted">
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+          <span>{t("cyber.notFilingNote")}</span>
+        </p>
         <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
           <input
             type="checkbox"
@@ -2023,20 +2072,18 @@ export default function CyberFraudPanel({
               {t("cyber.cancel")}
             </button>
           </div>
-        ) : (
+        ) : description || draft || tracker.length > 0 ? (
           <button
             type="button"
-            className={secondaryBtn}
+            className="btn btn-quiet -ml-3 text-muted"
             onClick={() => setConfirmReset(true)}
-            disabled={!description && !draft && tracker.length === 0}
           >
             <RotateCcw className="h-4 w-4" />
             {t("cyber.startOver")}
           </button>
-        )}
-      </section>
-
-      <p className="text-center text-caption text-subtle">{t("cyber.disclaimer")}</p>
+        ) : null}
+        <p className="pt-2 text-center text-caption text-subtle">{t("cyber.disclaimer")}</p>
+      </footer>
     </div>
   );
 }

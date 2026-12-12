@@ -76,6 +76,7 @@ export const cyberHi: CyberCatalog = {
     removeTransaction: "हटाएँ",
     suspect: "ठग की जानकारी",
     listHint: "एक से ज़्यादा हों तो कॉमा से अलग करें।",
+    moreSuspect: "स्कैमर की और जानकारी",
     phones: "फ़ोन नंबर",
     upiIds: "यूपीआई आईडी",
     bankAccounts: "बैंक खाता संख्या",
