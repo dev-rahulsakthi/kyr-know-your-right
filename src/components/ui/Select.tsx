@@ -1,8 +1,24 @@
 "use client";
 
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
+import {
+  Button,
+  Header,
+  ListBox,
+  ListBoxItem,
+  ListBoxSection,
+  ListLayout,
+  Select as AriaSelect,
+  SelectValue,
+  Virtualizer,
+  type Key,
+} from "react-aria-components";
 import { Check, ChevronDown, RefreshCw } from "lucide-react";
-import ListboxPopover from "./ListboxPopover";
+import DropdownPopover, {
+  DropdownStatus,
+  OPTION_CLASS,
+  TRIGGER_BASE_CLASS,
+} from "./DropdownPopover";
 import type { DropdownOption } from "@/lib/search-match";
 import { useLanguage } from "@/components/LanguageProvider";
 
@@ -28,8 +44,43 @@ export interface SelectProps {
   lang?: string;
 }
 
+/** Long lists (court districts) render only the rows in view. */
 const VIRTUAL_THRESHOLD = 150;
-const ROW_HEIGHT_PX = 40;
+const ROW_HEIGHT_PX = 44;
+
+/** Consecutive options with the same `group` become one titled section. */
+function groupOptions(options: readonly DropdownOption[]) {
+  const groups: Array<{ name: string | undefined; items: DropdownOption[] }> = [];
+  for (const opt of options) {
+    const last = groups[groups.length - 1];
+    if (last && last.name === opt.group) last.items.push(opt);
+    else groups.push({ name: opt.group, items: [opt] });
+  }
+  return groups;
+}
+
+function OptionRow({ opt }: { opt: DropdownOption }) {
+  return (
+    <ListBoxItem
+      id={opt.value}
+      textValue={opt.label}
+      isDisabled={opt.disabled}
+      className={OPTION_CLASS}
+    >
+      {({ isSelected }) => (
+        <>
+          <span className="min-w-0 flex-1 truncate">{opt.label}</span>
+          {opt.hint && (
+            <span className="shrink-0 text-caption font-normal text-subtle">{opt.hint}</span>
+          )}
+          {isSelected && (
+            <Check className="h-4 w-4 shrink-0 text-primary" strokeWidth={2} aria-hidden="true" />
+          )}
+        </>
+      )}
+    </ListBoxItem>
+  );
+}
 
 export default function Select({
   id,
@@ -53,341 +104,130 @@ export default function Select({
   lang,
 }: SelectProps) {
   const { t } = useLanguage();
-  const baseId = useId();
-  const listboxId = `${baseId}-listbox`;
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const typeBufferRef = useRef("");
-  const typeTimerRef = useRef<number | null>(null);
-  const listScrollRef = useRef<HTMLDivElement | null>(null);
-
   const [open, setOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState<number>(-1);
-  const [scrollTop, setScrollTop] = useState(0);
 
   const selectedOption = useMemo(
     () => options.find((o) => o.value === value) ?? null,
     [options, value]
   );
-
-  const enabledIndices = useMemo(
-    () =>
-      options
-        .map((o, idx) => (!o.disabled ? idx : -1))
-        .filter((idx) => idx >= 0),
-    [options]
-  );
-
-  const openMenu = () => {
-    if (disabled) return;
-    const selIdx = options.findIndex((o) => o.value === value && !o.disabled);
-    setActiveIndex(selIdx >= 0 ? selIdx : enabledIndices[0] ?? -1);
-    setOpen(true);
-  };
-
-  const closeMenu = (returnFocus = false) => {
-    setOpen(false);
-    if (returnFocus) {
-      requestAnimationFrame(() => triggerRef.current?.focus());
-    }
-  };
-
-  const commitIndex = (idx: number) => {
-    const opt = options[idx];
-    if (!opt || opt.disabled) return;
-    onChange(opt.value);
-    closeMenu(true);
-  };
-
-  const moveActive = (delta: number) => {
-    if (enabledIndices.length === 0) return;
-    const curPos = enabledIndices.indexOf(activeIndex);
-    if (curPos < 0) {
-      setActiveIndex(enabledIndices[0]);
-      return;
-    }
-    const nextPos = Math.max(
-      0,
-      Math.min(enabledIndices.length - 1, curPos + delta)
-    );
-    setActiveIndex(enabledIndices[nextPos]);
-  };
-
-  useEffect(() => {
-    if (!open || activeIndex < 0) return;
-    const el = document.getElementById(`${baseId}-opt-${activeIndex}`);
-    el?.scrollIntoView({ block: "nearest" });
-  }, [open, activeIndex, baseId]);
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (disabled) return;
-    if (!open) {
-      if (
-        e.key === "ArrowDown" ||
-        e.key === "ArrowUp" ||
-        e.key === "Enter" ||
-        e.key === " "
-      ) {
-        e.preventDefault();
-        openMenu();
-        return;
-      }
-    } else {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        moveActive(1);
-        return;
-      }
-      if (e.key === "ArrowUp") {
-        e.preventDefault();
-        moveActive(-1);
-        return;
-      }
-      if (e.key === "Home") {
-        e.preventDefault();
-        if (enabledIndices.length > 0) setActiveIndex(enabledIndices[0]);
-        return;
-      }
-      if (e.key === "End") {
-        e.preventDefault();
-        if (enabledIndices.length > 0) {
-          setActiveIndex(enabledIndices[enabledIndices.length - 1]);
-        }
-        return;
-      }
-      if (e.key === "PageDown") {
-        e.preventDefault();
-        moveActive(8);
-        return;
-      }
-      if (e.key === "PageUp") {
-        e.preventDefault();
-        moveActive(-8);
-        return;
-      }
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        if (activeIndex >= 0) commitIndex(activeIndex);
-        return;
-      }
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeMenu(true);
-        return;
-      }
-      if (e.key === "Tab") {
-        closeMenu(false);
-        return;
-      }
-    }
-
-    // Type-ahead (resets after 600ms)
-    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      typeBufferRef.current += e.key.toLowerCase();
-      if (typeTimerRef.current) window.clearTimeout(typeTimerRef.current);
-      typeTimerRef.current = window.setTimeout(() => {
-        typeBufferRef.current = "";
-      }, 600);
-
-      const q = typeBufferRef.current;
-      const matchIdx = options.findIndex(
-        (o) => !o.disabled && o.label.toLowerCase().startsWith(q)
-      );
-      if (matchIdx >= 0) {
-        if (open) {
-          setActiveIndex(matchIdx);
-        } else {
-          onChange(options[matchIdx].value);
-        }
-      }
-    }
-  };
-
+  const groups = useMemo(() => groupOptions(options), [options]);
   const displayLabel = selectedOption?.label ?? placeholder ?? "";
   const isPlaceholder = !selectedOption && Boolean(placeholder);
-  const useWindowing = options.length > VIRTUAL_THRESHOLD;
-  const startIdx = useWindowing
-    ? Math.max(0, Math.floor(scrollTop / ROW_HEIGHT_PX) - 4)
-    : 0;
-  const endIdx = useWindowing
-    ? Math.min(options.length, startIdx + 16)
-    : options.length;
-  const visibleSlice = options.slice(startIdx, endIdx);
+  const listLabel = ariaLabel || placeholder || t("nav.selectLanguage");
+
+  const listBox = (
+    <ListBox
+      aria-label={ariaLabel || placeholder}
+      className="kyr-scroll-region min-h-0 flex-1 overflow-y-auto outline-none"
+      style={
+        options.length > VIRTUAL_THRESHOLD
+          ? { height: Math.min(280, options.length * ROW_HEIGHT_PX) }
+          : undefined
+      }
+      renderEmptyState={() => (
+        <p className="p-3 text-caption text-muted">{t("dropdown.noMatches")}</p>
+      )}
+    >
+      {groups.map((g, i) =>
+        g.name ? (
+          <ListBoxSection key={`${g.name}-${i}`} id={`group-${i}`}>
+            <Header className="px-3 pt-2 pb-1 text-caption font-semibold text-subtle">
+              {g.name}
+            </Header>
+            {g.items.map((opt) => (
+              <OptionRow key={opt.value} opt={opt} />
+            ))}
+          </ListBoxSection>
+        ) : (
+          g.items.map((opt) => <OptionRow key={opt.value} opt={opt} />)
+        )
+      )}
+    </ListBox>
+  );
 
   return (
     <>
-      <button
-        ref={triggerRef}
-        id={id}
-        type="button"
-        role="combobox"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={open ? listboxId : undefined}
-        aria-activedescendant={
-          open && activeIndex >= 0 ? `${baseId}-opt-${activeIndex}` : undefined
-        }
+      <AriaSelect
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
-        aria-disabled={disabled || undefined}
-        aria-invalid={invalid || undefined}
-        aria-busy={loading || undefined}
-        disabled={disabled}
-        title={displayLabel}
-        lang={lang}
-        onClick={() => (open ? closeMenu(false) : openMenu())}
-        onKeyDown={handleKeyDown}
-        className={`inline-flex items-center justify-between gap-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${triggerClassName}`}
+        value={value === "" ? null : value}
+        onChange={(key: Key | null) => {
+          if (key !== null) onChange(String(key));
+        }}
+        isOpen={open}
+        onOpenChange={setOpen}
+        isDisabled={disabled}
+        isInvalid={invalid}
+        placeholder={placeholder}
+        className="contents"
       >
-        {icon && (
-          <span className="shrink-0" aria-hidden="true">
-            {icon}
-          </span>
-        )}
-        {compactLabel ? (
-          <>
-            <span className="font-semibold md:hidden">{compactLabel}</span>
-            <span
-              className={`hidden min-w-0 flex-1 truncate md:inline ${
-                isPlaceholder ? "text-subtle" : ""
-              }`}
+        <Button
+          id={id}
+          lang={lang}
+          aria-busy={loading || undefined}
+          className={`${TRIGGER_BASE_CLASS} ${triggerClassName}`}
+        >
+          {icon && (
+            <span className="shrink-0" aria-hidden="true">
+              {icon}
+            </span>
+          )}
+          {compactLabel ? (
+            <SelectValue className="flex min-w-0 flex-1">
+              <span className="font-semibold md:hidden">{compactLabel}</span>
+              <span
+                className={`hidden min-w-0 flex-1 truncate md:inline ${
+                  isPlaceholder ? "text-subtle" : ""
+                }`}
+              >
+                {displayLabel}
+              </span>
+            </SelectValue>
+          ) : (
+            <SelectValue
+              title={displayLabel}
+              className={`min-w-0 flex-1 truncate ${isPlaceholder ? "text-subtle" : ""}`}
             >
               {displayLabel}
-            </span>
-          </>
-        ) : (
-          <span
-            className={`min-w-0 flex-1 truncate ${
-              isPlaceholder ? "text-subtle" : ""
+            </SelectValue>
+          )}
+          <ChevronDown
+            className={`${chevronClassName} shrink-0 text-muted transition-transform duration-150 ${
+              open ? "rotate-180" : ""
             }`}
-          >
-            {displayLabel}
-          </span>
-        )}
-        <ChevronDown
-          className={`${chevronClassName} shrink-0 text-muted transition-transform duration-150 ${
-            open ? "rotate-180" : ""
-          }`}
-          strokeWidth={1.75}
-          aria-hidden="true"
-        />
-      </button>
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+        </Button>
+
+        <DropdownPopover
+          isOpen={open}
+          onClose={() => setOpen(false)}
+          label={listLabel}
+          closeLabel={t("dropdown.close")}
+        >
+          {loading || error ? (
+            <DropdownStatus
+              loading={loading}
+              error={error}
+              onRetry={onRetry}
+              retryLabel={retryLabel}
+              loadingLabel={t("dropdown.loading")}
+              RetryIcon={RefreshCw}
+            />
+          ) : options.length > VIRTUAL_THRESHOLD ? (
+            <Virtualizer layout={ListLayout} layoutOptions={{ rowHeight: ROW_HEIGHT_PX }}>
+              {listBox}
+            </Virtualizer>
+          ) : (
+            listBox
+          )}
+        </DropdownPopover>
+      </AriaSelect>
 
       {disabled && disabledHint && (
         <p className="mt-1 text-caption text-subtle">{disabledHint}</p>
       )}
-
-      <ListboxPopover
-        open={open}
-        onClose={() => closeMenu(true)}
-        triggerRef={triggerRef}
-        label={ariaLabel || placeholder || t("nav.selectLanguage")}
-        closeLabel={t("dropdown.close")}
-      >
-        {loading ? (
-          <div className="space-y-1.5 p-1" aria-busy="true">
-            <div className="h-9 animate-pulse rounded-lg bg-sidebar" />
-            <div className="h-9 animate-pulse rounded-lg bg-sidebar" />
-            <p className="px-2 py-1 text-caption text-muted">
-              {t("dropdown.loading")}
-            </p>
-          </div>
-        ) : error ? (
-          <div className="space-y-2 p-2 text-caption text-danger">
-            <p>{error}</p>
-            {onRetry && (
-              <button
-                type="button"
-                onClick={onRetry}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-danger-soft px-3 text-caption font-semibold text-danger md:min-h-[44px]"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{retryLabel}</span>
-              </button>
-            )}
-          </div>
-        ) : options.length === 0 ? (
-          <p className="p-3 text-caption text-muted">
-            {t("dropdown.noMatches")}
-          </p>
-        ) : (
-          <div
-            ref={listScrollRef}
-            id={listboxId}
-            role="listbox"
-            aria-label={ariaLabel || placeholder}
-            onScroll={(e) => {
-              if (useWindowing) {
-                setScrollTop((e.currentTarget as HTMLDivElement).scrollTop);
-              }
-            }}
-            style={
-              useWindowing
-                ? { height: Math.min(280, options.length * ROW_HEIGHT_PX), overflowY: "auto" }
-                : undefined
-            }
-          >
-            {useWindowing && startIdx > 0 && (
-              <div style={{ height: startIdx * ROW_HEIGHT_PX }} aria-hidden="true" />
-            )}
-            {visibleSlice.map((opt, offset) => {
-              const idx = startIdx + offset;
-              const selected = opt.value === value;
-              const active = idx === activeIndex;
-              const prevGroup = idx > 0 ? options[idx - 1]?.group : undefined;
-              const showGroup = opt.group && opt.group !== prevGroup;
-
-              return (
-                <React.Fragment key={`${opt.value}-${idx}`}>
-                  {showGroup && (
-                    <div className="px-3 pt-2 pb-1 text-caption font-semibold text-subtle">
-                      {opt.group}
-                    </div>
-                  )}
-                  <div
-                    id={`${baseId}-opt-${idx}`}
-                    role="option"
-                    aria-selected={selected}
-                    aria-disabled={opt.disabled || undefined}
-                    onMouseEnter={() => {
-                      if (!opt.disabled) setActiveIndex(idx);
-                    }}
-                    onClick={() => {
-                      if (!opt.disabled) commitIndex(idx);
-                    }}
-                    className={`indic-reading flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-lg px-3 text-body md:min-h-[40px] md:text-body-sm ${
-                      opt.disabled
-                        ? "cursor-not-allowed opacity-50"
-                        : active
-                        ? "border-l-[3px] border-l-primary bg-primary-soft pl-[9px]"
-                        : "hover:bg-sidebar"
-                    } ${selected ? "font-semibold text-primary" : "text-ink"}`}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{opt.label}</span>
-                    {opt.hint && (
-                      <span className="shrink-0 text-caption font-normal text-subtle">
-                        {opt.hint}
-                      </span>
-                    )}
-                    {selected && (
-                      <Check
-                        className="h-4 w-4 shrink-0 text-primary"
-                        strokeWidth={2}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </div>
-                </React.Fragment>
-              );
-            })}
-            {useWindowing && endIdx < options.length && (
-              <div
-                style={{ height: (options.length - endIdx) * ROW_HEIGHT_PX }}
-                aria-hidden="true"
-              />
-            )}
-          </div>
-        )}
-      </ListboxPopover>
     </>
   );
 }
