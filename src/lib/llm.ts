@@ -1,14 +1,20 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { GoogleGenAI } from "@google/genai";
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { createGoogle } from "@ai-sdk/google";
+import { createGroq } from "@ai-sdk/groq";
+import { APICallError, generateText, type LanguageModel, type ModelMessage } from "ai";
 import { VERIFIED_HELPLINES } from "./helplines";
 import { selectRelevantLawFiles } from "./laws";
 import { hasEmergencySignal, hasOutcomeOrDraftingRequest } from "./safety";
 import { CaseRecord, LanguageCode } from "./types";
 
-const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
-const NON_RETRYABLE_STATUSES = new Set([400, 401, 403]);
-const MAX_RETRIES = 3; // 1 initial attempt + up to 3 retries
+/** One model call, retries included, gives up after this long. */
 const ATTEMPT_TIMEOUT_MS = 25_000;
+/**
+ * Retries the AI SDK makes itself (with its own exponential backoff) on
+ * rate limits and server errors. With another model or provider left to
+ * try, moving on beats waiting, so earlier models get none.
+ */
+const RETRIES_ON_LAST_MODEL = 1;
 
 export class LlmConfigError extends Error {
   status: number;
@@ -69,216 +75,112 @@ export interface GenerateAnswerResult {
   } | null;
 }
 
-function extractStatusCode(err: unknown): number {
+type ProviderName = "groq" | "gemini" | "claude";
+
+function statusOf(err: unknown): number {
+  if (APICallError.isInstance(err)) return err.statusCode ?? 500;
   if (err && typeof err === "object") {
     const rec = err as Record<string, unknown>;
     if (typeof rec.status === "number") return rec.status;
     if (typeof rec.statusCode === "number") return rec.statusCode;
-    const msg = typeof rec.message === "string" ? rec.message : "";
-    const match = msg.match(/\b(400|401|403|404|429|500|502|503|504)\b/);
-    if (match) return Number(match[1]);
+    if (rec.name === "AbortError" || rec.name === "TimeoutError") return 504;
   }
   return 500;
 }
 
+function logAttempt(provider: ProviderName, model: string, status: number): void {
+  // Log only provider, model and status code (never keys, prompts, or user text)
+  console.warn(JSON.stringify({ provider, model, status }));
+}
+
+/** A model name the provider does not know is a setup problem, not an outage. */
+function isUnknownModelError(err: unknown): boolean {
+  const status = statusOf(err);
+  const msg = (err instanceof Error ? err.message : "").toLowerCase();
+  return (
+    status === 404 ||
+    msg.includes("does not exist") ||
+    msg.includes("do not have access to it") ||
+    msg.includes("not found")
+  );
+}
+
+interface ModelCall {
+  provider: ProviderName;
+  modelId: string;
+  model: LanguageModel;
+  system: string;
+  messages: ModelMessage[];
+  maxOutputTokens: number;
+  maxRetries: number;
+  providerOptions?: Parameters<typeof generateText>[0]["providerOptions"];
+}
+
 /**
- * Rate limits (429) rarely clear within seconds: retry once, then let the next
- * provider (or the local fallback) answer instead of keeping the user waiting.
+ * One model call through the AI SDK. Throws LlmConfigError for an unknown
+ * model name; any other failure is rethrown for the caller to move on.
  */
-function retryBudget(status: number): number {
-  return status === 429 ? 1 : MAX_RETRIES;
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      const err = new Error("Request timed out") as Error & { status?: number };
-      err.status = 504;
-      reject(err);
-    }, timeoutMs);
-
-    promise
-      .then((val) => {
-        clearTimeout(timer);
-        resolve(val);
-      })
-      .catch((err) => {
-        clearTimeout(timer);
-        reject(err);
-      });
-  });
-}
-
-function logAttempt(
-  provider: "groq" | "gemini" | "claude",
-  model: string,
-  status: number,
-  attempt: number
-): void {
-  // Log only provider, model, status code, and attempt number (never keys, prompts, or user text)
-  console.warn(JSON.stringify({ provider, model, status, attempt }));
-}
-
-async function callGroqWithRetries(
-  apiKey: string,
-  model: string,
-  messages: Array<{ role: string; content: string }>,
-  maxTokens = 600,
-  opts: { retryRateLimit?: boolean; onUsage?: (u: LlmUsage) => void } = {}
-): Promise<string> {
-  let lastError: unknown;
-  const retryRateLimit = opts.retryRateLimit ?? true;
-  // gpt-oss models reason before answering; keep that short and leave room for it.
-  const reasoning = /gpt-oss/i.test(model);
-
-  for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt++) {
-    try {
-      const res = await withTimeout(
-        fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model,
-            messages,
-            max_tokens: reasoning ? maxTokens + 300 : maxTokens,
-            temperature: 0.2,
-            ...(reasoning ? { reasoning_effort: "low" } : {}),
-          }),
-        }),
-        ATTEMPT_TIMEOUT_MS
+async function callModel(call: ModelCall): Promise<{ text: string; usage?: LlmUsage }> {
+  try {
+    const result = await generateText({
+      model: call.model,
+      system: call.system,
+      messages: call.messages,
+      maxOutputTokens: call.maxOutputTokens,
+      temperature: 0.2,
+      maxRetries: call.maxRetries,
+      abortSignal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+      providerOptions: call.providerOptions,
+    });
+    const usage =
+      result.usage.inputTokens !== undefined || result.usage.outputTokens !== undefined
+        ? {
+            model: call.modelId,
+            inputTokens: result.usage.inputTokens ?? 0,
+            outputTokens: result.usage.outputTokens ?? 0,
+          }
+        : undefined;
+    return { text: result.text.trim(), usage };
+  } catch (err) {
+    logAttempt(call.provider, call.modelId, statusOf(err));
+    if (isUnknownModelError(err)) {
+      const setting =
+        call.provider === "groq"
+          ? "GROQ_MODEL"
+          : call.provider === "gemini"
+          ? "GEMINI_MODEL"
+          : "ANTHROPIC_MODEL";
+      throw new LlmConfigError(
+        `The ${call.provider} model "${call.modelId}" is invalid or not available. Please check ${setting} in your .env file.`,
+        400
       );
-
-      if (!res.ok) {
-        const status = res.status;
-        logAttempt("groq", model, status, attempt);
-        let errorData: { error?: { message?: string } } | null = null;
-        try {
-          errorData = (await res.json()) as { error?: { message?: string } };
-        } catch {
-          // ignore
-        }
-
-        const msg =
-          errorData?.error?.message || `Groq API responded with status ${status}`;
-        if (
-          status === 404 ||
-          msg.includes("does not exist") ||
-          msg.includes("do not have access to it")
-        ) {
-          throw new LlmConfigError(
-            `The Groq model "${model}" is invalid or not available. Please check GROQ_MODEL in your .env file.`,
-            400
-          );
-        }
-
-        const err = new Error(msg) as Error & { status?: number };
-        err.status = status;
-
-        if (
-          NON_RETRYABLE_STATUSES.has(status) ||
-          !RETRYABLE_STATUSES.has(status) ||
-          attempt > retryBudget(status) ||
-          (status === 429 && !retryRateLimit)
-        ) {
-          throw err;
-        }
-
-        const baseMs = 1000 * Math.pow(2, attempt - 1);
-        const jitterMs = Math.floor(Math.random() * 250);
-        await sleep(baseMs + jitterMs);
-        continue;
-      }
-
-      const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-        usage?: { prompt_tokens?: number; completion_tokens?: number };
-      };
-      if (data.usage) {
-        opts.onUsage?.({
-          model,
-          inputTokens: data.usage.prompt_tokens ?? 0,
-          outputTokens: data.usage.completion_tokens ?? 0,
-        });
-      }
-      const text = data.choices?.[0]?.message?.content || "";
-      return text.trim();
-    } catch (err) {
-      lastError = err;
-      if (err instanceof LlmConfigError) {
-        throw err;
-      }
-      const status = extractStatusCode(err);
-      logAttempt("groq", model, status, attempt);
-
-      if (
-        NON_RETRYABLE_STATUSES.has(status) ||
-        !RETRYABLE_STATUSES.has(status) ||
-        attempt > retryBudget(status) ||
-        (status === 429 && !retryRateLimit)
-      ) {
-        throw err;
-      }
-
-      const baseMs = 1000 * Math.pow(2, attempt - 1);
-      const jitterMs = Math.floor(Math.random() * 250);
-      await sleep(baseMs + jitterMs);
     }
+    throw err;
   }
-
-  throw lastError;
 }
 
-async function callGeminiWithRetries(
+/** Test hook: run the old-style Gemini override with the same timeout. */
+async function callOverride(
   model: string,
-  invoke: () => Promise<string>
+  invoke: (model: string) => Promise<string>
 ): Promise<string> {
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt++) {
-    try {
-      const text = await withTimeout(invoke(), ATTEMPT_TIMEOUT_MS);
-      return text;
-    } catch (err) {
-      lastError = err;
-      const status = extractStatusCode(err);
-      logAttempt("gemini", model, status, attempt);
-
-      const msg = err instanceof Error ? err.message.toLowerCase() : "";
-      if (
-        status === 404 ||
-        msg.includes("not found") ||
-        (msg.includes("model") && (msg.includes("invalid") || msg.includes("unsupported") || status === 400))
-      ) {
-        throw new LlmConfigError(
-          `The Gemini model "${model}" was rejected. Please check GEMINI_MODEL in Google AI Studio (aistudio.google.com) and update your .env file.`,
-          400
-        );
-      }
-
-      if (NON_RETRYABLE_STATUSES.has(status)) {
-        throw err;
-      }
-
-      if (!RETRYABLE_STATUSES.has(status) || attempt > MAX_RETRIES) {
-        break;
-      }
-
-      // Exponential backoff (~1s, 2s, 4s) with small jitter
-      const baseMs = 1000 * Math.pow(2, attempt - 1);
-      const jitterMs = Math.floor(Math.random() * 250);
-      await sleep(baseMs + jitterMs);
+  try {
+    return await Promise.race([
+      invoke(model),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(Object.assign(new Error("timeout"), { status: 504 })), ATTEMPT_TIMEOUT_MS)
+      ),
+    ]);
+  } catch (err) {
+    logAttempt("gemini", model, statusOf(err));
+    if (isUnknownModelError(err)) {
+      throw new LlmConfigError(`The gemini model "${model}" is invalid or not available.`, 400);
     }
+    throw err;
   }
-
-  throw lastError;
 }
+
+const NOT_SURE = "I am not sure. Please call NALSA free legal aid at 15100.";
 
 /**
  * Answers with the provider chain Groq → Gemini → Claude. If every configured
@@ -349,6 +251,30 @@ async function generateAnswerWithProviders({
     }
   }
 
+  const userText = `Requested reply language code: ${lang}\n\n${effectiveContext}\n\nUser question: ${question}`;
+  const recentHistory: ModelMessage[] = history.slice(-8).map((turn) =>
+    turn.role === "user"
+      ? { role: "user", content: turn.text }
+      : { role: "assistant", content: turn.text }
+  );
+  // Images and PDFs go to the model as a file next to the question.
+  const userMessage: ModelMessage =
+    isBinaryAttachment && attachment
+      ? {
+          role: "user",
+          content: [
+            {
+              type: "file",
+              data: attachment.dataBase64,
+              mediaType: attachment.mimeType,
+              filename: attachment.name,
+            },
+            { type: "text", text: userText },
+          ],
+        }
+      : { role: "user", content: userText };
+  const messages: ModelMessage[] = [...recentHistory, userMessage];
+
   // 1. High-speed LLM: Groq (skip for binary image/PDF attachments so Gemini/Claude can inspect them)
   if (groqKey && !isBinaryAttachment) {
     const primaryModel = process.env.GROQ_MODEL?.trim() || "qwen/qwen3.8-27b";
@@ -364,43 +290,25 @@ async function generateAnswerWithProviders({
     const groqModels = [primaryModel, ...fallbackModels].filter(
       (m, i, all) => m && all.indexOf(m) === i
     );
-    const recentHistory = history.slice(-8).map((turn) => ({
-      role: turn.role,
-      content: turn.text,
-    }));
-    const userContent = `Requested reply language code: ${lang}\n\n${effectiveContext}\n\nUser question: ${question}`;
-
-    const messages = [
-      { role: "system", content: system },
-      ...recentHistory,
-      { role: "user", content: userContent },
-    ];
+    const groq = createGroq({ apiKey: groqKey });
 
     let lastGroqError: unknown = null;
-    let usage: LlmUsage | undefined;
-    for (const [i, model] of groqModels.entries()) {
+    for (const [i, modelId] of groqModels.entries()) {
+      // gpt-oss models reason before answering; keep that short and leave room for it.
+      const reasoning = /gpt-oss/i.test(modelId);
+      const baseTokens = maxOutputTokens ?? 600;
       try {
-        const text = await callGroqWithRetries(
-          groqKey,
-          model,
-          messages,
-          maxOutputTokens ?? 600,
-          // With another model left to try, a rate limit moves on at once.
-          {
-            retryRateLimit: i === groqModels.length - 1,
-            onUsage: (u) => {
-              usage = u;
-            },
-          }
-        );
-        return {
-          usage,
-          text:
-            text ||
-            "I am not sure. Please call NALSA free legal aid at 15100.",
+        const { text, usage } = await callModel({
           provider: "groq",
-          isFallback: false,
-        };
+          modelId,
+          model: groq(modelId),
+          system,
+          messages,
+          maxOutputTokens: reasoning ? baseTokens + 300 : baseTokens,
+          maxRetries: i === groqModels.length - 1 ? RETRIES_ON_LAST_MODEL : 0,
+          providerOptions: reasoning ? { groq: { reasoningEffort: "low" } } : undefined,
+        });
+        return { usage, text: text || NOT_SURE, provider: "groq", isFallback: false };
       } catch (err) {
         lastGroqError = err;
       }
@@ -413,14 +321,13 @@ async function generateAnswerWithProviders({
     }
   }
 
-  // 2. Free-first: Gemini Interactions API (stateless store: false) or generateContent for multimodal attachments
+  // 2. Gemini (also reads images and PDFs)
   if (geminiKey || geminiCallerOverride) {
     const primaryModel = process.env.GEMINI_MODEL?.trim() || "";
     const fallbackModels = (process.env.GEMINI_FALLBACK_MODELS || "")
       .split(",")
       .map((m) => m.trim())
       .filter((m) => m.length > 0 && m !== primaryModel);
-
     const modelsToTry = [primaryModel, ...fallbackModels].filter(Boolean);
 
     if (modelsToTry.length === 0) {
@@ -430,159 +337,49 @@ async function generateAnswerWithProviders({
       );
     }
 
-    const historyText =
-      history.length > 0
-        ? history
-            .slice(-6)
-            .map((t) => `${t.role === "user" ? "User" : "Assistant"}: ${t.text}`)
-            .join("\n")
-        : "";
-
-    const inputPrompt = [
-      `Requested reply language code: ${lang}`,
-      effectiveContext,
-      historyText ? `=== RECENT CONVERSATION ===\n${historyText}` : "",
-      `User question: ${question}`,
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-
-    const ai = geminiKey ? new GoogleGenAI({ apiKey: geminiKey }) : null;
-
-    for (const model of modelsToTry) {
+    const google = geminiKey ? createGoogle({ apiKey: geminiKey }) : null;
+    for (const [i, modelId] of modelsToTry.entries()) {
+      const isLast = i === modelsToTry.length - 1;
       try {
-        const text = await callGeminiWithRetries(model, async () => {
-          if (geminiCallerOverride) {
-            return await geminiCallerOverride(model);
-          }
-          if (isBinaryAttachment && attachment) {
-            const response = await ai!.models.generateContent({
-              model,
-              contents: [
-                {
-                  role: "user",
-                  parts: [
-                    { text: inputPrompt },
-                    {
-                      inlineData: {
-                        mimeType: attachment.mimeType,
-                        data: attachment.dataBase64,
-                      },
-                    },
-                  ],
-                },
-              ],
-              config: {
-                systemInstruction: system,
-                maxOutputTokens: maxOutputTokens ?? 700,
-                temperature: 0.2,
-              },
-            });
-            return (response.text || "").trim();
-          }
-          const interaction = await ai!.interactions.create({
-            model,
-            input: inputPrompt,
-            system_instruction: system,
-            store: false,
-            generation_config: {
-              max_output_tokens: maxOutputTokens ?? 600,
-            },
-          });
-          return (interaction.output_text || "").trim();
-        });
-
-        return {
-          text:
-            text ||
-            "I am not sure. Please call NALSA free legal aid at 15100.",
-          provider: "gemini",
-          isFallback: false,
-        };
+        const text = geminiCallerOverride
+          ? (await callOverride(modelId, geminiCallerOverride)).trim()
+          : (
+              await callModel({
+                provider: "gemini",
+                modelId,
+                model: google!(modelId),
+                system,
+                messages,
+                maxOutputTokens: maxOutputTokens ?? (isBinaryAttachment ? 700 : 600),
+                maxRetries: isLast && !anthropicKey ? RETRIES_ON_LAST_MODEL : 0,
+              })
+            ).text;
+        return { text: text || NOT_SURE, provider: "gemini", isFallback: false };
       } catch (err) {
-        if (err instanceof LlmConfigError) {
-          if (model === modelsToTry[modelsToTry.length - 1] && !anthropicKey) {
-            throw err;
-          }
+        if (err instanceof LlmConfigError && isLast && !anthropicKey) {
+          throw err;
         }
-        // Try next fallback model or fall through to Claude
+        // Try the next Gemini model, or fall through to Claude
       }
     }
   }
 
-  // 3. Provider fallback: Anthropic Claude if ANTHROPIC_API_KEY is set
+  // 3. Claude, when ANTHROPIC_API_KEY is set
   if (anthropicKey) {
-    const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-5-5";
+    const modelId = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-5-5";
     try {
-      const client = new Anthropic({ apiKey: anthropicKey });
-      const recentHistory = history.slice(-8).map((turn) => ({
-        role: turn.role,
-        content: turn.text,
-      }));
-      const userText = `Requested reply language code: ${lang}\n\n${effectiveContext}\n\nUser question: ${question}`;
-
-      let userContent: Anthropic.MessageParam["content"] = userText;
-      if (isBinaryAttachment && attachment) {
-        if (attachment.mimeType === "application/pdf") {
-          userContent = [
-            {
-              type: "document",
-              source: {
-                type: "base64",
-                media_type: "application/pdf",
-                data: attachment.dataBase64,
-              },
-            },
-            { type: "text", text: userText },
-          ];
-        } else if (
-          attachment.mimeType === "image/png" ||
-          attachment.mimeType === "image/jpeg" ||
-          attachment.mimeType === "image/webp"
-        ) {
-          userContent = [
-            {
-              type: "image",
-              source: {
-                type: "base64",
-                media_type: attachment.mimeType,
-                data: attachment.dataBase64,
-              },
-            },
-            { type: "text", text: userText },
-          ];
-        }
-      }
-
-      const response = await withTimeout(
-        client.messages.create({
-          model,
-          max_tokens: maxOutputTokens ?? 650,
-          system,
-          messages: [
-            ...recentHistory,
-            {
-              role: "user",
-              content: userContent,
-            },
-          ],
-        }),
-        ATTEMPT_TIMEOUT_MS
-      );
-
-      const textBlock = response.content.find((b) => b.type === "text");
-      const text =
-        textBlock && "text" in textBlock
-          ? textBlock.text.trim()
-          : "I am not sure. Please call NALSA free legal aid at 15100.";
-
-      return {
-        text,
+      const anthropic = createAnthropic({ apiKey: anthropicKey });
+      const { text } = await callModel({
         provider: "claude",
-        isFallback: false,
-      };
-    } catch (err) {
-      logAttempt("claude", model, extractStatusCode(err), 1);
+        modelId,
+        model: anthropic(modelId),
+        system,
+        messages,
+        maxOutputTokens: maxOutputTokens ?? 650,
+        maxRetries: RETRIES_ON_LAST_MODEL,
+      });
+      return { text: text || NOT_SURE, provider: "claude", isFallback: false };
+    } catch {
       throw new LlmUnavailableError();
     }
   }

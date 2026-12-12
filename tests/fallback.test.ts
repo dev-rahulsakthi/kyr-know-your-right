@@ -226,9 +226,24 @@ test("Groq rate limit on the main model moves straight to the second Groq model"
     if (body.model === "main-model") {
       return new Response(JSON.stringify({ error: { message: "rate limited" } }), { status: 429 });
     }
-    return new Response(JSON.stringify({ choices: [{ message: { content: "answer from second model" } }] }), {
-      status: 200,
-    });
+    // Shaped like a real Groq chat completion, so the AI SDK accepts it.
+    return new Response(
+      JSON.stringify({
+        id: "chatcmpl-test",
+        object: "chat.completion",
+        created: 1765500000,
+        model: body.model,
+        choices: [
+          {
+            index: 0,
+            message: { role: "assistant", content: "answer from second model" },
+            finish_reason: "stop",
+          },
+        ],
+        usage: { prompt_tokens: 12, completion_tokens: 5, total_tokens: 17 },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } }
+    );
   }) as typeof fetch;
   try {
     const started = Date.now();

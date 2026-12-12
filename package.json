@@ -23,10 +23,12 @@
     "check:offscript": "node scripts/offscript-check.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.39.0",
-    "@google/genai": "^3.6.1",
+    "@ai-sdk/anthropic": "^4.0.120",
+    "@ai-sdk/google": "^4.0.139",
+    "@ai-sdk/groq": "^4.0.95",
     "@picovoice/porcupine-web": "^4.0.1",
     "@picovoice/web-voice-processor": "^4.0.10",
+    "ai": "^7.1.5",
     "framer-motion": "^14.14.0",
     "lucide-react": "^0.475.0",
     "next": "^15.2.0",
