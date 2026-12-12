@@ -590,7 +590,7 @@ export default function RecordsPanel({
   return (
     <div lang={languageCode} className="min-w-0 space-y-6 overflow-x-clip">
       {/* Search Form */}
-      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+      <section className="rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05] sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-title font-bold tracking-tight text-ink">
@@ -604,7 +604,7 @@ export default function RecordsPanel({
             <button
               type="button"
               onClick={() => void loadFacets()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-primary-soft px-4 text-caption font-semibold text-primary hover:bg-primary-soft-hover"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary-soft px-4 text-caption font-semibold text-primary hover:bg-primary-soft-hover"
             >
               <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
               <span>{copy.retryBtn}</span>
@@ -652,7 +652,7 @@ export default function RecordsPanel({
                 />
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label
                   id="records-state-label"
                   htmlFor="records-state"
@@ -683,7 +683,7 @@ export default function RecordsPanel({
                 />
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label
                   id="records-district-label"
                   htmlFor="records-district"
@@ -738,7 +738,7 @@ export default function RecordsPanel({
                     return (
                       <label
                         key={val}
-                        className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-full px-3.5 text-caption font-semibold transition-colors ${
+                        className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-full px-3.5 text-caption font-semibold transition-colors md:min-h-[40px] ${
                           active
                             ? "bg-primary text-white"
                             : "bg-paper text-muted ring-1 ring-slate-900/10 hover:text-ink"
@@ -775,7 +775,7 @@ export default function RecordsPanel({
                     return (
                       <label
                         key={val}
-                        className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-full px-3.5 text-caption font-semibold transition-colors ${
+                        className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-full px-3.5 text-caption font-semibold transition-colors md:min-h-[40px] ${
                           active
                             ? "bg-primary text-white"
                             : "bg-paper text-muted ring-1 ring-slate-900/10 hover:text-ink"
@@ -801,7 +801,7 @@ export default function RecordsPanel({
               <legend className="mb-1.5 text-body-sm font-semibold text-ink">
                 {copy.matchLabel}
               </legend>
-              <div className="inline-flex rounded-full bg-paper p-1 ring-1 ring-slate-900/10">
+              <div className="inline-flex max-w-full flex-wrap rounded-2xl bg-paper p-1 ring-1 ring-slate-900/10 sm:rounded-full">
                 {(
                   [
                     ["exact", copy.matchExact],
@@ -815,7 +815,7 @@ export default function RecordsPanel({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setMatchMode(val)}
-                      className={`min-h-[44px] rounded-full px-4 text-caption font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                      className={`min-h-[44px] rounded-full px-4 text-caption font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-[44px] ${
                         active
                           ? "bg-primary text-white shadow-xs"
                           : "text-muted hover:text-ink"
@@ -917,7 +917,7 @@ export default function RecordsPanel({
             href="https://ecourtsindia.com/privacy"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-semibold text-primary underline hover:text-primary-hover"
+            className="-my-2 inline-flex min-h-[44px] items-center font-semibold text-primary underline hover:text-primary-hover md:my-0 md:inline"
           >
             {copy.ecourtsPrivacyLinkLabel}
             <span className="sr-only"> ({copy.opensNewTab})</span>
@@ -931,7 +931,7 @@ export default function RecordsPanel({
         <div className="space-y-4">
           <section
             ref={resultsListRef}
-            className="min-w-0 space-y-4 rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05] sm:p-6"
+            className="min-w-0 space-y-4 rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05] sm:p-6"
           >
             {searchData.truncated && (
               <p className="rounded-xl bg-warning-line/70 px-4 py-2.5 text-caption font-medium text-warning">
@@ -948,7 +948,7 @@ export default function RecordsPanel({
                     type="button"
                     aria-expanded={showWhyTooltip}
                     onClick={() => setShowWhyTooltip((v) => !v)}
-                    className="font-semibold text-primary underline-offset-2 hover:underline"
+                    className="-my-2 inline-flex min-h-[44px] items-center font-semibold text-primary underline-offset-2 hover:underline md:my-0"
                   >
                     {t("records.whyLimitBtn")}
                   </button>
@@ -1038,7 +1038,7 @@ export default function RecordsPanel({
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-start gap-2 min-[1100px]:justify-end">
                 {searchData.results.length > 0 && (
                   <>
                     <button
@@ -1134,14 +1134,14 @@ export default function RecordsPanel({
                       setShowCsvConfirm(false);
                       handleDownloadCsv();
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-3.5 text-caption font-semibold text-white hover:bg-primary-hover"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-3.5 text-caption font-semibold text-white hover:bg-primary-hover sm:min-h-[44px]"
                   >
                     {t("records.csvConfirmBtn")}
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowCsvConfirm(false)}
-                    className="inline-flex min-h-[44px] items-center rounded-full bg-white px-3.5 text-caption font-semibold text-muted ring-1 ring-slate-900/10 hover:bg-sidebar"
+                    className="inline-flex min-h-[44px] items-center rounded-full bg-white px-3.5 text-caption font-semibold text-muted ring-1 ring-slate-900/10 hover:bg-sidebar sm:min-h-[44px]"
                   >
                     {t("nav.cancel")}
                   </button>
@@ -1549,7 +1549,7 @@ export default function RecordsPanel({
                       return (
                         <article
                           key={card.cnr}
-                          className={`rounded-xl p-4 transition-colors ${
+                          className={`kyr-break-anywhere rounded-xl p-4 transition-colors ${
                             isSelected
                               ? "bg-primary-soft/40 ring-2 ring-primary"
                               : "bg-paper ring-1 ring-slate-900/[0.06]"
@@ -1616,7 +1616,7 @@ export default function RecordsPanel({
                                 disabled={hideNames}
                                 onClick={() => void handleCopyCnr(card.cnr)}
                                 aria-label={t("a11y.copyCnr")}
-                                className="inline-flex h-7 items-center gap-1 rounded-full bg-white px-2 text-caption font-semibold text-muted ring-1 ring-slate-900/10 hover:bg-primary-soft hover:text-primary disabled:opacity-40"
+                                className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-white px-3 text-caption font-semibold text-muted ring-1 ring-slate-900/10 hover:bg-primary-soft hover:text-primary disabled:opacity-40 sm:px-2"
                               >
                                 <Copy className="h-3 w-3" />
                                 <span>{t("chat.copy")}</span>
@@ -1771,7 +1771,7 @@ export default function RecordsPanel({
                     })}
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       disabled={safeClientPage <= 1}

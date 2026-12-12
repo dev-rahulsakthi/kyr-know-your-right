@@ -298,7 +298,7 @@ export default function Select({
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-danger-soft px-3 text-caption font-semibold text-danger"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-danger-soft px-3 text-caption font-semibold text-danger md:min-h-[44px]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{retryLabel}</span>

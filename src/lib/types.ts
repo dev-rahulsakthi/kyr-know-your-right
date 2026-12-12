@@ -172,6 +172,9 @@ export interface ChatMessage {
 
 export interface HealthStatus {
   sarvamConfigured: boolean;
+  wisprFlowEnabled?: boolean;
+  wisprFlowConfigured?: boolean;
+  sttConfigured?: boolean;
   groqConfigured: boolean;
   geminiConfigured: boolean;
   anthropicConfigured: boolean;

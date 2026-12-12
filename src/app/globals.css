@@ -179,16 +179,20 @@ body {
   border-radius: 9999px;
 }
 
-.no-scrollbar {
+@utility no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
-}
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* Mobile-only (< 768px) adaptations — desktop rules remain untouched */
 @media (max-width: 767px) {
+  html {
+    scrollbar-gutter: auto;
+  }
+
   html,
   body {
     overflow-x: clip;
@@ -230,6 +234,13 @@ body {
   .kyr-orb-size {
     width: 72px;
     height: 72px;
+  }
+  .kyr-landscape-compact-hero {
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem !important;
+  }
+  .kyr-landscape-compact-gap {
+    margin-top: 0.875rem !important;
   }
 }
 

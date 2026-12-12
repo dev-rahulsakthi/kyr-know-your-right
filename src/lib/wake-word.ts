@@ -7,14 +7,29 @@
 export const WAKE_PHRASES: readonly string[] = [
   "hey kural",
   "hey kurl",
+  "hey curl",
   "hey carol",
   "hey kurel",
   "hey koral",
   "hey keral",
   "hey kerala",
   "hey gural",
+  "hey gurul",
+  "hey goral",
   "hey kurul",
+  "hey kuril",
+  "hey kurala",
   "hey quarrel",
+  "hey cruel",
+  "hey karol",
+  "hey karl",
+  "hey krill",
+  "hey kura",
+  "hey kora",
+  "hey rural",
+  "hey mural",
+  "hey khural",
+  "hey qural",
   "ok kural",
   "okay kural",
   "hello kural",
@@ -28,6 +43,10 @@ export const WAKE_PHRASES: readonly string[] = [
   "hey kuraal",
   "hey kyr",
   "ok kyr",
+  "a kural",
+  "eh kural",
+  "he kural",
+  "ay kural",
 ];
 
 export const FILLER_PHRASES: readonly string[] = [
@@ -49,11 +68,30 @@ export const INDIC_WAKE_PHRASES: readonly string[] = [
   "हे कुरल",
   "हे कुराल",
   "हेय कुरल",
+  "हेय कुराल",
+  "ए कुरल",
+  "ए कुराल",
+  "हे कोरल",
+  "हे करल",
+  "है कुरल",
+  "हैं कुरल",
+  "ओके कुरल",
   "ஹே குறள்",
   "ஹே குரல்",
   "ஹேய் குறள்",
+  "ஹேய் குரல்",
+  "ஏ குறள்",
+  "ஏ குரல்",
+  "ஹே கோரல்",
+  "ஓகே குறள்",
+  "ஓகே குரல்",
   "হে কুরাল",
   "হেই কুরাল",
+  "হে কুরল",
+  "হেই কুরল",
+  "এ কুরাল",
+  "হে কোরাল",
+  "ওকে কুরাল",
 ];
 
 const GREETING_TOKENS = new Set([
@@ -66,10 +104,19 @@ const GREETING_TOKENS = new Set([
   "a",
   "ay",
   "he",
+  "eh",
+  "ae",
+  "ei",
+  "ey",
+  "oye",
+  "namaste",
+  "vanakkam",
 ]);
 
+const FUSED_GREETING_PREFIXES = ["okay", "hey", "hay", "ok"] as const;
+
 const KURAL_FUZZY_RE =
-  /^(k|c|q|ch)(u|oo|o|a|i)(r|rr|d)(a|aa|u|e|i)?(l|ll|lu)$/;
+  /^(kh?|c|q|ch|gh?)(u|oo|o|a|i|e)(r|rr|d)(a|aa|u|e|i|o)?(l|ll|lu)$/;
 
 function levenshtein(a: string, b: string): number {
   const m = a.length;
@@ -103,6 +150,7 @@ export const WAKE_DEBOUNCE_MS = 2000;
 export const WAKE_RESTART_BASE_MS = 50;
 export const WAKE_RESTART_MAX_MS = 2000;
 export const WAKE_MAX_NETWORK_RETRIES = 3;
+export const WAKE_IDLE_RESTART_MS = 45_000;
 
 export interface SpeechRecognitionResultLike {
   isFinal?: boolean;
@@ -174,7 +222,8 @@ export function matchesWakePhrase(
 /**
  * Fuzzy wake-word matcher:
  * - Checks exact WAKE_PHRASES and INDIC_WAKE_PHRASES within the first 6 words
- * - Checks a greeting token directly followed by a kural-like token within the first 6 words
+ * - Checks fused greeting+kural tokens (e.g. "heykural")
+ * - Checks a greeting token directly followed by a kural-like token (or 2-part split kural, e.g. "hey ku ral") within the first 6 words
  */
 export function matchesWakePhraseFuzzy(
   transcript: string,
@@ -189,12 +238,47 @@ export function matchesWakePhraseFuzzy(
   const exact = matchesWakePhrase(headText, [...phrases, ...INDIC_WAKE_PHRASES]);
   if (exact) return exact;
 
-  for (let i = 0; i < words.length - 1; i++) {
-    if (GREETING_TOKENS.has(words[i]) && isKuralLikeToken(words[i + 1])) {
-      return `${words[i]} ${words[i + 1]}`;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    for (const prefix of FUSED_GREETING_PREFIXES) {
+      if (w.length > prefix.length + 2 && w.startsWith(prefix)) {
+        const rest = w.slice(prefix.length);
+        if (isKuralLikeToken(rest)) {
+          return w;
+        }
+      }
+    }
+    if (i < words.length - 1 && GREETING_TOKENS.has(w) && isKuralLikeToken(words[i + 1])) {
+      return `${w} ${words[i + 1]}`;
+    }
+    if (
+      i < words.length - 2 &&
+      GREETING_TOKENS.has(w) &&
+      isKuralLikeToken(words[i + 1] + words[i + 2])
+    ) {
+      return `${w} ${words[i + 1]} ${words[i + 2]}`;
     }
   }
   return null;
+}
+
+/**
+ * Matches a wake phrase in a live continuous speech-recognition segment,
+ * checking both the leading window and (if longer than 6 words) the trailing 6 words.
+ */
+export function matchWakeInStreamSegment(
+  transcript: string,
+  phrases: readonly string[] = WAKE_PHRASES
+): string | null {
+  const headMatch = matchesWakePhraseFuzzy(transcript, phrases);
+  if (headMatch) return headMatch;
+
+  const normalized = normalizeTranscript(transcript);
+  if (!normalized) return null;
+  const words = normalized.split(" ").filter(Boolean);
+  if (words.length <= 6) return null;
+
+  return matchesWakePhraseFuzzy(words.slice(-6).join(" "), phrases);
 }
 
 export interface HandsFreeFilterResult {
@@ -223,8 +307,8 @@ export function filterHandsFreeTranscript(
   let cleaned = trimmedRaw;
   let strippedWake = false;
 
-  // Strip longest matching leading wake phrase
-  const sortedPhrases = [...phrases]
+  // Strip longest matching leading wake phrase (including Indic & fuzzy leading phrases)
+  const sortedPhrases = [...phrases, ...INDIC_WAKE_PHRASES]
     .map((p) => normalizeTranscript(p))
     .filter(Boolean)
     .sort((a, b) => b.length - a.length);
@@ -243,6 +327,24 @@ export function filterHandsFreeTranscript(
       );
       cleaned = trimmedRaw.replace(rawPattern, "").trim();
       break;
+    }
+  }
+
+  if (!strippedWake) {
+    const headWords = remainingNorm.split(" ").filter(Boolean).slice(0, 3);
+    const fuzzyHead = matchesWakePhraseFuzzy(headWords.join(" "), phrases);
+    if (fuzzyHead && remainingNorm === fuzzyHead) {
+      return { accepted: false, cleaned: "", reason: "wake-only" };
+    }
+    if (fuzzyHead && remainingNorm.startsWith(`${fuzzyHead} `)) {
+      strippedWake = true;
+      remainingNorm = remainingNorm.slice(fuzzyHead.length).trim();
+      const wakeWords = fuzzyHead.split(" ");
+      const rawPattern = new RegExp(
+        `^[^\\p{L}\\p{N}]*${wakeWords.map(escapeRegex).join("[^\\p{L}\\p{N}]+")}[^\\p{L}\\p{N}]*`,
+        "iu"
+      );
+      cleaned = trimmedRaw.replace(rawPattern, "").trim();
     }
   }
 
@@ -270,19 +372,26 @@ export function filterHandsFreeTranscript(
   return { accepted: true, cleaned: cleaned || remainingNorm };
 }
 
+export interface WakeWordMatchContext {
+  transcript: string;
+  isFinal: boolean;
+}
+
 export interface WakeWordControllerOptions {
-  onWake: (matchedPhrase: string) => void;
+  onWake: (matchedPhrase: string, context?: WakeWordMatchContext) => void;
   onPermissionDenied: (message: string) => void;
   onNetworkPaused: (message: string) => void;
   onAudioCaptureError: (message: string) => void;
   onEvent?: (eventName: string) => void;
   isSpeaking?: () => boolean;
+  lang?: string;
   phrases?: readonly string[];
   recognitionFactory?: RecognitionFactory;
   debounceMs?: number;
   restartBaseMs?: number;
   restartMaxMs?: number;
   maxNetworkRetries?: number;
+  idleRestartMs?: number;
 }
 
 export interface WakeWordController {
@@ -316,10 +425,13 @@ export function createWakeWordController(
   const restartMaxMs = options.restartMaxMs ?? WAKE_RESTART_MAX_MS;
   const maxNetworkRetries =
     options.maxNetworkRetries ?? WAKE_MAX_NETWORK_RETRIES;
+  const idleRestartMs = options.idleRestartMs ?? WAKE_IDLE_RESTART_MS;
+  const recognitionLang = options.lang || "en-IN";
 
   let active = false;
   let recognition: SpeechRecognitionInstanceLike | null = null;
   let restartTimer: ReturnType<typeof setTimeout> | null = null;
+  let idleTimer: ReturnType<typeof setTimeout> | null = null;
   let restartBackoffMs = restartBaseMs;
   let networkRetryCount = 0;
   let lastWakeAt = 0;
@@ -330,6 +442,28 @@ export function createWakeWordController(
       clearTimeout(restartTimer);
       restartTimer = null;
     }
+  };
+
+  const clearIdleTimer = () => {
+    if (idleTimer !== null) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+    }
+  };
+
+  const resetIdleTimer = () => {
+    clearIdleTimer();
+    if (!active || fatalStop || idleRestartMs <= 0) return;
+    idleTimer = setTimeout(() => {
+      idleTimer = null;
+      if (!active || fatalStop) return;
+      if (options.isSpeaking?.()) {
+        resetIdleTimer();
+        return;
+      }
+      options.onEvent?.("idle-restart");
+      startSession();
+    }, idleRestartMs);
   };
 
   const cleanupInstance = () => {
@@ -373,7 +507,7 @@ export function createWakeWordController(
 
     instance.continuous = true;
     instance.interimResults = true;
-    instance.lang = "en-IN";
+    instance.lang = recognitionLang;
     instance.maxAlternatives = 5;
 
     let sessionHadError = false;
@@ -382,25 +516,42 @@ export function createWakeWordController(
       if (!active || fatalStop) return;
       if (options.isSpeaking?.()) return;
 
-      // Reset backoff once speech results arrive cleanly
+      // Reset backoff and idle watchdog once speech results arrive cleanly
       restartBackoffMs = restartBaseMs;
       networkRetryCount = 0;
+      resetIdleTimer();
 
-      const startIdx = event.resultIndex ?? 0;
+      const startIdx = Math.max(0, (event.resultIndex ?? 0) - 1);
       for (let i = startIdx; i < event.results.length; i++) {
         const result = event.results[i];
         if (!result) continue;
-        const prevTranscript =
-          i > 0 ? event.results[i - 1]?.[0]?.transcript?.trim() || "" : "";
+        const prevResult = i > 0 ? event.results[i - 1] : undefined;
+        const prevAltCount = prevResult ? Math.min(prevResult.length ?? 5, 5) : 0;
         const altCount = Math.min(result.length ?? 5, 5);
         for (let alt = 0; alt < altCount; alt++) {
           const transcript = result[alt]?.transcript || "";
           if (!transcript) continue;
-          const matched =
-            matchesWakePhraseFuzzy(transcript, phrases) ??
-            (prevTranscript
-              ? matchesWakePhraseFuzzy(`${prevTranscript} ${transcript}`, phrases)
-              : null);
+          let matched = matchWakeInStreamSegment(transcript, phrases);
+          if (!matched && prevResult) {
+            const currHead = normalizeTranscript(transcript)
+              .split(" ")
+              .filter(Boolean)
+              .slice(0, 4)
+              .join(" ");
+            if (currHead) {
+              for (let pAlt = 0; pAlt < prevAltCount; pAlt++) {
+                const prevText = prevResult[pAlt]?.transcript || "";
+                const prevTail = normalizeTranscript(prevText)
+                  .split(" ")
+                  .filter(Boolean)
+                  .slice(-3)
+                  .join(" ");
+                if (!prevTail) continue;
+                matched = matchesWakePhraseFuzzy(`${prevTail} ${currHead}`, phrases);
+                if (matched) break;
+              }
+            }
+          }
           if (matched) {
             const now = Date.now();
             if (now - lastWakeAt < debounceMs) {
@@ -408,7 +559,10 @@ export function createWakeWordController(
             }
             lastWakeAt = now;
             options.onEvent?.("wake");
-            options.onWake(matched);
+            options.onWake(matched, {
+              transcript,
+              isFinal: Boolean(result.isFinal),
+            });
             return;
           }
         }
@@ -462,6 +616,7 @@ export function createWakeWordController(
 
     instance.onend = () => {
       options.onEvent?.("end");
+      clearIdleTimer();
       recognition = null;
       if (!active || fatalStop) return;
       if (!sessionHadError) {
@@ -478,7 +633,10 @@ export function createWakeWordController(
     try {
       options.onEvent?.("start");
       instance.start();
+      resetIdleTimer();
     } catch {
+      recognition = null;
+      clearIdleTimer();
       const delay = Math.min(restartBackoffMs, restartMaxMs);
       restartBackoffMs = Math.min(restartBackoffMs * 2, restartMaxMs);
       scheduleRestart(delay);
@@ -497,12 +655,14 @@ export function createWakeWordController(
   const stop = () => {
     active = false;
     clearRestartTimer();
+    clearIdleTimer();
     cleanupInstance();
   };
 
   const abortAndWaitForEnd = (timeoutMs = 600): Promise<void> => {
     active = false;
     clearRestartTimer();
+    clearIdleTimer();
     const inst = recognition;
     recognition = null;
     if (!inst) {

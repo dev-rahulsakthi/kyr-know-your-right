@@ -28,7 +28,7 @@ export default function PrivacyPanel({
       lang={uiLanguage === "xx" ? "en" : uiLanguage}
       className="space-y-6"
     >
-      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+      <section className="kyr-break-anywhere rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05] sm:p-6">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <ShieldCheck className="h-5 w-5" strokeWidth={1.75} />
@@ -68,7 +68,7 @@ export default function PrivacyPanel({
                   href="https://ecourtsindia.com/privacy"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-primary underline hover:text-primary-hover"
+                  className="-my-2 inline-flex min-h-[44px] items-center font-semibold text-primary underline hover:text-primary-hover md:my-0 md:inline"
                 >
                   {t("records.ecourtsPrivacyLinkLabel")}
                 </a>
@@ -94,7 +94,7 @@ export default function PrivacyPanel({
             <button
               type="button"
               onClick={onClearSession}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-paper px-4 text-body-sm font-semibold text-ink ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-danger-soft hover:text-danger hover:ring-red-900/15"
+              className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-full bg-paper px-4 py-2 text-left text-body-sm font-semibold text-ink ring-1 ring-slate-900/10 transition-colors duration-150 hover:bg-danger-soft hover:text-danger hover:ring-red-900/15"
             >
               <Trash2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
               <span>{t("privacy.clearSessionBtn")}</span>
@@ -103,7 +103,7 @@ export default function PrivacyPanel({
         )}
       </section>
 
-      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+      <section className="kyr-break-anywhere rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05] sm:p-6">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <Scale className="h-5 w-5" strokeWidth={1.75} />

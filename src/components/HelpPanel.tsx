@@ -47,7 +47,7 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
       lang={uiLanguage === "xx" ? "en" : uiLanguage}
       className="space-y-6"
     >
-      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+      <section className="rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05] sm:p-6">
         <h2 className="text-title font-bold tracking-tight text-ink">
           {t("help.helplinesTitle")}
         </h2>
@@ -68,7 +68,7 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex flex-wrap shrink-0 items-center gap-2">
                 <a
                   href={`tel:${item.number}`}
                   className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 text-body-sm font-semibold text-white tabular-nums shadow-xs transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:flex-none"
@@ -135,7 +135,7 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
         )}
       </section> */}
 
-      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+      <section className="rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05] sm:p-6">
         <h2 className="text-title font-bold tracking-tight text-ink">
           {t("help.howToUseTitle")}
         </h2>
@@ -170,7 +170,7 @@ export default function HelpPanel({ onCopyNumber }: HelpPanelProps) {
                     {idx + 1}
                   </span>
                   {title && (
-                    <h3 className="text-body-sm font-semibold text-ink">
+                    <h3 className="min-w-0 break-words text-body-sm font-semibold text-ink">
                       {title}
                     </h3>
                   )}

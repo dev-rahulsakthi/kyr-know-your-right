@@ -9,8 +9,11 @@ import {
 import { LanguageCode } from "./types";
 import {
   RecognitionFactory,
+  WAKE_PHRASES,
   WakeWordController,
+  WakeWordMatchContext,
   createWakeWordController,
+  filterHandsFreeTranscript,
 } from "./wake-word";
 import {
   WakeEngineTier,
@@ -410,9 +413,9 @@ export function createHandsFreeMachine(
           lastEvent = ev;
           emit();
         },
-        onWake: () => {
+        onWake: (_matchedPhrase, wakeCtx) => {
           if (gen !== generation || state !== "WAITING_FOR_WAKE") return;
-          void handleWakeHeard(gen);
+          void handleWakeHeard(gen, wakeCtx);
         },
         onPermissionDenied: (msg) => {
           if (gen !== generation) return;
@@ -446,7 +449,10 @@ export function createHandsFreeMachine(
     ctrl.start();
   };
 
-  const handleWakeHeard = async (wakeGen: number) => {
+  const handleWakeHeard = async (
+    wakeGen: number,
+    wakeCtx?: WakeWordMatchContext
+  ) => {
     if (wakeGen !== generation || state !== "WAITING_FOR_WAKE") return;
     const gen = ++generation;
     state = "WAKE_HEARD";
@@ -467,8 +473,9 @@ export function createHandsFreeMachine(
       if (gen !== generation || state !== "WAKE_HEARD") return;
     }
 
+    let promptText: string | null = null;
     if (deps.onWakePrompt) {
-      const promptText = await deps.onWakePrompt();
+      promptText = await deps.onWakePrompt();
       if (gen !== generation || state !== "WAKE_HEARD") return;
       if (promptText) {
         state = "SPEAKING";
@@ -476,6 +483,18 @@ export function createHandsFreeMachine(
         emit();
         await deps.speakReply(promptText);
         if (gen !== generation) return;
+      }
+    }
+
+    if (!promptText && wakeCtx?.isFinal && wakeCtx.transcript) {
+      const filtered = filterHandsFreeTranscript(
+        wakeCtx.transcript,
+        WAKE_PHRASES
+      );
+      if (filtered.accepted && filtered.cleaned) {
+        consecutiveEmptyCaptures = 0;
+        await sendAndSpeakText(filtered.cleaned, gen);
+        return;
       }
     }
 

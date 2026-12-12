@@ -8,8 +8,8 @@ export const MAX_RECORDING_SECONDS = 0; // 0 = no time limit
 export const VAD_VOLUME_THRESHOLD = 0.02;
 export const VAD_SILENCE_STOP_MS = 1500;
 export const VAD_NO_SPEECH_TIMEOUT_MS = 6000;
-export const VAD_NOISE_CALIBRATION_MS = 500;
-export const VAD_IGNORE_INITIAL_MS = 600;
+export const VAD_NOISE_CALIBRATION_MS = 350;
+export const VAD_IGNORE_INITIAL_MS = 250;
 export const VAD_MIN_SPEECH_MS = 300;
 export const MEDIARECORDER_TIMESLICE_MS = 250;
 export const MIN_WAV_BYTES = 2000;

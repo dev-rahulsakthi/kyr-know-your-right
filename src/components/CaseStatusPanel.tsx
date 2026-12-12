@@ -29,6 +29,7 @@ import {
 interface CaseStatusPanelProps {
   languageCode: LanguageCode;
   sarvamConfigured: boolean;
+  sttConfigured?: boolean;
   ecourtsConfigured: boolean;
   loadedCase: CaseRecord | null;
   onCaseLoaded: (c: CaseRecord) => void;
@@ -52,6 +53,7 @@ function formatStatusLabel(status: string): string {
 export default function CaseStatusPanel({
   languageCode,
   sarvamConfigured,
+  sttConfigured,
   ecourtsConfigured,
   loadedCase,
   onCaseLoaded,
@@ -442,7 +444,8 @@ export default function CaseStatusPanel({
     voiceStepRef.current = "awaiting-cnr";
     await pauseHandsFree?.();
 
-    if (sarvamConfigured) {
+    const useServerStt = sttConfigured ?? sarvamConfigured;
+    if (useServerStt) {
       try {
         const handle = await startWavRecording(async (blob) => {
           setListeningCnr(false);
@@ -494,7 +497,7 @@ export default function CaseStatusPanel({
   if (!ecourtsConfigured) {
     return (
       <div className="space-y-4">
-        <div className="rounded-xl border border-line bg-white p-6">
+        <div className="rounded-xl border border-line bg-white p-4 sm:p-6">
           <div className="flex items-start gap-3">
             <AlertCircle
               className="mt-0.5 h-5 w-5 shrink-0 text-warning-strong"
@@ -517,7 +520,7 @@ export default function CaseStatusPanel({
 
   return (
     <div lang={uiLanguage === "xx" ? "en" : uiLanguage} className="space-y-6">
-      <section className="rounded-xl border border-line bg-white p-6">
+      <section className="rounded-xl border border-line bg-white p-4 sm:p-6">
         <h2 className="font-heading text-title-lg font-semibold leading-snug text-ink">
           {t("caseStatus.title")}
         </h2>
@@ -547,7 +550,7 @@ export default function CaseStatusPanel({
                 onChange={(e) => setCnrInput(e.target.value)}
                 placeholder={t("caseStatus.cnrPlaceholder")}
                 maxLength={16}
-                className="min-h-[48px] flex-1 rounded-lg border border-field bg-sunken px-3 text-body font-medium uppercase tabular-nums text-ink placeholder:normal-case placeholder:text-subtle focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                className="min-h-[48px] min-w-0 flex-1 rounded-lg border border-field bg-sunken px-3 text-body font-medium uppercase tabular-nums text-ink placeholder:normal-case placeholder:text-subtle focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 min-w-0"
               />
               <button
                 type="button"
@@ -574,7 +577,7 @@ export default function CaseStatusPanel({
               type="checkbox"
               checked={consentChecked}
               onChange={(e) => setConsentChecked(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-line accent-primary"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-line accent-primary"
             />
             <span>{t("records.consentLabel")}</span>
           </label>
@@ -591,9 +594,9 @@ export default function CaseStatusPanel({
         {error && (
           <div
             role="alert"
-            className="mt-4 flex items-start justify-between gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3 text-body-sm font-medium text-danger"
+            className="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3 text-body-sm font-medium text-danger"
           >
-            <span>{error}</span>
+            <span className="min-w-0 flex-1">{error}</span>
             <button
               type="button"
               onClick={() => void lookupCnr(cnrInput)}
@@ -611,10 +614,10 @@ export default function CaseStatusPanel({
       </section>
 
       {loadedCase && (
-        <section className="space-y-4 rounded-xl border border-line bg-white p-6">
+        <section className="kyr-break-anywhere space-y-4 rounded-xl border border-line bg-white p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-            <div>
-              <div className="flex items-center gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <h3 className="text-body-lg font-semibold tabular-nums text-ink">
                   {loadedCase.cnr}
                 </h3>

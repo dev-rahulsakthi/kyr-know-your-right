@@ -95,7 +95,7 @@ export default function SettingsPanel({
   return (
     <div lang={uiLanguage === "xx" ? "en" : languageCode} className="space-y-6">
       {/* Language Preference */}
-      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+      <section className="rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05] sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
@@ -123,13 +123,13 @@ export default function SettingsPanel({
               hint: l.label !== l.nativeLabel ? l.label : undefined,
             }))}
             onChange={(val) => setLanguage(val as LanguageCode)}
-            triggerClassName="min-h-[42px] rounded-full border border-line bg-paper px-4 text-body-sm font-semibold text-ink hover:bg-white"
+            triggerClassName="min-h-[44px] w-full rounded-full border border-line bg-paper px-4 text-body-sm font-semibold text-ink hover:bg-white sm:w-auto"
           />
         </div>
       </section>
 
       {/* Voice Preferences */}
-      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+      <section className="rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05] sm:p-6">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <Volume2 className="h-5 w-5" strokeWidth={1.75} />
@@ -156,15 +156,19 @@ export default function SettingsPanel({
                 aria-checked={settings.voiceReplies}
                 aria-label={t("settings.spokenReplies")}
                 onClick={onToggleSpokenReplies}
-                className={`kyr-tap-44 relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                  settings.voiceReplies ? "bg-primary" : "bg-slate-300"
-                }`}
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <span
-                  className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
-                    settings.voiceReplies ? "translate-x-5.5" : "translate-x-1"
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    settings.voiceReplies ? "bg-primary" : "bg-field"
                   }`}
-                />
+                >
+                  <span
+                    className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                      settings.voiceReplies ? "translate-x-5.5" : "translate-x-1"
+                    }`}
+                  />
+                </span>
               </button>
             </div>
           </div>
@@ -199,7 +203,7 @@ export default function SettingsPanel({
                         setSampleNote(null);
                         onChangeVoiceGender(g);
                       }}
-                      className={`rounded-full px-4 py-1.5 text-body-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                      className={`min-h-[44px] rounded-full px-4 py-1.5 text-body-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                         active
                           ? "bg-primary text-white shadow-xs"
                           : "text-muted hover:text-ink"
@@ -244,7 +248,7 @@ export default function SettingsPanel({
             <div
               role="group"
               aria-label={t("settings.speakingSpeed")}
-              className="inline-flex flex-wrap rounded-full bg-paper p-1 ring-1 ring-slate-900/10"
+              className="inline-flex flex-wrap gap-1 rounded-2xl bg-paper p-1 ring-1 ring-slate-900/10 sm:gap-0 sm:rounded-full"
             >
               {SPEECH_RATE_OPTIONS.map((opt) => {
                 const active = Math.abs(settings.speechRate - opt.value) < 0.01;
@@ -265,7 +269,7 @@ export default function SettingsPanel({
                       setSampleNote(null);
                       onChangeSpeechRate(opt.value);
                     }}
-                    className={`rounded-full px-3.5 py-1.5 text-caption font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`min-h-[44px] rounded-full px-3.5 py-1.5 text-caption font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       active
                         ? "bg-primary text-white shadow-xs"
                         : "text-muted hover:text-ink"
@@ -281,7 +285,7 @@ export default function SettingsPanel({
       </section>
 
       {/* Hands-free Section */}
-      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+      <section className="rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05] sm:p-6">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <Mic className="h-5 w-5" strokeWidth={1.75} />
@@ -331,19 +335,23 @@ export default function SettingsPanel({
                 aria-label={t("settings.listenForWake")}
                 disabled={handsFreeUnsupported}
                 onClick={onToggleHandsFree}
-                className={`kyr-tap-44 relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 ${
-                  !handsFreeUnsupported && handsFreeActive
-                    ? "bg-primary"
-                    : "bg-slate-300"
-                }`}
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span
-                  className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                     !handsFreeUnsupported && handsFreeActive
-                      ? "translate-x-5.5"
-                      : "translate-x-1"
+                      ? "bg-primary"
+                      : "bg-field"
                   }`}
-                />
+                >
+                  <span
+                    className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                      !handsFreeUnsupported && handsFreeActive
+                        ? "translate-x-5.5"
+                        : "translate-x-1"
+                    }`}
+                  />
+                </span>
               </button>
             </div>
           </div>
@@ -354,7 +362,7 @@ export default function SettingsPanel({
                 type="button"
                 aria-expanded={advancedOpen}
                 onClick={() => setAdvancedOpen((prev) => !prev)}
-                className="text-body-sm font-semibold text-primary hover:underline"
+                className="inline-flex min-h-[44px] items-center text-body-sm font-semibold text-primary hover:underline"
               >
                 {t("settings.micSection")}
               </button>
@@ -382,7 +390,7 @@ export default function SettingsPanel({
                         })),
                       ]}
                       onChange={(val) => onSelectMic(val)}
-                      triggerClassName="min-w-0 flex-1 rounded-full bg-white px-4 py-2 text-body-sm font-medium text-ink ring-1 ring-slate-900/10"
+                      triggerClassName="min-h-[44px] w-full rounded-full bg-white px-4 py-2 text-body-sm font-medium text-ink ring-1 ring-slate-900/10 sm:w-auto sm:min-w-0 sm:flex-1"
                     />
                   </div>
 
@@ -398,7 +406,7 @@ export default function SettingsPanel({
                         : t("settings.micTestBtn")}
                     </button>
                     {(micTestRunning || micTestMessage) && (
-                      <div className="flex min-w-[180px] flex-1 items-center gap-2.5">
+                      <div className="flex w-full min-w-0 flex-1 items-center gap-2.5 sm:w-auto sm:min-w-[180px]">
                         <div className="h-2 flex-1 overflow-hidden rounded-full bg-line">
                           <div
                             className="h-full rounded-full bg-primary transition-[width] duration-75"
@@ -428,7 +436,7 @@ export default function SettingsPanel({
       </section>
 
       {/* Device Preferences & Reset Section */}
-      <section className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
+      <section className="rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05] sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
@@ -461,7 +469,7 @@ export default function SettingsPanel({
             <p className="text-body-sm font-medium text-ink">
               {ui.resetConfirm}
             </p>
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => {

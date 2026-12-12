@@ -249,7 +249,7 @@ export default function Combobox({
             inputRef.current?.focus();
           }}
           aria-label={t("dropdown.clearSearch")}
-          className="absolute right-1.5 flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-line/60"
+          className="absolute right-1 flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-line/60 sm:right-1.5"
         >
           <X className="h-4 w-4" strokeWidth={1.75} />
         </button>
@@ -329,7 +329,7 @@ export default function Combobox({
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-danger-soft px-3 text-caption font-semibold text-danger"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-danger-soft px-3 text-caption font-semibold text-danger md:min-h-[44px]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{retryLabel}</span>

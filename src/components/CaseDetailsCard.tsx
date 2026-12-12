@@ -300,7 +300,7 @@ export default function CaseDetailsCard({
   return (
     <section
       aria-label={t("a11y.caseCardLabel")}
-      className="w-full rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgb(0,0,0,0.04)] ring-1 ring-slate-900/[0.08] sm:p-6"
+      className="kyr-break-anywhere w-full rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.04)] ring-1 ring-slate-900/[0.08] sm:p-6"
     >
       {/* 1. Header row */}
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3">
@@ -364,7 +364,7 @@ export default function CaseDetailsCard({
             disabled={hideNames}
             onClick={() => void handleCopyCnr()}
             aria-label={t("a11y.copyCnr")}
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-paper px-2.5 text-caption font-semibold text-primary ring-1 ring-slate-900/10 hover:bg-primary-soft disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-paper px-3 text-caption font-semibold text-primary ring-1 ring-slate-900/10 hover:bg-primary-soft disabled:opacity-50 sm:px-2.5"
           >
             {copiedCnr ? (
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -808,14 +808,14 @@ export default function CaseDetailsCard({
             <button
               type="button"
               onClick={() => void handleRefreshCase()}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-3.5 text-caption font-semibold text-white hover:bg-primary-hover"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-3.5 text-caption font-semibold text-white hover:bg-primary-hover sm:min-h-[44px]"
             >
               {t("caseCard.confirmRefreshBtn")}
             </button>
             <button
               type="button"
               onClick={() => setConfirmRefresh(false)}
-              className="inline-flex min-h-[44px] items-center rounded-full bg-white px-3.5 text-caption font-semibold text-muted ring-1 ring-slate-900/10 hover:bg-sidebar"
+              className="inline-flex min-h-[44px] items-center rounded-full bg-white px-3.5 text-caption font-semibold text-muted ring-1 ring-slate-900/10 hover:bg-sidebar sm:min-h-[44px]"
             >
               {t("nav.cancel")}
             </button>

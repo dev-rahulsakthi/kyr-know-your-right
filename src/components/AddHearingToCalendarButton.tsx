@@ -146,7 +146,7 @@ export default function AddHearingToCalendarButton({
               type="checkbox"
               checked={includeLast4}
               onChange={(e) => setIncludeLast4(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-line accent-primary"
+              className="h-4 w-4 shrink-0 rounded border-line accent-primary"
             />
             <span>{t("caseStatus.includeCaseIdEnding")}</span>
           </label>
