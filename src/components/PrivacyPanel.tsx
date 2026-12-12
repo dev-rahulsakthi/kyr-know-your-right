@@ -48,6 +48,12 @@ export default function PrivacyPanel({
             {t("privacy.dpdpNote")}
           </p>
 
+          <div className="rounded-xl border border-slate-200 bg-[#FAFAF9] p-4">
+            <h3 className="font-semibold text-[#0F172A]">{t("cyber.dataHandledTitle")}</h3>
+            <p className="mt-1 text-[13px] text-[#475569]">{t("cyber.privacyOneLine")}</p>
+            <p className="mt-1 text-[13px] text-[#475569]">{t("cyber.privacyDetails")}</p>
+          </div>
+
           <div className="flex gap-3 pt-1">
             <Lock
               className="mt-0.5 h-5 w-5 shrink-0 text-[#1F3A8A]"

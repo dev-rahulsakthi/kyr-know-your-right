@@ -1,4 +1,5 @@
 import type { TranslationCatalog } from "./types";
+import { cyberTa } from "./cyber-ta";
 
 export const taCatalog: TranslationCatalog = {
   meta: {
@@ -864,4 +865,5 @@ export const taCatalog: TranslationCatalog = {
     resultsCount: "{count} முடிவுகள்",
     close: "மூடு",
   },
+  cyber: cyberTa,
 };

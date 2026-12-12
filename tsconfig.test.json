@@ -25,6 +25,9 @@
     "tests/counters.test.ts",
     "tests/search-match.test.ts",
     "tests/fallback.test.ts",
-    "tests/voice-guided.test.ts"
+    "tests/voice-guided.test.ts",
+    "tests/cyber-extract.test.ts",
+    "tests/spoken-numbers.test.ts",
+    "tests/cyber-builders.test.ts"
   ]
 }

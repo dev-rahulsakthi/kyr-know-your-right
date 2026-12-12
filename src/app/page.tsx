@@ -39,6 +39,7 @@ import {
   Send,
   Settings,
   Share2,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
@@ -119,6 +120,8 @@ import CaseDetailsCard, {
   CaseDetailsCardSkeleton,
 } from "@/components/CaseDetailsCard";
 import CaseStatusPanel from "@/components/CaseStatusPanel";
+import CyberFraudPanel from "@/features/cyber/CyberFraudPanel";
+import { detectCyberFraudIntent } from "@/lib/cyber/extract";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import HelpPanel from "@/components/HelpPanel";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -143,7 +146,7 @@ import { PUBLIC_DEMO_URL } from "@/lib/brand";
 import { EMERGENCY_HELPLINES } from "@/lib/helplines";
 import PrintableChecklistButton from "@/components/PrintableChecklistButton";
 
-type AppTab = "voice" | "case" | "records" | "help" | "privacy" | "settings";
+type AppTab = "voice" | "case" | "records" | "cyber" | "help" | "privacy" | "settings";
 type VoiceState = "idle" | "listening" | "thinking" | "speaking";
 
 interface TopicConfig {
@@ -340,6 +343,10 @@ function KyrWorkspace() {
   const [activeTab, setActiveTab] = useState<AppTab>("voice");
   const activeTabRef = useRef<AppTab>("voice");
   const caseVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
+  const cyberVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
+  const [cyberPrefill, setCyberPrefill] = useState<{ id: number; text: string } | null>(null);
+  const [cyberHandoffText, setCyberHandoffText] = useState<string | null>(null);
+  const partnerParam = searchParams.get("partner");
   const [activeTopic, setActiveTopic] = useState<TopicId>("general");
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -549,6 +556,8 @@ function KyrWorkspace() {
     if (
       tabParam === "voice" ||
       tabParam === "case" ||
+      tabParam === "records" ||
+      tabParam === "cyber" ||
       tabParam === "help" ||
       tabParam === "privacy" ||
       tabParam === "settings"
@@ -1077,7 +1086,25 @@ function KyrWorkspace() {
     setErrorMsg(null);
     setServiceDownNotice(null);
     setLastFailedQuestion(null);
+    setCyberHandoffText(null);
     stopSpeaking();
+
+    if (
+      trimmed &&
+      !pendingAttachment &&
+      !options?.caseExplain &&
+      effectiveTopic !== "records" &&
+      detectCyberFraudIntent(trimmed)
+    ) {
+      if (options?.fromHandsFree) {
+        stopSpeaking();
+        setActiveTab("cyber");
+        setDrawerOpen(false);
+        setCyberPrefill({ id: Date.now(), text: trimmed });
+        return { ok: true };
+      }
+      setCyberHandoffText(trimmed);
+    }
 
     const chatId = options?.chatIdOverride || activeChatId || `chat-${Date.now()}`;
     if (options?.chatIdOverride || !activeChatId) setActiveChatId(chatId);
@@ -1482,6 +1509,9 @@ function KyrWorkspace() {
       if (activeTabRef.current === "case") {
         return caseVoiceHandlerRef.current?.onWake() ?? null;
       }
+      if (activeTabRef.current === "cyber") {
+        return cyberVoiceHandlerRef.current?.onWake() ?? null;
+      }
       return null;
     },
   });
@@ -1489,6 +1519,7 @@ function KyrWorkspace() {
   useEffect(() => {
     activeTabRef.current = activeTab;
     caseVoiceHandlerRef.current?.cancel();
+    cyberVoiceHandlerRef.current?.cancel();
     stopSpeaking();
     void handsFree.cancelActiveTurnToWaiting();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2042,6 +2073,8 @@ function KyrWorkspace() {
       ? ui.caseStatus
       : activeTab === "records"
       ? ui.checkMyRecords
+      : activeTab === "cyber"
+      ? t("cyber.navLabel")
       : activeTab === "help"
       ? ui.help
       : activeTab === "privacy"
@@ -2056,6 +2089,8 @@ function KyrWorkspace() {
       ? "case_status"
       : activeTab === "records"
       ? "records"
+      : activeTab === "cyber"
+      ? "cyber"
       : activeTab === "help"
       ? "help"
       : activeTab === "privacy"
@@ -2133,6 +2168,21 @@ function KyrWorkspace() {
               }`}
             >
               <SearchCheck className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+
+            <button
+              type="button"
+              aria-label={t("cyber.navLabel")}
+              title={t("cyber.navLabel")}
+              aria-current={activeKey === "cyber" ? "page" : undefined}
+              onClick={() => setActiveTab("cyber")}
+              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                activeKey === "cyber"
+                  ? "bg-[#E8EDF9] text-[#1F3A8A]"
+                  : "text-[#475569] hover:bg-[#E7E4DD]/50 hover:text-[#0F172A]"
+              }`}
+            >
+              <Shield className="h-5 w-5" strokeWidth={1.75} />
             </button>
 
             <button
@@ -2292,6 +2342,21 @@ function KyrWorkspace() {
             >
               <SearchCheck className="h-5 w-5 shrink-0" strokeWidth={1.75} />
               <span className="truncate">{ui.checkMyRecords}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-current={activeKey === "cyber" ? "page" : undefined}
+              onClick={() => {
+                setActiveTab("cyber");
+                setDrawerOpen(false);
+              }}
+              className={`${rowBase} ${
+                activeKey === "cyber" ? rowActive : rowIdle
+              }`}
+            >
+              <Shield className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{t("cyber.navLabel")}</span>
             </button>
 
             <button
@@ -4541,6 +4606,29 @@ function KyrWorkspace() {
                             </div>
                           )}
 
+                          {cyberHandoffText && (
+                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#1F3A8A]/20 bg-[#E8EDF9]/60 p-4">
+                              <div className="flex items-center gap-2.5">
+                                <Shield className="h-5 w-5 shrink-0 text-[#1F3A8A]" aria-hidden="true" />
+                                <p className="text-[14px] font-semibold text-[#0F172A]">
+                                  {t("cyber.handoff.banner")}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const text = cyberHandoffText;
+                                  setCyberHandoffText(null);
+                                  setActiveTab("cyber");
+                                  setCyberPrefill({ id: Date.now(), text });
+                                }}
+                                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#1F3A8A] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#172D6B]"
+                              >
+                                {t("cyber.handoff.openBtn")}
+                              </button>
+                            </div>
+                          )}
+
                           <div ref={chatEndRef} />
                         </section>
                       </div>
@@ -4672,6 +4760,25 @@ function KyrWorkspace() {
                     }
                   }}
                   onOpenCaseChat={openCaseChatFromRecords}
+                />
+              </div>
+
+              <div
+                className={activeTab === "cyber" ? "py-4" : "hidden"}
+                aria-hidden={activeTab !== "cyber"}
+              >
+                <CyberFraudPanel
+                  languageCode={languageCode}
+                  sarvamConfigured={health.sarvamConfigured}
+                  clearSignal={recordsClearSignal}
+                  onShowToast={showToast}
+                  onSpeakText={handleSpeak}
+                  pauseHandsFree={handsFree.pauseForManualMic}
+                  resumeHandsFree={handsFree.resumeAfterManualMic}
+                  voiceRepliesEnabled={settings.voiceReplies}
+                  prefill={cyberPrefill}
+                  partnerId={partnerParam}
+                  voiceHandlerRef={cyberVoiceHandlerRef}
                 />
               </div>
 

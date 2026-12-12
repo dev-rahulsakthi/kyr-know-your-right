@@ -13,6 +13,15 @@ export const ALLOWED_COUNTER_KEYS = [
   "local_law_hit",
   "ai_fallback",
   "error_5xx",
+  "cyber_visit",
+  "cyber_story_submitted",
+  "cyber_voice_started",
+  "cyber_voice_completed",
+  "cyber_details_ready",
+  "cyber_portal_copied",
+  "cyber_bank_letter_copied",
+  "cyber_call_tapped",
+  "cyber_reminder_downloaded",
 ] as const;
 
 export type CounterKey = (typeof ALLOWED_COUNTER_KEYS)[number];

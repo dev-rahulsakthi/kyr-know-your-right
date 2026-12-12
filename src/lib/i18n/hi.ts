@@ -1,4 +1,5 @@
 import type { TranslationCatalog } from "./types";
+import { cyberHi } from "./cyber-hi";
 
 export const hiCatalog: TranslationCatalog = {
   meta: {
@@ -864,4 +865,5 @@ export const hiCatalog: TranslationCatalog = {
     resultsCount: "{count} परिणाम",
     close: "बंद करें",
   },
+  cyber: cyberHi,
 };

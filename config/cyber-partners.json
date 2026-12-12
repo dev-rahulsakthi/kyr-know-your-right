@@ -1,0 +1,24 @@
+[
+  {
+    "id": "example-bank",
+    "name": "Example Bank Fraud Desk (example, not a real partnership)",
+    "kind": "bank",
+    "letterAddressLines": [
+      "To,",
+      "The Nodal Officer / Fraud Cell,",
+      "Example Bank (example, not a real partnership)",
+      "Mumbai"
+    ]
+  },
+  {
+    "id": "example-ngo",
+    "name": "Example Citizen Cyber Aid (example, not a real partnership)",
+    "kind": "ngo",
+    "letterAddressLines": [
+      "To,",
+      "The Branch Manager / Nodal Officer,",
+      "[Bank Name]",
+      "Referred by Example Citizen Cyber Aid (example, not a real partnership)"
+    ]
+  }
+]
