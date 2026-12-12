@@ -195,6 +195,30 @@ export const cyberEn = {
   cancel: "Cancel",
   disclaimer: "Information only, not legal advice. KYR does not file complaints. Free legal aid: NALSA 15100.",
   errorGeneric: "Something went wrong. Please try again.",
+  voice: {
+    answerByVoice: "Answer by voice",
+    stopGuide: "Stop voice questions",
+    guideIntro: "Just a few quick questions ({count}). Answer each question when the microphone turns on. If you don't know, just say so.",
+    progress: "Question {current} of {total}",
+    listening: "Listening for your answer…",
+    heard: "You said: {text}",
+    updating: "Updating your details…",
+    guideDone: "Thank you. I have added your answers. Please check the details on the screen, then go to the next step to gather your evidence.",
+    guideNothing: "I could not hear any answers. You can type the details on the screen.",
+    allSet: "All the main details are filled in. Please check them on the screen.",
+    spokenUrgent: "If you lost money, call 1930 right now. The sooner you report, the better the chance to stop the money.",
+    spokenReportSoon: "Please report this today by calling 1930 or on the cyber crime portal, and tell your bank in writing.",
+    routingToast: "Opening Cyber fraud help",
+    speakStatus: "Speak the status",
+    questions: {
+      incidentDate: "On what date did this happen, and at about what time?",
+      amount: "How much money did you lose in total?",
+      transactionRef: "What is the UTR or transaction number? You can find it in your bank message or payment app.",
+      fromBank: "Which bank or payment app was the money taken from?",
+      suspectContact: "What details do you have of the scammer? For example their phone number, UPI ID, website or profile name.",
+      platform: "Where did this happen? For example a phone call, WhatsApp, Telegram or a website.",
+    },
+  },
 };
 
 export type CyberCatalog = typeof cyberEn;

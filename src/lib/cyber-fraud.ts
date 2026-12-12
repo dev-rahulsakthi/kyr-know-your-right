@@ -282,6 +282,16 @@ function asAmount(v: unknown): number | null {
   return null;
 }
 
+/** UTR / transaction ids: 6–30 letters or digits with at least one digit. */
+export function isPlausibleReference(v: string): boolean {
+  return /^(?=.*\d)[A-Za-z0-9]{6,30}$/.test(v.trim());
+}
+
+function asReference(v: unknown): string {
+  const s = asString(v, 40).replace(/[\s-]/g, "");
+  return isPlausibleReference(s) ? s : "";
+}
+
 function asDate(v: unknown): string {
   const s = asString(v, 20);
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
@@ -328,7 +338,7 @@ export function normalizeAiDraft(raw: Record<string, unknown>): CyberCaseDraft {
     .filter((t): t is Record<string, unknown> => Boolean(t) && typeof t === "object")
     .slice(0, 10)
     .map((t) => ({
-      reference: asString(t.reference, 40),
+      reference: asReference(t.reference),
       amount: asAmount(t.amount),
       date: asDate(t.date),
       fromBank: asString(t.fromBank, 80),
@@ -774,4 +784,126 @@ export function redactIdentifiers(text: string): string {
     .replace(PHONE_RE, "[phone]")
     .replace(/\b\d{8,}\b/g, "[number]")
     .replace(/\b[A-Z]{2,}\d{6,}\b/g, "[number]");
+}
+
+// ---------------------------------------------------------------------------
+// Voice-guided follow-up questions
+// ---------------------------------------------------------------------------
+
+/** Missing details KYR can ask about by voice, in the order it asks them. */
+export type VoiceQuestionField = Exclude<MissingField, "narrativeShort">;
+
+const VOICE_QUESTION_ORDER: VoiceQuestionField[] = [
+  "incidentDate",
+  "amount",
+  "transactionRef",
+  "fromBank",
+  "suspectContact",
+  "platform",
+];
+
+/** English labels sent to the AI with each spoken answer (context, not UI). */
+export const VOICE_FIELD_CONTEXT: Record<VoiceQuestionField, string> = {
+  incidentDate: "Date and time of the incident",
+  amount: "Total amount lost",
+  transactionRef: "UTR / transaction reference number",
+  fromBank: "Victim's bank or payment app the money left from",
+  suspectContact: "Scammer's phone number, UPI ID, website, email or profile",
+  platform: "Where it happened (call, WhatsApp, Telegram, website, app)",
+};
+
+export function voiceQuestionsFor(draft: CyberCaseDraft): VoiceQuestionField[] {
+  const missing = new Set(findMissingFields(draft));
+  return VOICE_QUESTION_ORDER.filter((f) => missing.has(f));
+}
+
+/** Appends spoken answers to the description so one AI call can read them in context. */
+export function appendVoiceAnswers(
+  description: string,
+  answers: Array<{ field: VoiceQuestionField; text: string }>
+): string {
+  const lines = answers
+    .filter((a) => a.text.trim())
+    .map((a) => `${VOICE_FIELD_CONTEXT[a.field]}: ${a.text.trim()}`);
+  if (lines.length === 0) return description;
+  return `${description.trim()}\n\nAdditional details:\n${lines.join("\n")}`.slice(
+    0,
+    MAX_DESCRIPTION_CHARS
+  );
+}
+
+/**
+ * Fills only what is still empty in `current` from `fresh`, so values the user
+ * already typed or corrected on screen are never overwritten.
+ */
+export function fillEmptyFields(
+  current: CyberCaseDraft,
+  fresh: CyberCaseDraft,
+  opts: { narrativeEditedByUser?: boolean } = {}
+): CyberCaseDraft {
+  const merged: CyberCaseDraft = {
+    ...current,
+    suspect: { ...current.suspect },
+    transactions: current.transactions.map((t) => ({ ...t })),
+  };
+  if (!merged.incidentDate) merged.incidentDate = fresh.incidentDate;
+  if (!merged.incidentTime) merged.incidentTime = fresh.incidentTime;
+  if (merged.totalAmount === null) merged.totalAmount = fresh.totalAmount;
+  if (!merged.platform) merged.platform = fresh.platform;
+  if (!merged.moneyLost && fresh.moneyLost) merged.moneyLost = true;
+  if (merged.fraudType === "other") merged.fraudType = fresh.fraudType;
+  // The fresh narrative already includes the spoken answers. Use it unless the
+  // user has edited the narrative by hand.
+  if (
+    fresh.narrativeEnglish.trim() &&
+    (!merged.narrativeEnglish.trim() || !opts.narrativeEditedByUser)
+  ) {
+    merged.narrativeEnglish = fresh.narrativeEnglish;
+  }
+  if (!merged.summaryLocal) merged.summaryLocal = fresh.summaryLocal;
+
+  for (const key of Object.keys(merged.suspect) as Array<keyof SuspectDetails>) {
+    merged.suspect[key] = uniq([...merged.suspect[key], ...fresh.suspect[key]]);
+  }
+
+  fresh.transactions.forEach((ft) => {
+    const match = merged.transactions.find(
+      (t) => (ft.reference && t.reference === ft.reference) || (!t.reference && t.amount === ft.amount)
+    );
+    if (match) {
+      if (!match.reference) match.reference = ft.reference;
+      if (match.amount === null) match.amount = ft.amount;
+      if (!match.date) match.date = ft.date;
+      if (!match.fromBank) match.fromBank = ft.fromBank;
+      if (!match.toAccount) match.toAccount = ft.toAccount;
+    } else if (merged.transactions.length < 10) {
+      merged.transactions.push({ ...ft });
+    }
+  });
+  if (merged.transactions.length === 0 && fresh.transactions.length > 0) {
+    merged.transactions = fresh.transactions.map((t) => ({ ...t }));
+  }
+  return merged;
+}
+
+// ---------------------------------------------------------------------------
+// Routing from chat: "I was scammed / lost money online"
+// ---------------------------------------------------------------------------
+
+const FRAUD_WORDS =
+  /\b(?:scam(?:med|mer)?|fraud(?:ster)?|cheated|cheating|hacked|phishing|digital arrest|sextort\w*|blackmail\w*|fake (?:call|bank|police|cbi|officer|job|loan app))\b|ठग|धोखा|फ्रॉड|स्कैम|फसवणूक|फसवले|फसवल|मोसडி|மோசடி|ஏமாற்ற|ஏமாந்த|প্রতারণা|প্রতারক|ঠকিয়ে|ঠকানো/i;
+
+const LOSS_CONTEXT =
+  /₹|\brs\.?\s?\d|\b(?:rupees?|money|lost|debited|deducted|paid|transferred|account|upi|otp|link|online|whatsapp|telegram|called me|call from)\b|पैसे|रुपये|रुपए|खाते|खात्यातून|कट गए|गंवा|पैसे गेले|ऑनलाइन|पணம்|ரூபாய்|கணக்கு|ஆன்லைன்|টাকা|অ্যাকাউন্ট|অনলাইন/i;
+
+/** Questions about the law itself stay in chat ("what is the punishment for fraud?"). */
+const LAW_QUESTION =
+  /\b(?:punishment|penalty|section|sections|what is the law|which law|ipc|bns|it act)\b|सजा|धारा|कलम|தண்டனை|பிரிவு|শাস্তি|ধারা/i;
+
+/** True when a chat message reads like a victim reporting a cyber fraud. */
+export function detectCyberFraudIntent(text: string): boolean {
+  const t = text.trim();
+  if (t.length < 12) return false;
+  if (LAW_QUESTION.test(t)) return false;
+  return FRAUD_WORDS.test(t) && LOSS_CONTEXT.test(t);
 }

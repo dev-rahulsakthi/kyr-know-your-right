@@ -127,6 +127,7 @@ import { usePwaInstall } from "@/components/PwaShell";
 import { useVisualViewport } from "@/lib/use-visual-viewport";
 import RecordsPanel from "@/components/RecordsPanel";
 import CyberFraudPanel from "@/components/CyberFraudPanel";
+import { detectCyberFraudIntent } from "@/lib/cyber-fraud";
 import SettingsPanel from "@/components/SettingsPanel";
 import { getCatalog, translate } from "@/lib/i18n/index";
 import {
@@ -386,6 +387,10 @@ function KyrWorkspace() {
   const [forceBrowserVoice, setForceBrowserVoice] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [recordsClearSignal, setRecordsClearSignal] = useState(0);
+  /** A fraud report from chat, handed to the Cyber fraud help screen. */
+  const [cyberPrefill, setCyberPrefill] = useState<{ id: number; text: string } | null>(
+    null
+  );
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
   const [editingListening, setEditingListening] = useState(false);
@@ -1076,6 +1081,24 @@ function KyrWorkspace() {
       options?.hiddenCaseContext !== undefined
         ? options.hiddenCaseContext
         : hiddenCaseContext;
+
+    // "I was cheated online, money went from my account" → the guided cyber flow.
+    if (
+      trimmed &&
+      !pendingAttachment &&
+      !options?.caseExplain &&
+      !effectiveCase &&
+      !effectiveHiddenCtx &&
+      effectiveTopic !== "records" &&
+      detectCyberFraudIntent(trimmed)
+    ) {
+      stopSpeaking();
+      setActiveTab("cyber");
+      setDrawerOpen(false);
+      setCyberPrefill({ id: Date.now(), text: trimmed });
+      showToast(t("cyber.voice.routingToast"));
+      return { ok: true };
+    }
 
     const displayQuestion =
       options?.displayLabel ||
@@ -4727,6 +4750,8 @@ function KyrWorkspace() {
                   onShowToast={showToast}
                   onSpeakText={handleSpeak}
                   onOpenCaseStatus={() => setActiveTab("case")}
+                  voiceRepliesEnabled={settings.voiceReplies}
+                  prefill={cyberPrefill}
                   pauseHandsFree={handsFree.pauseForManualMic}
                   resumeHandsFree={handsFree.resumeAfterManualMic}
                 />

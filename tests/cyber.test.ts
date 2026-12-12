@@ -19,6 +19,10 @@ import {
   parseJsonObject,
   redactIdentifiers,
   validateSavedCase,
+  appendVoiceAnswers,
+  detectCyberFraudIntent,
+  fillEmptyFields,
+  voiceQuestionsFor,
 } from "../src/lib/cyber-fraud";
 
 const STORY =
@@ -176,4 +180,90 @@ test("saved case validation drops malformed data", () => {
   assert.deepEqual(saved.evidenceDone, ["bankSms"]);
   assert.equal(saved.tracker.length, 1);
   assert.equal(saved.tracker[0].channel, "police");
+});
+
+test("fraud intent: victims are routed, questions about the law stay in chat", () => {
+  assert.ok(detectCyberFraudIntent("I was scammed, Rs 25000 debited from my account"));
+  assert.ok(detectCyberFraudIntent("someone cheated me on WhatsApp and I paid 5000"));
+  assert.ok(detectCyberFraudIntent("मेरे साथ ऑनलाइन ठगी हुई, खाते से पैसे कट गए"));
+  assert.ok(detectCyberFraudIntent("ஆன்லைன் மோசடியில் பணம் போய்விட்டது"));
+  assert.ok(detectCyberFraudIntent("অনলাইনে প্রতারণা করে টাকা নিয়ে গেছে"));
+  assert.ok(!detectCyberFraudIntent("What is the punishment for online fraud?"));
+  assert.ok(!detectCyberFraudIntent("ऑनलाइन धोखाधड़ी की सजा क्या है?"));
+  assert.ok(!detectCyberFraudIntent("My landlord wants to evict me"));
+  assert.ok(!detectCyberFraudIntent("fraud"));
+});
+
+test("voice questions follow the missing fields, in a fixed order", () => {
+  const d = { ...emptyDraft(), moneyLost: true };
+  assert.deepEqual(voiceQuestionsFor(d), [
+    "incidentDate",
+    "amount",
+    "transactionRef",
+    "fromBank",
+    "suspectContact",
+    "platform",
+  ]);
+  const full = extractHeuristicDraft(STORY);
+  assert.ok(!voiceQuestionsFor(full).includes("suspectContact"));
+  assert.ok(!voiceQuestionsFor(full).includes("amount"));
+});
+
+test("spoken answers are appended with English context labels", () => {
+  const out = appendVoiceAnswers("I was cheated.", [
+    { field: "amount", text: "pachees hazaar" },
+    { field: "platform", text: "  " },
+  ]);
+  assert.match(out, /Additional details:\nTotal amount lost: pachees hazaar$/);
+  assert.equal(appendVoiceAnswers("same", []), "same");
+});
+
+test("filling from spoken answers never overwrites what the user typed", () => {
+  const current = {
+    ...emptyDraft(),
+    moneyLost: true,
+    totalAmount: 30000,
+    platform: "Telegram",
+    narrativeEnglish: "My own words.",
+    transactions: [{ reference: "", amount: 30000, date: "", fromBank: "", toAccount: "" }],
+    suspect: { ...emptyDraft().suspect, phones: ["9876543210"] },
+  };
+  const fresh = {
+    ...emptyDraft(),
+    moneyLost: true,
+    incidentDate: "2026-12-11",
+    totalAmount: 25000,
+    platform: "WhatsApp",
+    narrativeEnglish: "AI narrative including the spoken answers, much longer than before.",
+    transactions: [{ reference: "412345678901", amount: 30000, date: "2026-12-11", fromBank: "SBI", toAccount: "" }],
+    suspect: { ...emptyDraft().suspect, phones: ["9876543210"], upiIds: ["x@ybl"] },
+  };
+  const edited = fillEmptyFields(current, fresh, { narrativeEditedByUser: true });
+  assert.equal(edited.totalAmount, 30000, "typed amount kept");
+  assert.equal(edited.platform, "Telegram", "typed platform kept");
+  assert.equal(edited.incidentDate, "2026-12-11", "empty date filled");
+  assert.equal(edited.narrativeEnglish, "My own words.", "edited narrative kept");
+  assert.deepEqual(edited.suspect.upiIds, ["x@ybl"]);
+  assert.equal(edited.suspect.phones.length, 1, "no duplicate phones");
+  assert.equal(edited.transactions.length, 1, "answer merged into the existing transaction");
+  assert.equal(edited.transactions[0].reference, "412345678901");
+  assert.equal(edited.transactions[0].fromBank, "SBI");
+
+  const untouched = fillEmptyFields(current, fresh, { narrativeEditedByUser: false });
+  assert.match(untouched.narrativeEnglish, /spoken answers/, "AI narrative refreshed when not edited");
+});
+
+test("transaction references must look like references", () => {
+  const d = normalizeAiDraft({
+    transactions: [
+      { reference: "Hello", amount: 100 },
+      { reference: "4123 4567 8901", amount: 200 },
+      { reference: "I don't know", amount: 300 },
+    ],
+  });
+  assert.deepEqual(
+    d.transactions.map((t) => t.reference),
+    ["", "412345678901", ""],
+    "spoken filler is rejected; spaced digits are accepted"
+  );
 });

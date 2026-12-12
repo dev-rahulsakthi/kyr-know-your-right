@@ -22,6 +22,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { startWavRecording, type RecorderHandle } from "@/lib/audio-recorder";
 import {
   startBrowserSpeechRecognition,
+  stopSpeaking,
   type BrowserSpeechHandle,
 } from "@/lib/speech-client";
 import {
@@ -36,8 +37,11 @@ import {
   buildFollowUpIcs,
   buildPortalFields,
   evidenceChecklist,
+  appendVoiceAnswers,
+  fillEmptyFields,
   findMissingFields,
   isValidReference,
+  voiceQuestionsFor,
   nextFollowUpDate,
   validateSavedCase,
   type CyberCaseDraft,
@@ -48,6 +52,7 @@ import {
   type SavedCyberCase,
   type SuspectDetails,
   type TrackerEntry,
+  type VoiceQuestionField,
 } from "@/lib/cyber-fraud";
 import type { LanguageCode } from "@/lib/types";
 
@@ -72,7 +77,29 @@ interface CyberFraudPanelProps {
   onOpenCaseStatus: () => void;
   pauseHandsFree?: () => Promise<void>;
   resumeHandsFree?: () => void;
+  /** Speak results and guide the user by voice. */
+  voiceRepliesEnabled: boolean;
+  /** A fraud report spoken or typed in chat, handed over to this screen. */
+  prefill?: { id: number; text: string } | null;
 }
+
+interface GuideState {
+  active: boolean;
+  index: number;
+  total: number;
+  field: VoiceQuestionField | null;
+  phase: "asking" | "listening" | "updating";
+  heard: string;
+}
+
+const GUIDE_IDLE: GuideState = {
+  active: false,
+  index: 0,
+  total: 0,
+  field: null,
+  phase: "asking",
+  heard: "",
+};
 
 function todayIso(): string {
   const d = new Date();
@@ -148,6 +175,8 @@ export default function CyberFraudPanel({
   onOpenCaseStatus,
   pauseHandsFree,
   resumeHandsFree,
+  voiceRepliesEnabled,
+  prefill,
 }: CyberFraudPanelProps) {
   const { t, uiLanguage } = useLanguage();
 
@@ -180,6 +209,13 @@ export default function CyberFraudPanel({
   const [statusLoading, setStatusLoading] = useState(false);
 
   const loadedRef = useRef(false);
+  const [guide, setGuide] = useState<GuideState>(GUIDE_IDLE);
+  // true whenever no voice round or one-off capture is running
+  const guideCancelRef = useRef(true);
+  const lastInputWasVoiceRef = useRef(false);
+  const narrativeEditedRef = useRef(false);
+  /** Resolves the answer currently being captured, so Stop never leaves it hanging. */
+  const captureFinishRef = useRef<((text: string) => void) | null>(null);
   const stepperRef = useRef<HTMLOListElement | null>(null);
   const prevStepRef = useRef(step);
 
@@ -235,6 +271,10 @@ export default function CyberFraudPanel({
   }, [remember, description, draft, evidenceDone, tracker]);
 
   const stopVoice = useCallback(() => {
+    const guiding = !guideCancelRef.current;
+    guideCancelRef.current = true;
+    if (guiding) stopSpeaking();
+    captureFinishRef.current?.("");
     if (clipTimerRef.current) clearTimeout(clipTimerRef.current);
     clipTimerRef.current = null;
     browserSpeechRef.current?.stop();
@@ -284,31 +324,106 @@ export default function CyberFraudPanel({
   const appendTranscript = (text: string) => {
     const clean = text.trim();
     if (!clean) return;
+    lastInputWasVoiceRef.current = true;
     setDescription((prev) =>
       (prev ? `${prev.trimEnd()} ${clean}` : clean).slice(0, MAX_DESCRIPTION_CHARS)
     );
   };
 
-  const transcribe = async (blob: Blob) => {
-    setTranscribing(true);
+  /** Sends one recording to speech-to-text; "" when nothing usable came back. */
+  const transcribeBlob = async (blob: Blob): Promise<string> => {
     try {
       const formData = new FormData();
       formData.append("file", blob, "cyber.wav");
       formData.append("language_code", languageCode);
       const res = await fetch("/api/stt", { method: "POST", body: formData });
       const data = (await res.json()) as { transcript?: string };
-      if (!res.ok || !data.transcript) {
+      return res.ok && data.transcript ? data.transcript.trim() : "";
+    } catch {
+      return "";
+    }
+  };
+
+  const transcribe = async (blob: Blob) => {
+    setTranscribing(true);
+    try {
+      const text = await transcribeBlob(blob);
+      if (!text) {
         setError(t("cyber.micError"));
         return;
       }
-      appendTranscript(data.transcript);
-    } catch {
-      setError(t("cyber.micError"));
+      appendTranscript(text);
     } finally {
       setTranscribing(false);
       resumeHandsFree?.();
     }
   };
+
+  /** Speaks and waits until playback has finished (so the mic never hears KYR). */
+  const say = async (text: string) => {
+    if (!onSpeakText || !text.trim()) return;
+    try {
+      await onSpeakText(text);
+    } catch {
+      // speech is best effort; the text is always on screen
+    }
+  };
+
+  /**
+   * Records one spoken answer and stops by itself after a pause in speech
+   * (Sarvam path) or when the browser recogniser ends. Resolves "" on silence.
+   */
+  const captureOnce = (): Promise<string> =>
+    new Promise((resolve) => {
+      let settled = false;
+      // eslint-disable-next-line prefer-const
+
+      const finish = (text: string) => {
+        if (settled) return;
+        settled = true;
+        captureFinishRef.current = null;
+        if (clipTimerRef.current) clearTimeout(clipTimerRef.current);
+        clipTimerRef.current = null;
+        recorderRef.current = null;
+        browserSpeechRef.current = null;
+        setRecording(false);
+        resolve(text);
+      };
+      captureFinishRef.current = finish;
+      if (sarvamConfigured) {
+        startWavRecording(
+          () => {},
+          undefined,
+          {
+            silenceStopMs: 1800,
+            noSpeechTimeoutMs: 8000,
+            onVadStop: (blob, reason) => {
+              if (reason === "no-speech") return finish("");
+              void transcribeBlob(blob).then(finish);
+            },
+          }
+        )
+          .then((handle) => {
+            if (settled || guideCancelRef.current) {
+              void handle.stop();
+              return finish("");
+            }
+            recorderRef.current = handle;
+            setRecording(true);
+            clipTimerRef.current = setTimeout(() => {
+              void handle.stop().then((blob) => transcribeBlob(blob)).then(finish);
+            }, MAX_CLIP_SECONDS * 1000);
+          })
+          .catch(() => finish(""));
+        return;
+      }
+      setRecording(true);
+      browserSpeechRef.current = startBrowserSpeechRecognition(
+        languageCode,
+        (transcript) => finish(transcript.trim()),
+        () => finish("")
+      );
+    });
 
   const toggleVoice = async () => {
     if (recording) {
@@ -371,43 +486,135 @@ export default function CyberFraudPanel({
   };
 
   // ---- intake ----
-  const analyse = async () => {
-    if (!description.trim() || loading) return;
-    stopVoice();
-    setLoading(true);
-    setError(null);
+  type IntakeResponse = {
+    draft?: CyberCaseDraft;
+    aiUsed?: boolean;
+    selfHarm?: boolean;
+    emergency?: boolean;
+  };
+
+  const requestIntake = async (text: string): Promise<IntakeResponse | null> => {
     try {
       const res = await fetch("/api/cyber", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "intake",
-          description,
+          description: text,
           languageCode,
           today: todayIso(),
         }),
       });
-      const data = (await res.json()) as {
-        draft?: CyberCaseDraft;
-        aiUsed?: boolean;
-        selfHarm?: boolean;
-        emergency?: boolean;
-        error?: string;
-      };
-      if (!res.ok || !data.draft) {
+      const data = (await res.json()) as IntakeResponse;
+      return res.ok && data.draft ? data : null;
+    } catch {
+      return null;
+    }
+  };
+
+  /** Asks each missing detail by voice, then fills only the empty fields. */
+  const runGuide = async (base: CyberCaseDraft, baseDescription: string) => {
+    const questions = voiceQuestionsFor(base);
+    if (questions.length === 0) {
+      await say(t("cyber.voice.allSet"));
+      return;
+    }
+    guideCancelRef.current = false;
+    await pauseHandsFree?.();
+    const answers: Array<{ field: VoiceQuestionField; text: string }> = [];
+    try {
+      setGuide({ ...GUIDE_IDLE, active: true, total: questions.length });
+      await say(t("cyber.voice.guideIntro", { count: questions.length }));
+      for (let i = 0; i < questions.length; i++) {
+        if (guideCancelRef.current) return;
+        const field = questions[i];
+        setGuide((g) => ({ ...g, index: i, field, phase: "asking", heard: "" }));
+        await say(t(`cyber.voice.questions.${field}`));
+        if (guideCancelRef.current) return;
+        setGuide((g) => ({ ...g, phase: "listening" }));
+        const heard = await captureOnce();
+        if (guideCancelRef.current) return;
+        setGuide((g) => ({ ...g, heard }));
+        if (heard) answers.push({ field, text: heard });
+      }
+      if (answers.length === 0) {
+        await say(t("cyber.voice.guideNothing"));
+        return;
+      }
+      setGuide((g) => ({ ...g, phase: "updating", field: null }));
+      const fullDescription = appendVoiceAnswers(baseDescription, answers);
+      setDescription(fullDescription);
+      const data = await requestIntake(fullDescription);
+      if (data?.draft) {
+        const fresh = data.draft;
+        setDraft((cur) =>
+          cur
+            ? fillEmptyFields(cur, fresh, { narrativeEditedByUser: narrativeEditedRef.current })
+            : fresh
+        );
+      }
+      if (!guideCancelRef.current) await say(t("cyber.voice.guideDone"));
+    } finally {
+      guideCancelRef.current = true;
+      setGuide(GUIDE_IDLE);
+      resumeHandsFree?.();
+    }
+  };
+
+  const analyse = async (textOverride?: string, opts: { voice?: boolean } = {}) => {
+    const text = (textOverride ?? description).trim();
+    if (!text || loading) return;
+    const voiceFlow = opts.voice ?? lastInputWasVoiceRef.current;
+    stopVoice();
+    setLoading(true);
+    setError(null);
+    let fresh: CyberCaseDraft | null = null;
+    try {
+      const data = await requestIntake(text);
+      if (!data?.draft) {
         setError(t("cyber.errorGeneric"));
         return;
       }
-      setDraft(data.draft);
+      fresh = data.draft;
+      narrativeEditedRef.current = false;
+      setDraft(fresh);
       setAiUsed(Boolean(data.aiUsed));
       setSafety({ selfHarm: Boolean(data.selfHarm), emergency: Boolean(data.emergency) });
       setStep(1);
-    } catch {
-      setError(t("cyber.errorGeneric"));
     } finally {
       setLoading(false);
     }
+    if (!fresh) return;
+
+    if (voiceRepliesEnabled || voiceFlow) {
+      const urgencyNow = assessUrgency(fresh);
+      await say(
+        [
+          fresh.summaryLocal,
+          urgencyNow === "call_now"
+            ? t("cyber.voice.spokenUrgent")
+            : urgencyNow === "report_soon"
+            ? t("cyber.voice.spokenReportSoon")
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ")
+      );
+    }
+    if (voiceFlow) await runGuide(fresh, text);
   };
+
+  // A fraud report handed over from chat ("I was cheated online…")
+  const lastPrefillId = useRef<number | null>(null);
+  useEffect(() => {
+    if (!prefill || prefill.id === lastPrefillId.current) return;
+    lastPrefillId.current = prefill.id;
+    const text = prefill.text.slice(0, MAX_DESCRIPTION_CHARS);
+    setStep(0);
+    setDescription(text);
+    void analyse(text, { voice: voiceRepliesEnabled });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill]);
 
   // ---- derived ----
   const urgency = draft ? assessUrgency(draft) : null;
@@ -491,7 +698,9 @@ export default function CyberFraudPanel({
         }),
       });
       const data = (await res.json()) as { explanation?: string | null };
-      setStatusExplanation(data.explanation || t("cyber.explainUnavailable"));
+      const explanation = data.explanation || t("cyber.explainUnavailable");
+      setStatusExplanation(explanation);
+      if (voiceRepliesEnabled) void say(explanation);
     } catch {
       setStatusExplanation(t("cyber.explainUnavailable"));
     } finally {
@@ -653,6 +862,52 @@ export default function CyberFraudPanel({
         <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.reviewTitle")}</h3>
         <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.reviewHint")}</p>
       </div>
+      {guide.active ? (
+        <div className="rounded-xl border-2 border-[#1F3A8A] bg-[#E8EDF9] p-4" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[13px] font-semibold text-[#1F3A8A]">
+              {t("cyber.voice.progress", { current: guide.index + 1, total: guide.total })}
+            </p>
+            <button type="button" className={secondaryBtn} onClick={stopVoice}>
+              <Square className="h-4 w-4" />
+              {t("cyber.voice.stopGuide")}
+            </button>
+          </div>
+          {guide.field && (
+            <p className="mt-2 text-[17px] font-semibold text-[#0F172A]">
+              {t(`cyber.voice.questions.${guide.field}`)}
+            </p>
+          )}
+          {(guide.phase === "listening" || guide.phase === "updating") && (
+            <p className="mt-2 flex items-center gap-2 text-[14px] text-[#475569]">
+              {guide.phase === "listening" ? (
+                <Mic className="h-4 w-4 animate-pulse text-[#B91C1C]" />
+              ) : (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              )}
+              {guide.phase === "listening" ? t("cyber.voice.listening") : t("cyber.voice.updating")}
+            </p>
+          )}
+          {guide.heard && (
+            <p className="mt-1 text-[14px] text-[#0F172A]">
+              {t("cyber.voice.heard", { text: guide.heard })}
+            </p>
+          )}
+        </div>
+      ) : (
+        voiceQuestionsFor(draft).length > 0 && (
+          <button
+            type="button"
+            className={primaryBtn}
+            onClick={() => void runGuide(draft, description)}
+            disabled={recording || transcribing || loading}
+          >
+            <Mic className="h-5 w-5" />
+            {t("cyber.voice.answerByVoice")}
+          </button>
+        )
+      )}
+
       {!aiUsed && (
         <p className="rounded-xl bg-amber-50 p-3 text-[14px] text-[#78350F]">
           {t("cyber.aiUnavailable")}
@@ -904,7 +1159,10 @@ export default function CyberFraudPanel({
           rows={7}
           className={`${inputCls} leading-relaxed`}
           value={draft.narrativeEnglish}
-          onChange={(e) => updateDraft({ narrativeEnglish: e.target.value })}
+          onChange={(e) => {
+            narrativeEditedRef.current = true;
+            updateDraft({ narrativeEnglish: e.target.value });
+          }}
         />
         <div className="mt-1 flex justify-end text-[12px] text-[#6B6860]">
           {t("cyber.charCount", { count: draft.narrativeEnglish.length, max: 3000 })}
@@ -923,6 +1181,18 @@ export default function CyberFraudPanel({
           total: evidenceItems.length,
         })}
       </p>
+      {onSpeakText && (
+        <button
+          type="button"
+          className={`${secondaryBtn} mt-3`}
+          onClick={() =>
+            void say(evidenceItems.map((i) => t(`cyber.evidence.${i}`)).join(". "))
+          }
+        >
+          <Volume2 className="h-4 w-4" />
+          {t("cyber.readAloud")}
+        </button>
+      )}
       <ul className="mt-3 space-y-2">
         {evidenceItems.map((item) => {
           const done = evidenceDone.includes(item);
@@ -961,6 +1231,22 @@ export default function CyberFraudPanel({
           ))}
         </ol>
         <div className="mt-4 flex flex-wrap gap-3">
+          {onSpeakText && (
+            <button
+              type="button"
+              className={secondaryBtn}
+              onClick={() =>
+                void say(
+                  (["step1", "step2", "step3", "step4", "step5"] as const)
+                    .map((k) => t(`cyber.portalSteps.${k}`))
+                    .join(" ")
+                )
+              }
+            >
+              <Volume2 className="h-4 w-4" />
+              {t("cyber.readAloud")}
+            </button>
+          )}
           <a href={CYBER_PORTAL_URL} target="_blank" rel="noopener noreferrer" className={primaryBtn}>
             <ExternalLink className="h-5 w-5" />
             {t("cyber.openPortal")}
@@ -1178,15 +1464,38 @@ export default function CyberFraudPanel({
           value={statusText}
           onChange={(e) => setStatusText(e.target.value)}
         />
+        <div className="mt-3 flex flex-wrap gap-3">
         <button
           type="button"
-          className={`${primaryBtn} mt-3`}
+          className={recording ? `${secondaryBtn} border-red-300 text-[#B91C1C]` : secondaryBtn}
+          aria-pressed={recording}
+          onClick={async () => {
+            if (recording) {
+              stopVoice();
+              return;
+            }
+            guideCancelRef.current = false;
+            await pauseHandsFree?.();
+            const heard = await captureOnce();
+            guideCancelRef.current = true;
+            resumeHandsFree?.();
+            if (heard) setStatusText(heard.slice(0, 1000));
+          }}
+          disabled={statusLoading}
+        >
+          {recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+          {recording ? t("cyber.stopSpeaking") : t("cyber.voice.speakStatus")}
+        </button>
+        <button
+          type="button"
+          className={primaryBtn}
           onClick={() => void explainStatus()}
           disabled={!statusText.trim() || statusLoading}
         >
           {statusLoading && <Loader2 className="h-5 w-5 animate-spin" />}
           {statusLoading ? t("cyber.explaining") : t("cyber.explain")}
         </button>
+        </div>
         {statusExplanation && (
           <div className="mt-4 rounded-xl bg-[#F4F2EE] p-4" aria-live="polite">
             <div className="flex items-start justify-between gap-2">
