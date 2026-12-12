@@ -23,6 +23,7 @@ import {
   detectCyberFraudIntent,
   fillEmptyFields,
   voiceQuestionsFor,
+  parseCyberCommand,
 } from "../src/lib/cyber-fraud";
 
 const STORY =
@@ -266,4 +267,43 @@ test("transaction references must look like references", () => {
     ["", "412345678901", ""],
     "spoken filler is rejected; spaced digits are accepted"
   );
+});
+
+test("voice commands in 5 languages; long stories are never commands", () => {
+  const type = (s: string) => {
+    const c = parseCyberCommand(s);
+    return c ? (c.type === "goto" ? `goto${c.step}` : c.type) : null;
+  };
+  assert.equal(type("Next"), "next");
+  assert.equal(type("Hey Kural, go back"), "back");
+  assert.equal(type("read it again"), "read");
+  assert.equal(type("call 1930"), "call");
+  assert.equal(type("show the evidence"), "goto2");
+  assert.equal(type("open the portal"), "goto3");
+  assert.equal(type("ask me the questions"), "ask");
+  assert.equal(type("stop"), "stop");
+  assert.equal(type("what can I say?"), "help");
+  assert.equal(type("आगे"), "next");
+  assert.equal(type("आगे की कार्रवाई"), "goto4", "Follow-up step name, not 'next'");
+  assert.equal(type("सबूत दिखाओ"), "goto2");
+  assert.equal(type("पढ़ो"), "read");
+  assert.equal(type("पुढे"), "next");
+  assert.equal(type("அடுத்து"), "next");
+  assert.equal(type("படி"), "read");
+  assert.equal(type("পরের ধাপ"), "next");
+  assert.equal(type("প্রমাণ"), "goto2");
+  assert.equal(
+    type("Yesterday a man called me from SBI and took Rs 25000, what should I do next?"),
+    null
+  );
+  assert.equal(type("hello"), null);
+});
+
+test("before a story exists, a short story mentioning a call is the story, not a command", () => {
+  const story = "एक कॉल आया, 5000 कट गए";
+  assert.equal(parseCyberCommand(story)?.type, "call", "without context it looks like a command");
+  assert.equal(parseCyberCommand(story, { storyExpected: true }), null);
+  assert.equal(parseCyberCommand("I want to file a complaint, someone took 2000", { storyExpected: true }), null);
+  assert.equal(parseCyberCommand("call 1930", { storyExpected: true })?.type, "call");
+  assert.equal(parseCyberCommand("help", { storyExpected: true })?.type, "help");
 });

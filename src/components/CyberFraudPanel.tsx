@@ -42,6 +42,8 @@ import {
   findMissingFields,
   isValidReference,
   voiceQuestionsFor,
+  parseCyberCommand,
+  type CyberStepIndex,
   nextFollowUpDate,
   validateSavedCase,
   type CyberCaseDraft,
@@ -55,6 +57,7 @@ import {
   type VoiceQuestionField,
 } from "@/lib/cyber-fraud";
 import type { LanguageCode } from "@/lib/types";
+import type { ScreenVoiceHandler } from "@/lib/voice-guided";
 
 const MAX_CLIP_SECONDS = 28;
 const STEP_KEYS = ["describe", "review", "evidence", "portal", "track"] as const;
@@ -81,6 +84,8 @@ interface CyberFraudPanelProps {
   voiceRepliesEnabled: boolean;
   /** A fraud report spoken or typed in chat, handed over to this screen. */
   prefill?: { id: number; text: string } | null;
+  /** Lets hands-free ("Hey Kural, next") drive this screen. */
+  voiceHandlerRef?: React.MutableRefObject<ScreenVoiceHandler | null>;
 }
 
 interface GuideState {
@@ -177,6 +182,7 @@ export default function CyberFraudPanel({
   resumeHandsFree,
   voiceRepliesEnabled,
   prefill,
+  voiceHandlerRef,
 }: CyberFraudPanelProps) {
   const { t, uiLanguage } = useLanguage();
 
@@ -210,6 +216,8 @@ export default function CyberFraudPanel({
 
   const loadedRef = useRef(false);
   const [guide, setGuide] = useState<GuideState>(GUIDE_IDLE);
+  const [commandListening, setCommandListening] = useState(false);
+  const [lastCommandHeard, setLastCommandHeard] = useState("");
   // true whenever no voice round or one-off capture is running
   const guideCancelRef = useRef(true);
   const lastInputWasVoiceRef = useRef(false);
@@ -615,6 +623,138 @@ export default function CyberFraudPanel({
     void analyse(text, { voice: voiceRepliesEnabled });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefill]);
+
+  // ---- voice commands ----
+  /** What "read" says on each step. */
+  const readStepText = (index: number): string => {
+    if (!draft || index === 0) return t("cyber.describeHint");
+    if (index === 1) {
+      const missingNow = findMissingFields(draft);
+      return [
+        draft.summaryLocal,
+        missingNow.length > 0
+          ? `${t("cyber.missingTitle")}: ${missingNow
+              .map((m) => t(`cyber.missing.${m}`, { min: RECOMMENDED_NARRATIVE_CHARS }))
+              .join(". ")}`
+          : t("cyber.voice.allSet"),
+      ]
+        .filter(Boolean)
+        .join(" ");
+    }
+    if (index === 2) {
+      return evidenceChecklist(draft.fraudType, draft.moneyLost)
+        .map((i) => t(`cyber.evidence.${i}`))
+        .join(". ");
+    }
+    if (index === 3) {
+      return (["step1", "step2", "step3", "step4", "step5"] as const)
+        .map((k) => t(`cyber.portalSteps.${k}`))
+        .join(" ");
+    }
+    const today = todayIso();
+    const lines = tracker.map((e) => {
+      const next = nextFollowUpDate(e, today);
+      return `${t(`cyber.channel.${e.channel}`)}: ${
+        next ? t("cyber.nextCheck", { date: next }) : t("cyber.noMoreChecks")
+      }`;
+    });
+    return [...lines, lines.length ? t("cyber.checkStatusHow") : t("cyber.trackHint")].join(" ");
+  };
+
+  const goToStep = (index: number): string => {
+    const target = Math.max(0, Math.min(STEP_KEYS.length - 1, index)) as CyberStepIndex;
+    if (target > 0 && !draft) return t("cyber.voice.needStoryFirst");
+    setStep(target);
+    return t("cyber.voice.nowOn", { step: t(`cyber.steps.${STEP_KEYS[target]}`) });
+  };
+
+  /**
+   * Runs a spoken command and returns what to say back (null = say nothing,
+   * e.g. when the action speaks for itself). On the first step, anything that
+   * is not a command is the user's story.
+   */
+  const executeVoiceInput = (heard: string): string | null => {
+    const text = heard.trim();
+    if (!text) return null;
+    const cmd = parseCyberCommand(text, { storyExpected: step === 0 || !draft });
+    if (!cmd) {
+      if (step === 0 || !draft) {
+        const combined = (description ? `${description.trimEnd()} ${text}` : text).slice(
+          0,
+          MAX_DESCRIPTION_CHARS
+        );
+        setDescription(combined);
+        void analyse(combined, { voice: true });
+        return null;
+      }
+      return t("cyber.voice.notUnderstood");
+    }
+    switch (cmd.type) {
+      case "next":
+        return goToStep(step + 1);
+      case "back":
+        return goToStep(step - 1);
+      case "goto":
+        return goToStep(cmd.step);
+      case "read":
+        return readStepText(step);
+      case "ask":
+        if (!draft) return t("cyber.voice.needStoryFirst");
+        setStep(1);
+        void runGuide(draft, description);
+        return null;
+      case "call":
+        window.location.href = `tel:${CYBER_HELPLINE}`;
+        return t("cyber.voice.callingHelpline");
+      case "stop":
+        stopVoice();
+        stopSpeaking();
+        return null;
+      case "help":
+        return t("cyber.voice.commandsHelp");
+    }
+  };
+
+  /** Tap-to-talk: listen once, run the command, say the reply. */
+  const listenForCommand = async () => {
+    if (commandListening) {
+      stopVoice();
+      return;
+    }
+    stopSpeaking();
+    setError(null);
+    guideCancelRef.current = false;
+    setCommandListening(true);
+    await pauseHandsFree?.();
+    let heard = "";
+    try {
+      heard = await captureOnce();
+    } finally {
+      guideCancelRef.current = true;
+      setCommandListening(false);
+      resumeHandsFree?.();
+    }
+    setLastCommandHeard(heard);
+    const reply = executeVoiceInput(heard);
+    if (reply) await say(reply);
+  };
+
+  // Hands-free: "Hey Kural, next" while this screen is open.
+  useEffect(() => {
+    if (!voiceHandlerRef) return;
+    voiceHandlerRef.current = {
+      onWake: () => null,
+      onTranscript: async (transcript) => {
+        setLastCommandHeard(transcript);
+        const reply = executeVoiceInput(transcript);
+        return reply ? { ok: true, reply, continueFollowUp: false } : { ok: false };
+      },
+      cancel: () => stopVoice(),
+    };
+    return () => {
+      voiceHandlerRef.current = null;
+    };
+  });
 
   // ---- derived ----
   const urgency = draft ? assessUrgency(draft) : null;
@@ -1549,7 +1689,32 @@ export default function CyberFraudPanel({
 
       {urgentBanner}
 
-      {stepper}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        {stepper}
+        <button
+          type="button"
+          onClick={() => void listenForCommand()}
+          disabled={loading || guide.active || (recording && !commandListening)}
+          aria-pressed={commandListening}
+          className={
+            commandListening
+              ? `${secondaryBtn} shrink-0 border-red-300 text-[#B91C1C]`
+              : `${secondaryBtn} shrink-0`
+          }
+        >
+          {commandListening ? (
+            <Square className="h-5 w-5" />
+          ) : (
+            <Mic className="h-5 w-5" />
+          )}
+          {commandListening ? t("cyber.voice.listening") : t("cyber.voice.commandButton")}
+        </button>
+      </div>
+      <p className="-mt-2 text-[13px] text-[#6B6860]" aria-live="polite">
+        {lastCommandHeard
+          ? t("cyber.voice.heard", { text: lastCommandHeard })
+          : t("cyber.voice.commandsHelp")}
+      </p>
 
       {error && (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-[14px] text-[#B91C1C]">

@@ -349,6 +349,13 @@ function KyrWorkspace() {
   const [activeTab, setActiveTab] = useState<AppTab>("voice");
   const activeTabRef = useRef<AppTab>("voice");
   const caseVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
+  const cyberVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
+  /** The screen that owns hands-free speech right now (case status or cyber help). */
+  const screenVoiceHandler = (): ScreenVoiceHandler | null => {
+    if (activeTabRef.current === "case") return caseVoiceHandlerRef.current;
+    if (activeTabRef.current === "cyber") return cyberVoiceHandlerRef.current;
+    return null;
+  };
   const [activeTopic, setActiveTopic] = useState<TopicId>("general");
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -1368,9 +1375,9 @@ function KyrWorkspace() {
         data.languageProbability
       ).language;
 
-      if (fromHandsFree && activeTabRef.current === "case") {
+      if (fromHandsFree && screenVoiceHandler()) {
         if (hasEmergencySignal(transcript)) {
-          caseVoiceHandlerRef.current?.cancel();
+          screenVoiceHandler()?.cancel();
           setActiveTab("voice");
           return await askQuestion(transcript, undefined, {
             fromHandsFree: true,
@@ -1378,7 +1385,7 @@ function KyrWorkspace() {
             sttDoneAt,
           });
         }
-        const handler = caseVoiceHandlerRef.current;
+        const handler = screenVoiceHandler();
         if (handler) {
           return await handler.onTranscript(transcript, replyLanguage);
         }
@@ -1468,21 +1475,21 @@ function KyrWorkspace() {
     picovoiceAccessKey: process.env.NEXT_PUBLIC_PICOVOICE_ACCESS_KEY,
     sendAudio: (wavBlob) => processSarvamAudio(wavBlob, true),
     sendTextQuestion: async (transcript) => {
-      if (activeTabRef.current === "case") {
+      if (screenVoiceHandler()) {
         const replyLanguage = resolveReplyLanguage(
           transcript,
           null,
           null
         ).language;
         if (hasEmergencySignal(transcript)) {
-          caseVoiceHandlerRef.current?.cancel();
+          screenVoiceHandler()?.cancel();
           setActiveTab("voice");
           return await askQuestion(transcript, undefined, {
             fromHandsFree: true,
             replyLanguage,
           });
         }
-        const handler = caseVoiceHandlerRef.current;
+        const handler = screenVoiceHandler();
         if (handler) {
           return await handler.onTranscript(transcript, replyLanguage);
         }
@@ -1510,16 +1517,14 @@ function KyrWorkspace() {
     speakReply: (reply, replyLanguage) => handleSpeak(reply, replyLanguage),
     onWakeDing: playWakeDing,
     onWakePrompt: async () => {
-      if (activeTabRef.current === "case") {
-        return caseVoiceHandlerRef.current?.onWake() ?? null;
-      }
-      return null;
+      return screenVoiceHandler()?.onWake() ?? null;
     },
   });
 
   useEffect(() => {
     activeTabRef.current = activeTab;
     caseVoiceHandlerRef.current?.cancel();
+    cyberVoiceHandlerRef.current?.cancel();
     stopSpeaking();
     void handsFree.cancelActiveTurnToWaiting();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4752,6 +4757,7 @@ function KyrWorkspace() {
                   onOpenCaseStatus={() => setActiveTab("case")}
                   voiceRepliesEnabled={settings.voiceReplies}
                   prefill={cyberPrefill}
+                  voiceHandlerRef={cyberVoiceHandlerRef}
                   pauseHandsFree={handsFree.pauseForManualMic}
                   resumeHandsFree={handsFree.resumeAfterManualMic}
                 />

@@ -907,3 +907,65 @@ export function detectCyberFraudIntent(text: string): boolean {
   if (LAW_QUESTION.test(t)) return false;
   return FRAUD_WORDS.test(t) && LOSS_CONTEXT.test(t);
 }
+
+// ---------------------------------------------------------------------------
+// Voice commands on the Cyber fraud help screen
+// ---------------------------------------------------------------------------
+
+export type CyberStepIndex = 0 | 1 | 2 | 3 | 4;
+
+export type CyberCommand =
+  | { type: "next" }
+  | { type: "back" }
+  | { type: "goto"; step: CyberStepIndex }
+  | { type: "read" }
+  | { type: "ask" }
+  | { type: "call" }
+  | { type: "stop" }
+  | { type: "help" };
+
+/** Commands are short; anything longer is treated as the user's story. */
+export const MAX_COMMAND_CHARS = 60;
+
+// Order matters: specific commands first ("आगे की कार्रवाई" is the Follow-up
+// step, not "next"; "call 1930" must not be read as "next").
+const COMMAND_PATTERNS: Array<[RegExp, CyberCommand]> = [
+  [/\b(?:stop|cancel|quiet|ruko|bas)\b|रुको|रुकिए|बंद करो|थांब|நிறுத்து|நிறுத்துங்கள்|থামো|থামুন|বন্ধ করো/i, { type: "stop" }],
+  [/1930|\bcall\b|कॉल|फ़ोन करो|फोन करो|फोन लाव|அழை|কল করো|ফোন করো/i, { type: "call" }],
+  [/\b(?:help|what can i say|commands?)\b|मदद|मदत|உதவி|সাহায্য/i, { type: "help" }],
+  [/\b(?:ask|questions?|sawal)\b|सवाल|प्रश्न|கேள்வி|প্রশ্ন/i, { type: "ask" }],
+  [/\b(?:read|repeat|again|padho|sunao)\b|पढ़|पढो|सुनाओ|वाच|படி|পড়|শোনাও/i, { type: "read" }],
+  [/\b(?:follow ?up|track|tracker|status)\b|कार्रवाई|स्थिति|पाठपुरावा|स्थिती|தொடர்|நிலை|খোঁজ|অবস্থা/i, { type: "goto", step: 4 }],
+  [/\b(?:report|portal|file|complaint)\b|पोर्टल|शिकायत|तक्रार|தளம்|புகார்|পোর্টাল|অভিযোগ/i, { type: "goto", step: 3 }],
+  [/\b(?:evidence|proof|saboot)\b|सबूत|पुरावे|पुरावा|ஆதார|প্রমাণ/i, { type: "goto", step: 2 }],
+  [/\b(?:details?|check)\b|विवरण|तपशील|விவர|তথ্য/i, { type: "goto", step: 1 }],
+  [/\b(?:back|previous|peeche|pichhe)\b|पीछे|पिछला|मागे|பின்|முந்தைய|পিছনে|আগের/i, { type: "back" }],
+  [/\b(?:next|continue|go ahead|aage|agla|agle)\b|आगे|अगला|अगले|पुढे|पुढील|அடுத்த|পরবর্তী|পরের|এগিয়ে/i, { type: "next" }],
+];
+
+/** Before a story exists, only this many words count as a command. */
+export const MAX_COMMAND_WORDS_BEFORE_STORY = 4;
+
+/**
+ * Parses a short spoken command; null when it is not a command (e.g. the
+ * story itself). With `storyExpected`, anything longer than a few words is the
+ * story, so "एक कॉल आया, 5000 कट गए" is not read as "call 1930".
+ */
+export function parseCyberCommand(
+  text: string,
+  opts: { storyExpected?: boolean } = {}
+): CyberCommand | null {
+  const t = text
+    .trim()
+    .replace(/[.!?,।]+$/g, "")
+    .replace(/^(?:hey|ok|okay)?\s*kural[,\s]*/i, "")
+    .trim();
+  if (!t || t.length > MAX_COMMAND_CHARS) return null;
+  if (opts.storyExpected && t.split(/\s+/).length > MAX_COMMAND_WORDS_BEFORE_STORY) {
+    return null;
+  }
+  for (const [re, cmd] of COMMAND_PATTERNS) {
+    if (re.test(t)) return cmd;
+  }
+  return null;
+}

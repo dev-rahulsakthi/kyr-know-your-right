@@ -210,6 +210,12 @@ export const cyberEn = {
     spokenReportSoon: "Please report this today by calling 1930 or on the cyber crime portal, and tell your bank in writing.",
     routingToast: "Opening Cyber fraud help",
     speakStatus: "Speak the status",
+    commandButton: "Voice command",
+    commandsHelp: "You can say: next, back, read, ask me questions, evidence, report, follow up, call 1930, or stop.",
+    nowOn: "Now on {step}. Say \"read\" to hear it.",
+    notUnderstood: "Sorry, I did not catch a command. Say \"help\" to hear what you can say.",
+    callingHelpline: "Opening your phone dialer for 1930.",
+    needStoryFirst: "First, tell me what happened.",
     questions: {
       incidentDate: "On what date did this happen, and at about what time?",
       amount: "How much money did you lose in total?",
