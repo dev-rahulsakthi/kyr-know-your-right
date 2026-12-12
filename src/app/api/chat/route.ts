@@ -1,3 +1,4 @@
+import { CUSTODY_GUIDE, hasCustodySignal } from "@/lib/custody";
 import {
   ECOURTS_TOOL_RULES,
   MAX_TOOL_CALLS,
@@ -12,6 +13,7 @@ import {
   loadLawsContextFallback,
   loadNalsaProcessContext,
   selectRelevantLawFiles,
+  loadAllParsedLawFiles,
 } from "@/lib/laws";
 import {
   extractCnrFromText,
@@ -158,7 +160,15 @@ export async function POST(req: NextRequest) {
 
     // Court and law questions get live eCourts lookups (images and PDFs don't).
     // The tools then replace the pre-fetched statute text and court search.
-    const toolGroups = hasLiveLlm && !attachment ? pickToolGroups(message) : [];
+    // Custody conversations keep their guide on follow-up turns too
+    // ("it's FIR 123, Anna Nagar station").
+    const custody =
+      hasCustodySignal(message) ||
+      history.slice(-4).some((turn) => turn.role === "user" && hasCustodySignal(turn.text));
+    const toolGroups =
+      hasLiveLlm && !attachment
+        ? [...new Set([...pickToolGroups(message), ...(custody ? (["fir", "case"] as const) : [])])]
+        : [];
     ecourts = toolGroups.length > 0 ? await openEcourtsTools(toolGroups) : null;
 
     let usedLawFallback = false;
@@ -329,6 +339,18 @@ export async function POST(req: NextRequest) {
         )}`;
       }
 
+      // The checked custody summary goes in whatever else was found.
+      if (custody && !lawContext.includes("arrest_custody_rights.txt")) {
+        const custodyFile = loadAllParsedLawFiles().find((f) =>
+          f.fileName.includes("arrest_custody")
+        );
+        if (custodyFile) {
+          lawContext = [lawContext, `=== ${custodyFile.fileName} ===\n${custodyFile.body}`]
+            .filter(Boolean)
+            .join("\n\n");
+        }
+      }
+
       contextBlock = [
         topic ? `Selected topic area: ${topic}` : "",
         lawContext,
@@ -360,9 +382,14 @@ export async function POST(req: NextRequest) {
     const baseSystem = body.caseExplain
       ? CASE_EXPLAIN_SYSTEM_PROMPT
       : SYSTEM_PROMPT;
-    const systemPrompt = emergency
-      ? `The user may be in danger. Start with the emergency numbers, keep it short and calm, then give general information.\n\n${baseSystem}`
-      : baseSystem;
+    const systemPrompt = [
+      emergency
+        ? `The user may be in danger. Start with the emergency numbers, keep it short and calm, then give general information.\n\n${baseSystem}`
+        : baseSystem,
+      custody ? CUSTODY_GUIDE : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
 
     let result: Awaited<ReturnType<typeof generateAnswer>>;
     try {

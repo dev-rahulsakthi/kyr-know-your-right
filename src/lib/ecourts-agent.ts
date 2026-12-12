@@ -106,7 +106,7 @@ export const MAX_TOOL_CALLS = 3;
 
 export const ECOURTS_TOOL_RULES = `You can look up live Indian court data with tools. Rules:
 - Use a tool when the user gives a CNR, asks about a hearing, order, cause list, court or FIR, or asks what a section says, whether it is bailable or cognizable, or its IPC/BNS equivalent. Do not use tools for general questions.
-- A CNR the user gives is their consent to look that case up. Search by a person's name only when the user says it is their own case; never look up someone else.
+- A CNR or FIR number the user gives is their consent to look that case up. Search by a person's name only for the user's own case, or a close family member's (parent, child, spouse, sibling) after the user says that relationship; never look up anyone else.
 - Never state a hearing date, order, party, status or what a section says unless a tool returned it. If a tool fails or finds nothing, say so plainly.
 - A section with several sub-sections can be bailable in one and non-bailable in another: give the classification of the sub-section that fits, or say it depends and name the sub-sections.
 - An old section (IPC, CrPC, Evidence Act) asked about today: first map_provision with the old act and section to get the new BNS/BNSS/BSA section, then lookup_offence on that if bail or punishment is asked.

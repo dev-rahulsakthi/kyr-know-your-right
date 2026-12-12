@@ -1,0 +1,20 @@
+Title: Arrest and Police Custody: Rights of the Arrested Person and Family (BNSS 2023, Constitution Art. 22, 226)
+Source-URL: https://indiacode.ecourtsindia.com/bnss/section/48/
+Last-Verified: 2026-12-12
+Review-Status: draft_unreviewed
+Tags: arrest, custody, detained, detention, lock-up, lockup, habeas corpus, remand, police took, picked up
+
+ARREST AND POLICE CUSTODY - PLAIN LANGUAGE SUMMARY (BNSS sections unless marked)
+
+1. Family must be told where he is (Sec 48): police must at once tell a relative or friend named by the arrested person about the arrest and the place he is held, and record who was told. The Magistrate checks this.
+2. List of arrested people (Sec 37): every district has a police control room, and every station a designated officer who keeps and displays names of arrested persons and the offence. Ask them if you do not know where he is.
+3. Memo of arrest (Sec 36): officer must wear a name badge; memo signed by a family member or local witness and by the arrested person.
+4. Grounds and bail (Sec 47): he must be told the offence at once; for a bailable offence, told he has a right to bail.
+5. Court within 24 hours (Constitution Art 22(2)): must be produced before the nearest Magistrate within 24 hours (travel excluded); no custody beyond that without the Magistrate's order. Police custody then up to 15 days in total (Sec 187).
+6. Lawyer (Art 22(1), Sec 38): right to a lawyer of his choice; may meet the lawyer during questioning. A person in custody gets a FREE lawyer: NALSA 15100 or the DLSA at the district court.
+7. Medical check (Sec 53): a government doctor must examine him soon after arrest and record injuries; a woman by a woman doctor.
+8. Bail: bailable offence - must be released on bail (Sec 478); if too poor for a surety, on his own bond. Non-bailable - Magistrate may grant bail (Sec 480), more easily for a woman, child, sick or infirm person. Fear of arrest - anticipatory bail from Sessions Court or High Court (Sec 482).
+9. Police hide him or hold him past 24 hours: a free DLSA lawyer can file habeas corpus in the High Court (Art 226); also complain in writing to the SP or District Magistrate.
+
+Family steps: ask at the station for the FIR number, offence and memo of arrest; call 15100 for a free lawyer; find the court he goes to; do not sign blank papers or pay anyone to "settle".
+Preventive detention laws follow other rules (Art 22(3)). Emergency 112.
