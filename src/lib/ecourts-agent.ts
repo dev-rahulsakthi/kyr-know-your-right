@@ -98,6 +98,56 @@ const TOOLS: Record<string, ToolSpec> = {
 
 export const ALLOWED_ECOURTS_TOOLS = Object.keys(TOOLS);
 
+/**
+ * Statute text and the court directory change rarely, so their answers are
+ * kept for a day: a repeat question costs no credits and no wait. Case data
+ * (hearings, orders, cause lists) is never cached.
+ */
+const CACHEABLE_TOOLS = new Set([
+  "lookup_offence", "lookup_provision", "lookup_provisions", "map_provision",
+  "search_statute", "resolve_act", "get_cpc_rule",
+  "get_states", "get_districts", "get_complexes", "get_courts", "get_fir_locations",
+  "lookup_enum", "fetch_live_enums", "get_search_capabilities", "find_filter_values",
+]);
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const CACHE_MAX_ENTRIES = 500;
+const resultCache = new Map<string, { text: string; at: number }>();
+
+function readCache(key: string): string | undefined {
+  const hit = resultCache.get(key);
+  if (!hit) return undefined;
+  if (Date.now() - hit.at > CACHE_TTL_MS) {
+    resultCache.delete(key);
+    return undefined;
+  }
+  return hit.text;
+}
+
+function writeCache(key: string, text: string): void {
+  if (resultCache.size >= CACHE_MAX_ENTRIES) {
+    // Maps keep insertion order: drop the oldest entry.
+    const oldest = resultCache.keys().next().value;
+    if (oldest !== undefined) resultCache.delete(oldest);
+  }
+  resultCache.set(key, { text, at: Date.now() });
+}
+
+/** Same arguments in any order give the same cache key; text is case-folded. */
+export function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value as Record<string, unknown>)
+      .sort()
+      .map((k) => `${k}:${stableJson((value as Record<string, unknown>)[k])}`)
+      .join(",")}}`;
+  }
+  return typeof value === "string" ? JSON.stringify(value.trim().toLowerCase()) : JSON.stringify(value);
+}
+
+export function clearEcourtsCache(): void {
+  resultCache.clear();
+}
+
 /** Lookup results are cut to this many characters before the model reads them. */
 const MAX_RESULT_CHARS = 2_500;
 
@@ -196,12 +246,17 @@ export async function openEcourtsTools(
           if (typeof input.maxWaitSeconds === "number") {
             input.maxWaitSeconds = Math.min(input.maxWaitSeconds, MAX_WAIT_SECONDS);
           }
+          const cacheKey = CACHEABLE_TOOLS.has(name) ? `${name}:${stableJson(input)}` : null;
+          const cached = cacheKey ? readCache(cacheKey) : undefined;
+          if (cached !== undefined) return cached;
           const res = await opened.callTool({
             name,
             arguments: input,
             options: { timeout: TOOL_CALL_TIMEOUT_MS },
           });
-          return resultText(res);
+          const text = resultText(res);
+          if (cacheKey && !(res as { isError?: boolean })?.isError) writeCache(cacheKey, text);
+          return text;
         },
       });
     }

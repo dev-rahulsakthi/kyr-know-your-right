@@ -85,6 +85,8 @@ export interface TranslationCatalog {
     save: string;
     shareWhatsApp: string;
     thinking: string;
+    /** Spoken while a voice question waits on a slow answer. */
+    waitingCue: string;
     retry: string;
     resume: string;
     attachFile: string;

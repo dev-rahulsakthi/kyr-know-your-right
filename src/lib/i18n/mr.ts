@@ -132,6 +132,7 @@ export const mrCatalog: TranslationCatalog = {
     save: "जतन करा",
     shareWhatsApp: "WhatsApp वर शेअर करा",
     thinking: "विचार करत आहे",
+    waitingCue: "एक क्षण थांबा, माहिती शोधत आहोत.",
     retry: "पुन्हा प्रयत्न करा",
     resume: "पुन्हा सुरू करा",
     attachFile: "कागदपत्र किंवा फोटो जोडा",

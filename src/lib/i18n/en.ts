@@ -132,6 +132,7 @@ export const enCatalog: TranslationCatalog = {
     save: "Save",
     shareWhatsApp: "Share on WhatsApp",
     thinking: "Thinking",
+    waitingCue: "One moment, I'm looking that up.",
     retry: "Retry",
     resume: "Resume",
     attachFile: "Attach document or photo",

@@ -132,6 +132,7 @@ export const taCatalog: TranslationCatalog = {
     save: "சேமி",
     shareWhatsApp: "WhatsApp இல் பகிர்",
     thinking: "சிந்திக்கிறது",
+    waitingCue: "ஒரு நிமிடம், தகவலைப் பார்க்கிறேன்.",
     retry: "மீண்டும் முயற்சி செய்",
     resume: "மீண்டும் தொடங்கு",
     attachFile: "ஆவணம் அல்லது படம் இணை",

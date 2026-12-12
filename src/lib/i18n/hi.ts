@@ -132,6 +132,7 @@ export const hiCatalog: TranslationCatalog = {
     save: "सहेजें",
     shareWhatsApp: "WhatsApp पर साझा करें",
     thinking: "सोच रहा हूँ",
+    waitingCue: "एक पल रुकिए, जानकारी देखी जा रही है।",
     retry: "फिर से कोशिश करें",
     resume: "फिर शुरू करें",
     attachFile: "दस्तावेज़ या फ़ोटो जोड़ें",

@@ -132,6 +132,7 @@ export const bnCatalog: TranslationCatalog = {
     save: "সংরক্ষণ",
     shareWhatsApp: "WhatsApp-এ শেয়ার করুন",
     thinking: "ভাবছি",
+    waitingCue: "এক মুহূর্ত, তথ্য দেখছি।",
     retry: "আবার চেষ্টা করুন",
     resume: "আবার শুরু করুন",
     attachFile: "নথি বা ছবি সংযুক্ত করুন",

@@ -57,3 +57,9 @@ test("ecourts agent: results drop the server's raw JSON copy and are capped", as
   assert.match(resultText({ content: [{ type: "text", text: "x".repeat(9000) }] }), /\[truncated\]$/);
   assert.match(resultText({ content: [{ type: "text", text: "no such CNR" }], isError: true }), /^Lookup failed/);
 });
+
+test("ecourts agent: cache keys ignore argument order and letter case", async () => {
+  const { stableJson } = await import("../src/lib/ecourts-agent");
+  assert.equal(stableJson({ act: "BNS", section: "318" }), stableJson({ section: "318 ", act: "bns" }));
+  assert.notEqual(stableJson({ act: "BNS", section: "318" }), stableJson({ act: "BNS", section: "319" }));
+});

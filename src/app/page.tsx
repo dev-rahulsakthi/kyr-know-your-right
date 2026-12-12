@@ -76,6 +76,7 @@ import {
   playSampleVoice,
   speakText,
   startBrowserSpeechRecognition,
+  startWaitingCue,
   stopSpeaking,
   unlockAudioPlayback,
 } from "@/lib/speech-client";
@@ -1172,6 +1173,12 @@ function KyrWorkspace() {
     );
     setVoiceState("thinking");
 
+    // A spoken question that takes a while hears "one moment, looking that up".
+    const spokenTurn = Boolean(options?.fromHandsFree || options?.sttDoneAt !== undefined);
+    const cancelWaitingCue = spokenTurn
+      ? startWaitingCue(turnLanguage, translate(turnLanguage, "chat.waitingCue"))
+      : () => {};
+
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -1188,7 +1195,7 @@ function KyrWorkspace() {
           hiddenCaseContext: effectiveHiddenCtx,
           attachment: pendingAttachment,
         }),
-      });
+      }).finally(cancelWaitingCue);
 
       const data = (await res.json()) as {
         reply?: string;
