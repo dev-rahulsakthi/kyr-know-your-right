@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  addDaysIso,
+  assessUrgency,
+  buildBankLetter,
+  buildFollowUpIcs,
+  buildPortalFields,
+  emptyDraft,
+  evidenceChecklist,
+  extractAmounts,
+  extractHeuristicDraft,
+  findMissingFields,
+  guessFraudType,
+  isValidReference,
+  mergeDrafts,
+  nextFollowUpDate,
+  normalizeAiDraft,
+  parseJsonObject,
+  redactIdentifiers,
+  validateSavedCase,
+} from "../src/lib/cyber-fraud";
+
+const STORY =
+  "Yesterday a man called me on WhatsApp from 98765 43210 saying he was from SBI. " +
+  "He sent a link www.sbi-kyc-update.in and I paid Rs 25,000 to fraudster99@okaxis. " +
+  "UTR 412345678901. Later another ₹1.5 lakh was debited.";
+
+test("heuristic extraction finds identifiers without inventing anything", () => {
+  const d = extractHeuristicDraft(STORY);
+  assert.deepEqual(d.suspect.phones, ["9876543210"]);
+  assert.deepEqual(d.suspect.upiIds, ["fraudster99@okaxis"]);
+  assert.deepEqual(d.suspect.urls, ["www.sbi-kyc-update.in"]);
+  assert.equal(d.transactions[0]?.reference, "412345678901");
+  assert.equal(d.totalAmount, 150000);
+  assert.equal(d.moneyLost, true);
+  assert.equal(d.platform, "WhatsApp");
+  assert.equal(d.incidentDate, "", "relative dates are left for the AI or the user");
+  assert.equal(d.narrativeEnglish, "");
+});
+
+test("amount parsing handles rupee symbols, Rs, lakh and commas", () => {
+  assert.deepEqual(extractAmounts("lost ₹2,500 and Rs. 10000 and 3 lakh rupees"), [
+    2500, 10000, 300000,
+  ]);
+});
+
+test("fraud type guessing", () => {
+  assert.equal(guessFraudType("they said digital arrest by CBI"), "impersonation");
+  assert.equal(guessFraudType("part-time job liking YouTube videos task"), "job_task");
+  assert.equal(guessFraudType("paid through PhonePe QR code"), "upi");
+  assert.equal(guessFraudType("someone is threatening to leak morphed photos"), "sextortion");
+});
+
+test("emails are not mistaken for UPI ids", () => {
+  const d = extractHeuristicDraft("mail from support@bank-help.com, pay to abc@ybl");
+  assert.deepEqual(d.suspect.emails, ["support@bank-help.com"]);
+  assert.deepEqual(d.suspect.upiIds, ["abc@ybl"]);
+});
+
+test("AI JSON parsing tolerates fences and think blocks", () => {
+  const raw = '<think>hmm</think>```json\n{"fraudType":"upi","moneyLost":true}\n```';
+  assert.deepEqual(parseJsonObject(raw), { fraudType: "upi", moneyLost: true });
+  assert.equal(parseJsonObject("no json here"), null);
+});
+
+test("merge drops AI identifiers that are not in the user's own words", () => {
+  const ai = normalizeAiDraft({
+    fraudType: "upi",
+    moneyLost: true,
+    incidentDate: "2026-12-11",
+    totalAmount: 175000,
+    transactions: [
+      { reference: "412345678901", amount: 25000 },
+      { reference: "999999999999", amount: 150000 },
+    ],
+    suspect: { phones: ["9876543210", "9123456780"], upiIds: ["fraudster99@okaxis"] },
+    narrativeEnglish: "I was cheated.",
+  });
+  const merged = mergeDrafts(ai, extractHeuristicDraft(STORY), STORY);
+  assert.deepEqual(merged.suspect.phones, ["9876543210"]);
+  assert.deepEqual(
+    merged.transactions.map((t) => t.reference),
+    ["412345678901", ""],
+    "hallucinated UTR is blanked, its amount kept for the user to check"
+  );
+  assert.equal(merged.totalAmount, 175000);
+  assert.equal(merged.incidentDate, "2026-12-11");
+});
+
+test("normalizeAiDraft rejects bad types and formats", () => {
+  const d = normalizeAiDraft({
+    fraudType: "made_up",
+    incidentDate: "11/12/2026",
+    incidentTime: "4pm",
+    totalAmount: "₹ 5,000",
+  });
+  assert.equal(d.fraudType, "other");
+  assert.equal(d.incidentDate, "");
+  assert.equal(d.incidentTime, "");
+  assert.equal(d.totalAmount, 5000);
+});
+
+test("urgency: recent money loss means call 1930 now", () => {
+  const now = new Date("2026-12-12T10:00:00");
+  const d = { ...emptyDraft(), moneyLost: true, incidentDate: "2026-12-11" };
+  assert.equal(assessUrgency(d, now), "call_now");
+  assert.equal(assessUrgency({ ...d, incidentDate: "" }, now), "call_now");
+  assert.equal(assessUrgency({ ...d, incidentDate: "2026-12-01" }, now), "report_soon");
+  assert.equal(assessUrgency({ ...d, moneyLost: false }, now), "standard");
+});
+
+test("missing fields and evidence checklist", () => {
+  const d = { ...emptyDraft(), moneyLost: true, fraudType: "investment" as const };
+  const missing = findMissingFields(d);
+  for (const m of ["incidentDate", "amount", "transactionRef", "suspectContact", "narrativeShort"]) {
+    assert.ok(missing.includes(m as never), m);
+  }
+  const items = evidenceChecklist("investment", true);
+  assert.ok(items.includes("paymentScreenshots"));
+  assert.ok(items.includes("websiteScreenshot"));
+  assert.equal(items[items.length - 1], "idProof");
+  assert.ok(!evidenceChecklist("account_hacked", false).includes("bankStatement"));
+});
+
+test("portal fields and bank letter use only known values", () => {
+  const d = extractHeuristicDraft(STORY);
+  const fields = buildPortalFields(d);
+  const byId = Object.fromEntries(fields.map((f) => [f.id, f.value]));
+  assert.equal(byId.category, "Online Financial Fraud");
+  assert.equal(byId.suspectUpi, "fraudster99@okaxis");
+  assert.ok("description" in byId, "description is always listed, even if empty");
+  assert.ok(!("suspectEmails" in byId), "empty optional fields are hidden");
+
+  const letter = buildBankLetter(d, "31512250012345");
+  assert.match(letter, /412345678901/);
+  assert.match(letter, /31512250012345/);
+  assert.match(letter, /\[your account number\]/);
+});
+
+test("follow-up dates and calendar file", () => {
+  assert.equal(addDaysIso("2026-12-28", 7), "2027-01-04");
+  const entry = { id: "a1", channel: "portal" as const, reference: "ACK123", filedOn: "2026-12-01", note: "" };
+  assert.equal(nextFollowUpDate(entry, "2026-12-05"), "2026-12-08");
+  assert.equal(nextFollowUpDate(entry, "2026-12-09"), "2026-12-15");
+  assert.equal(nextFollowUpDate(entry, "2027-02-01"), null);
+  const ics = buildFollowUpIcs(entry, { summary: "Check, now", description: "Line" })!;
+  assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 3);
+  assert.match(ics, /SUMMARY:Check\\, now/);
+  assert.match(ics, /DTSTART;VALUE=DATE:20261231/);
+});
+
+test("reference validation and redaction before AI", () => {
+  assert.ok(isValidReference("31512250012345"));
+  assert.ok(isValidReference("FIR-12/2026"));
+  assert.ok(!isValidReference("ab"));
+  assert.ok(!isValidReference("<script>"));
+  const red = redactIdentifiers("Ack 31512250012345 assigned, call 9876543210 or x@ybl");
+  assert.ok(!/\d{8,}/.test(red));
+  assert.ok(!red.includes("x@ybl"));
+});
+
+test("saved case validation drops malformed data", () => {
+  assert.equal(validateSavedCase({ version: 2 }), null);
+  const saved = validateSavedCase({
+    version: 1,
+    description: "x",
+    draft: { fraudType: "upi", moneyLost: true },
+    evidenceDone: ["bankSms", 5],
+    tracker: [
+      { id: "1", channel: "police", reference: "FIR-1", filedOn: "2026-12-01" },
+      { id: "2", channel: "bad", reference: "", filedOn: "2026-12-01" },
+    ],
+  })!;
+  assert.equal(saved.draft?.moneyLost, true);
+  assert.deepEqual(saved.evidenceDone, ["bankSms"]);
+  assert.equal(saved.tracker.length, 1);
+  assert.equal(saved.tracker[0].channel, "police");
+});

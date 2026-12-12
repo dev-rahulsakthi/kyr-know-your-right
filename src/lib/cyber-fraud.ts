@@ -1,0 +1,777 @@
+/**
+ * Cyber fraud help: intake → urgent triage → evidence checklist → portal-ready
+ * answers → follow-up tracker.
+ *
+ * KYR never files a complaint. The victim files it themselves on
+ * cybercrime.gov.in (or by calling 1930) because the portal needs their own
+ * mobile number, OTP and login. Everything here helps them prepare and follow up.
+ *
+ * Pure functions only (shared by the API route, the panel and the tests).
+ */
+
+export const CYBER_PORTAL_URL = "https://cybercrime.gov.in";
+export const CYBER_HELPLINE = "1930";
+export const CYBER_STORAGE_KEY = "kyr.cyberCase.v1";
+export const MAX_DESCRIPTION_CHARS = 4000;
+export const MAX_STATUS_CHARS = 1000;
+/** The portal asks for a detailed description; short ones are often sent back. */
+export const RECOMMENDED_NARRATIVE_CHARS = 200;
+/** Money reported this soon can sometimes still be frozen in the receiving account. */
+export const URGENT_WINDOW_HOURS = 72;
+
+export const FRAUD_TYPES = [
+  "upi",
+  "card_banking",
+  "investment",
+  "job_task",
+  "loan_app",
+  "shopping",
+  "impersonation",
+  "sextortion",
+  "account_hacked",
+  "other",
+] as const;
+export type FraudType = (typeof FRAUD_TYPES)[number];
+
+const FINANCIAL_TYPES = new Set<FraudType>([
+  "upi",
+  "card_banking",
+  "investment",
+  "job_task",
+  "loan_app",
+  "shopping",
+  "impersonation",
+]);
+
+export interface FraudTransaction {
+  /** UTR / transaction / reference id */
+  reference: string;
+  amount: number | null;
+  date: string;
+  /** Bank, wallet or app the money left from */
+  fromBank: string;
+  /** Where the money went: UPI id, account number, wallet */
+  toAccount: string;
+}
+
+export interface SuspectDetails {
+  phones: string[];
+  upiIds: string[];
+  urls: string[];
+  emails: string[];
+  bankAccounts: string[];
+  socialHandles: string[];
+}
+
+export interface CyberCaseDraft {
+  fraudType: FraudType;
+  /** True when the victim lost money (or money was taken from an account). */
+  moneyLost: boolean;
+  /** YYYY-MM-DD, or "" when unknown */
+  incidentDate: string;
+  /** HH:MM, or "" */
+  incidentTime: string;
+  totalAmount: number | null;
+  /** Where it happened: WhatsApp, Telegram, phone call, website… */
+  platform: string;
+  transactions: FraudTransaction[];
+  suspect: SuspectDetails;
+  /** First-person account in English, for the portal's description box. */
+  narrativeEnglish: string;
+  /** Short plain-language summary in the user's language, for display. */
+  summaryLocal: string;
+}
+
+export type MissingField =
+  | "incidentDate"
+  | "amount"
+  | "transactionRef"
+  | "fromBank"
+  | "suspectContact"
+  | "platform"
+  | "narrativeShort";
+
+export function emptySuspect(): SuspectDetails {
+  return {
+    phones: [],
+    upiIds: [],
+    urls: [],
+    emails: [],
+    bankAccounts: [],
+    socialHandles: [],
+  };
+}
+
+export function emptyDraft(): CyberCaseDraft {
+  return {
+    fraudType: "other",
+    moneyLost: false,
+    incidentDate: "",
+    incidentTime: "",
+    totalAmount: null,
+    platform: "",
+    transactions: [],
+    suspect: emptySuspect(),
+    narrativeEnglish: "",
+    summaryLocal: "",
+  };
+}
+
+export function isFinancialType(t: FraudType): boolean {
+  return FINANCIAL_TYPES.has(t);
+}
+
+// ---------------------------------------------------------------------------
+// Heuristic extraction (works with no AI; also used to back-fill AI output)
+// ---------------------------------------------------------------------------
+
+// handle@bank, not followed by more domain characters (so emails don't match)
+const UPI_RE = /\b[a-z0-9][a-z0-9._-]{0,63}@[a-z]{2,20}(?![\w-]|\.[a-z])/gi;
+const EMAIL_RE = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi;
+const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"')]+/gi;
+const PHONE_RE = /(?:\+91[\s-]?|\b0)?\b[6-9]\d{4}[\s-]?\d{5}\b/g;
+// 12-digit UPI UTRs, or "UTR/ref/transaction id: XXXX" style references
+const UTR_LABELLED_RE =
+  /\b(?:utr|ref(?:erence)?|txn|transaction)\s*(?:id|no\.?|number)?\s*[:#-]?\s*([a-z0-9]{8,22})\b/gi;
+const UTR_BARE_RE = /\b\d{12}\b/g;
+const AMOUNT_RE =
+  /(?:₹|rs\.?|inr|rupees?)\s*([\d,]+(?:\.\d{1,2})?)\s*(lakh|lac|thousand|k|crore)?|([\d,]+(?:\.\d{1,2})?)\s*(lakh|lac|thousand|crore)?\s*(?:₹|rs\b|rupees?|inr\b)/gi;
+const ACCOUNT_RE = /\b(?:a\/c|account)\s*(?:no\.?|number)?\s*[:#-]?\s*(\d{9,18})\b/gi;
+const HANDLE_RE = /(?:^|\s)@([a-z0-9_.]{3,30})\b/gi;
+
+function uniq(values: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const v of values) {
+    const key = v.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(v.trim());
+  }
+  return out;
+}
+
+function normalizePhone(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  const last10 = digits.slice(-10);
+  return last10.length === 10 ? last10 : "";
+}
+
+function parseAmount(num: string, unit?: string): number | null {
+  const n = Number(num.replace(/,/g, ""));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const u = (unit || "").toLowerCase();
+  if (u === "lakh" || u === "lac") return Math.round(n * 100_000);
+  if (u === "crore") return Math.round(n * 10_000_000);
+  if (u === "thousand" || u === "k") return Math.round(n * 1000);
+  return Math.round(n * 100) / 100;
+}
+
+export function extractAmounts(text: string): number[] {
+  const out: number[] = [];
+  for (const m of text.matchAll(AMOUNT_RE)) {
+    const amount = m[1] ? parseAmount(m[1], m[2]) : parseAmount(m[3], m[4]);
+    if (amount !== null) out.push(amount);
+  }
+  return out;
+}
+
+const KNOWN_PLATFORMS: Array<[RegExp, string]> = [
+  [/whats\s?app/i, "WhatsApp"],
+  [/telegram/i, "Telegram"],
+  [/instagram/i, "Instagram"],
+  [/facebook/i, "Facebook"],
+  [/linked\s?in/i, "LinkedIn"],
+  [/olx/i, "OLX"],
+  [/\b(?:phone|voice|video)\s?call\b|\bcalled me\b/i, "Phone call"],
+  [/\bsms\b|text message/i, "SMS"],
+  [/\bemail\b/i, "Email"],
+];
+
+const TYPE_KEYWORDS: Array<[RegExp, FraudType]> = [
+  [/sextort|nude|intimate (?:photo|video)|morphed|blackmail/i, "sextortion"],
+  [/digital arrest|cbi|customs|police officer|courier.*(?:drugs|parcel)|fedex|impersonat|pretend(?:ed|ing) to be/i, "impersonation"],
+  [/invest|trading|stock|crypto|share market|ipo|returns/i, "investment"],
+  [/task|like (?:videos|youtube)|part[- ]time job|work from home|job offer|rating task/i, "job_task"],
+  [/loan app|instant loan|loan.*harass/i, "loan_app"],
+  [/hack|password changed|account (?:taken|compromised)|otp.*(?:shared|asked)|sim swap/i, "account_hacked"],
+  [/olx|bought|order(?:ed)?|delivery|seller|shopping|product/i, "shopping"],
+  [/credit card|debit card|net ?banking|card (?:details|number)|cvv/i, "card_banking"],
+  [/upi|gpay|google pay|phonepe|paytm|bhim|qr code|collect request/i, "upi"],
+];
+
+export function guessFraudType(text: string): FraudType {
+  for (const [re, type] of TYPE_KEYWORDS) {
+    if (re.test(text)) return type;
+  }
+  return "other";
+}
+
+/**
+ * Best-effort, regex-only extraction. Never invents values: anything it cannot
+ * find is left empty for the user to fill.
+ */
+export function extractHeuristicDraft(text: string): CyberCaseDraft {
+  const draft = emptyDraft();
+  const src = text.slice(0, MAX_DESCRIPTION_CHARS);
+
+  const emails = uniq([...src.matchAll(EMAIL_RE)].map((m) => m[0]));
+  const emailSet = new Set(emails.map((e) => e.toLowerCase()));
+  const upiIds = uniq(
+    [...src.matchAll(UPI_RE)]
+      .map((m) => m[0])
+      .filter((v) => !emailSet.has(v.toLowerCase()) && !/\.[a-z]{2,}$/i.test(v))
+  );
+  const urls = uniq([...src.matchAll(URL_RE)].map((m) => m[0].replace(/[.,;]+$/, "")));
+  const phones = uniq(
+    [...src.matchAll(PHONE_RE)].map((m) => normalizePhone(m[0])).filter(Boolean)
+  );
+  const bankAccounts = uniq([...src.matchAll(ACCOUNT_RE)].map((m) => m[1]));
+  const socialHandles = uniq(
+    [...src.matchAll(HANDLE_RE)]
+      .map((m) => `@${m[1]}`)
+      .filter((h) => !upiIds.some((u) => u.toLowerCase().includes(h.slice(1).toLowerCase())))
+  );
+
+  const labelled = [...src.matchAll(UTR_LABELLED_RE)].map((m) => m[1]);
+  const bare = [...src.matchAll(UTR_BARE_RE)].map((m) => m[0]);
+  const refs = uniq([...labelled, ...bare]).filter(
+    (r) => /\d/.test(r) && !phones.includes(r) && !bankAccounts.includes(r)
+  );
+
+  const amounts = extractAmounts(src);
+
+  draft.fraudType = guessFraudType(src);
+  draft.suspect = { phones, upiIds, urls, emails, bankAccounts, socialHandles };
+  draft.transactions = refs.slice(0, 10).map((reference) => ({
+    reference,
+    amount: null,
+    date: "",
+    fromBank: "",
+    toAccount: "",
+  }));
+  draft.totalAmount = amounts.length > 0 ? Math.max(...amounts) : null;
+  draft.moneyLost =
+    draft.totalAmount !== null ||
+    /lost|deducted|debited|transferred|paid|sent money|cheated of/i.test(src);
+  if (draft.moneyLost && draft.fraudType === "other") draft.fraudType = "upi";
+  draft.platform = KNOWN_PLATFORMS.find(([re]) => re.test(src))?.[1] ?? "";
+  draft.narrativeEnglish = "";
+  return draft;
+}
+
+// ---------------------------------------------------------------------------
+// AI output normalisation
+// ---------------------------------------------------------------------------
+
+function asString(v: unknown, max = 200): string {
+  return typeof v === "string" ? v.trim().slice(0, max) : "";
+}
+
+function asStringArray(v: unknown, maxItems = 10): string[] {
+  if (!Array.isArray(v)) return [];
+  return uniq(v.map((x) => asString(x, 200)).filter(Boolean)).slice(0, maxItems);
+}
+
+function asAmount(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
+  if (typeof v === "string") {
+    const n = Number(v.replace(/[^\d.]/g, ""));
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return null;
+}
+
+function asDate(v: unknown): string {
+  const s = asString(v, 20);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
+}
+
+function asTime(v: unknown): string {
+  const s = asString(v, 10);
+  return /^\d{2}:\d{2}$/.test(s) ? s : "";
+}
+
+/** Pulls the first JSON object out of a model reply (handles ``` fences and <think> blocks). */
+export function parseJsonObject(text: string): Record<string, unknown> | null {
+  const cleaned = text
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/```(?:json)?/gi, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(cleaned.slice(start, end + 1));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeAiDraft(raw: Record<string, unknown>): CyberCaseDraft {
+  const draft = emptyDraft();
+  const type = asString(raw.fraudType, 40) as FraudType;
+  draft.fraudType = (FRAUD_TYPES as readonly string[]).includes(type) ? type : "other";
+  draft.moneyLost = raw.moneyLost === true;
+  draft.incidentDate = asDate(raw.incidentDate);
+  draft.incidentTime = asTime(raw.incidentTime);
+  draft.totalAmount = asAmount(raw.totalAmount);
+  draft.platform = asString(raw.platform, 80);
+  draft.narrativeEnglish = asString(raw.narrativeEnglish, 3000);
+  draft.summaryLocal = asString(raw.summaryLocal, 1200);
+
+  const txs = Array.isArray(raw.transactions) ? raw.transactions : [];
+  draft.transactions = txs
+    .filter((t): t is Record<string, unknown> => Boolean(t) && typeof t === "object")
+    .slice(0, 10)
+    .map((t) => ({
+      reference: asString(t.reference, 40),
+      amount: asAmount(t.amount),
+      date: asDate(t.date),
+      fromBank: asString(t.fromBank, 80),
+      toAccount: asString(t.toAccount, 80),
+    }))
+    .filter((t) => t.reference || t.amount !== null || t.toAccount);
+
+  const s = (raw.suspect && typeof raw.suspect === "object" ? raw.suspect : {}) as Record<
+    string,
+    unknown
+  >;
+  draft.suspect = {
+    phones: asStringArray(s.phones),
+    upiIds: asStringArray(s.upiIds),
+    urls: asStringArray(s.urls),
+    emails: asStringArray(s.emails),
+    bankAccounts: asStringArray(s.bankAccounts),
+    socialHandles: asStringArray(s.socialHandles),
+  };
+  return draft;
+}
+
+/**
+ * Keeps AI values, but only identifiers that literally appear in what the user
+ * said (no hallucinated phone numbers / UTRs), and back-fills anything the
+ * regex pass found that the model missed.
+ */
+export function mergeDrafts(
+  ai: CyberCaseDraft,
+  heuristic: CyberCaseDraft,
+  sourceText: string
+): CyberCaseDraft {
+  const haystack = sourceText.toLowerCase().replace(/[\s-]/g, "");
+  const appearsInSource = (v: string) => {
+    const needle = v.toLowerCase().replace(/[\s-]/g, "");
+    return needle.length > 0 && haystack.includes(needle.replace(/^\+91/, ""));
+  };
+  const keepReal = (aiVals: string[], heurVals: string[]) =>
+    uniq([...aiVals.filter(appearsInSource), ...heurVals]);
+
+  const merged: CyberCaseDraft = {
+    ...ai,
+    suspect: {
+      phones: keepReal(ai.suspect.phones.map((p) => normalizePhone(p) || p), heuristic.suspect.phones),
+      upiIds: keepReal(ai.suspect.upiIds, heuristic.suspect.upiIds),
+      urls: keepReal(ai.suspect.urls, heuristic.suspect.urls),
+      emails: keepReal(ai.suspect.emails, heuristic.suspect.emails),
+      bankAccounts: keepReal(ai.suspect.bankAccounts, heuristic.suspect.bankAccounts),
+      socialHandles: keepReal(ai.suspect.socialHandles, heuristic.suspect.socialHandles),
+    },
+  };
+
+  const aiTx = ai.transactions.map((t) => ({
+    ...t,
+    reference: t.reference && appearsInSource(t.reference) ? t.reference : "",
+  }));
+  const known = new Set(aiTx.map((t) => t.reference.toLowerCase()).filter(Boolean));
+  merged.transactions = [
+    ...aiTx.filter((t) => t.reference || t.amount !== null || t.toAccount),
+    ...heuristic.transactions.filter((t) => !known.has(t.reference.toLowerCase())),
+  ].slice(0, 10);
+
+  if (merged.totalAmount === null) merged.totalAmount = heuristic.totalAmount;
+  if (!merged.platform) merged.platform = heuristic.platform;
+  if (merged.fraudType === "other") merged.fraudType = heuristic.fraudType;
+  merged.moneyLost = ai.moneyLost || heuristic.moneyLost;
+  return merged;
+}
+
+// ---------------------------------------------------------------------------
+// Triage, gaps, checklist
+// ---------------------------------------------------------------------------
+
+export type UrgencyLevel = "call_now" | "report_soon" | "standard";
+
+export function hoursSinceIncident(draft: CyberCaseDraft, now: Date = new Date()): number | null {
+  if (!draft.incidentDate) return null;
+  const iso = `${draft.incidentDate}T${draft.incidentTime || "00:00"}:00`;
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return null;
+  return Math.max(0, (now.getTime() - t) / 3_600_000);
+}
+
+/**
+ * Money lost recently (or date unknown) → call 1930 now: the sooner it is
+ * reported, the better the chance the receiving account can be frozen.
+ */
+export function assessUrgency(draft: CyberCaseDraft, now: Date = new Date()): UrgencyLevel {
+  if (!draft.moneyLost) return "standard";
+  const hours = hoursSinceIncident(draft, now);
+  if (hours === null || hours <= URGENT_WINDOW_HOURS) return "call_now";
+  return "report_soon";
+}
+
+export function findMissingFields(draft: CyberCaseDraft): MissingField[] {
+  const missing: MissingField[] = [];
+  if (!draft.incidentDate) missing.push("incidentDate");
+  if (draft.moneyLost) {
+    if (draft.totalAmount === null) missing.push("amount");
+    if (!draft.transactions.some((t) => t.reference)) missing.push("transactionRef");
+    if (!draft.transactions.some((t) => t.fromBank)) missing.push("fromBank");
+  }
+  const s = draft.suspect;
+  if (
+    s.phones.length + s.upiIds.length + s.urls.length + s.emails.length +
+      s.bankAccounts.length + s.socialHandles.length ===
+    0
+  ) {
+    missing.push("suspectContact");
+  }
+  if (!draft.platform) missing.push("platform");
+  if (draft.narrativeEnglish.trim().length < RECOMMENDED_NARRATIVE_CHARS) {
+    missing.push("narrativeShort");
+  }
+  return missing;
+}
+
+export type EvidenceItemId =
+  | "paymentScreenshots"
+  | "bankStatement"
+  | "bankSms"
+  | "chatScreenshots"
+  | "callLog"
+  | "suspectProfile"
+  | "websiteScreenshot"
+  | "appDetails"
+  | "emails"
+  | "idProof"
+  | "loanAppMessages"
+  | "threatMessages"
+  | "loginAlerts";
+
+export function evidenceChecklist(type: FraudType, moneyLost: boolean): EvidenceItemId[] {
+  const items: EvidenceItemId[] = [];
+  if (moneyLost || isFinancialType(type)) {
+    items.push("paymentScreenshots", "bankStatement", "bankSms");
+  }
+  switch (type) {
+    case "investment":
+    case "job_task":
+      items.push("chatScreenshots", "suspectProfile", "websiteScreenshot", "appDetails");
+      break;
+    case "loan_app":
+      items.push("appDetails", "loanAppMessages", "threatMessages", "callLog");
+      break;
+    case "shopping":
+      items.push("websiteScreenshot", "chatScreenshots", "suspectProfile");
+      break;
+    case "impersonation":
+      items.push("callLog", "chatScreenshots", "suspectProfile");
+      break;
+    case "sextortion":
+      items.push("threatMessages", "suspectProfile", "callLog");
+      break;
+    case "account_hacked":
+      items.push("loginAlerts", "emails", "chatScreenshots");
+      break;
+    case "card_banking":
+    case "upi":
+      items.push("callLog", "chatScreenshots");
+      break;
+    default:
+      items.push("chatScreenshots", "callLog", "suspectProfile");
+  }
+  items.push("idProof");
+  return [...new Set(items)];
+}
+
+// ---------------------------------------------------------------------------
+// Portal-ready answers
+// ---------------------------------------------------------------------------
+
+/**
+ * Suggested category / sub-category as worded on the National Cyber Crime
+ * Reporting Portal. Shown as a suggestion: the user picks the final value there.
+ */
+export const PORTAL_CATEGORY: Record<FraudType, { category: string; subCategory: string }> = {
+  upi: { category: "Online Financial Fraud", subCategory: "UPI Related Frauds" },
+  card_banking: {
+    category: "Online Financial Fraud",
+    subCategory: "Debit/Credit Card Fraud / Internet Banking Related Fraud",
+  },
+  investment: { category: "Online Financial Fraud", subCategory: "Investment Scam / Trading Scam" },
+  job_task: { category: "Online Financial Fraud", subCategory: "Online Job Fraud / Task Scam" },
+  loan_app: { category: "Online Financial Fraud", subCategory: "Loan App Fraud" },
+  shopping: { category: "Online Financial Fraud", subCategory: "E-commerce / Online Shopping Fraud" },
+  impersonation: {
+    category: "Online Financial Fraud",
+    subCategory: "Fraud Call / Vishing (impersonation, 'digital arrest')",
+  },
+  sextortion: {
+    category: "Online and Social Media Related Crime",
+    subCategory: "Sextortion / Online Blackmail",
+  },
+  account_hacked: {
+    category: "Hacking / Damage to Computer System",
+    subCategory: "Email / Social Media Account Hacking",
+  },
+  other: { category: "Any Other Cyber Crime", subCategory: "Other" },
+};
+
+export type PortalFieldId =
+  | "category"
+  | "subCategory"
+  | "incidentDateTime"
+  | "platform"
+  | "totalAmount"
+  | "transactions"
+  | "suspectPhones"
+  | "suspectUpi"
+  | "suspectAccounts"
+  | "suspectUrls"
+  | "suspectEmails"
+  | "suspectHandles"
+  | "description";
+
+export interface PortalField {
+  id: PortalFieldId;
+  value: string;
+}
+
+export function formatInr(amount: number | null): string {
+  if (amount === null) return "";
+  return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}
+
+function formatTransaction(t: FraudTransaction, i: number): string {
+  const parts = [
+    `${i + 1}.`,
+    t.reference ? `UTR/Ref: ${t.reference}` : "",
+    t.amount !== null ? `Amount: ${formatInr(t.amount)}` : "",
+    t.date ? `Date: ${t.date}` : "",
+    t.fromBank ? `From: ${t.fromBank}` : "",
+    t.toAccount ? `To: ${t.toAccount}` : "",
+  ].filter(Boolean);
+  return parts.join("  ");
+}
+
+/** Values the user copies into the portal, in the order the portal asks for them. */
+export function buildPortalFields(draft: CyberCaseDraft): PortalField[] {
+  const cat = PORTAL_CATEGORY[draft.fraudType];
+  const s = draft.suspect;
+  const fields: PortalField[] = [
+    { id: "category", value: cat.category },
+    { id: "subCategory", value: cat.subCategory },
+    {
+      id: "incidentDateTime",
+      value: [draft.incidentDate, draft.incidentTime].filter(Boolean).join(" "),
+    },
+    { id: "platform", value: draft.platform },
+    { id: "totalAmount", value: draft.moneyLost ? formatInr(draft.totalAmount) : "" },
+    { id: "transactions", value: draft.transactions.map(formatTransaction).join("\n") },
+    { id: "suspectPhones", value: s.phones.join(", ") },
+    { id: "suspectUpi", value: s.upiIds.join(", ") },
+    { id: "suspectAccounts", value: s.bankAccounts.join(", ") },
+    { id: "suspectUrls", value: s.urls.join("\n") },
+    { id: "suspectEmails", value: s.emails.join(", ") },
+    { id: "suspectHandles", value: s.socialHandles.join(", ") },
+    { id: "description", value: draft.narrativeEnglish.trim() },
+  ];
+  return fields.filter((f) => f.value.trim().length > 0 || f.id === "description");
+}
+
+/**
+ * A letter the user can review and send to their own bank. Uses [placeholders]
+ * for anything KYR does not know; never fills in the user's own account details.
+ */
+export function buildBankLetter(draft: CyberCaseDraft, ackNumber = ""): string {
+  const firstTx = draft.transactions[0];
+  const bank = firstTx?.fromBank || "[Your bank name]";
+  const txLines =
+    draft.transactions.length > 0
+      ? draft.transactions.map(formatTransaction).join("\n")
+      : "[UTR / transaction reference, amount, date and time of each transaction]";
+  const lines = [
+    "To,",
+    "The Branch Manager / Grievance Officer,",
+    `${bank}`,
+    "[Branch address]",
+    "",
+    "Subject: Unauthorised / fraudulent transaction – request to block, raise a dispute and freeze the beneficiary account",
+    "",
+    "Dear Sir/Madam,",
+    "",
+    `I am an account holder with your bank (Account no. [your account number], registered mobile [your mobile]). I was the victim of a cyber fraud${draft.incidentDate ? ` on ${draft.incidentDate}${draft.incidentTime ? ` at about ${draft.incidentTime}` : ""}` : ""}${draft.totalAmount !== null ? ` and lost ${formatInr(draft.totalAmount)}` : ""}.`,
+    "",
+    "Transaction details:",
+    txLines,
+    "",
+    draft.suspect.upiIds.length || draft.suspect.bankAccounts.length
+      ? `Money was sent to: ${[...draft.suspect.upiIds, ...draft.suspect.bankAccounts].join(", ")}`
+      : "Money was sent to: [beneficiary UPI ID / account number, if known]",
+    "",
+    "I request you to:",
+    "1. Block my card / UPI / net banking access to stop further loss.",
+    "2. Register a dispute for the above transaction(s) and give me a complaint reference number.",
+    "3. Coordinate with the beneficiary bank to freeze / lien-mark the amount.",
+    "4. Share a copy of my account statement for the period of the fraud.",
+    "",
+    ackNumber
+      ? `I have reported this on the National Cyber Crime Reporting Portal / 1930. Acknowledgement number: ${ackNumber}.`
+      : "I have reported / am reporting this on the National Cyber Crime Reporting Portal (cybercrime.gov.in) / helpline 1930. Acknowledgement number: [ack number].",
+    "",
+    "Yours faithfully,",
+    "[Your name]",
+    "[Date]",
+  ];
+  return lines.join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Follow-up tracker
+// ---------------------------------------------------------------------------
+
+export type FilingChannel = "portal" | "helpline" | "police" | "bank";
+
+export interface TrackerEntry {
+  id: string;
+  channel: FilingChannel;
+  /** Acknowledgement / complaint / FIR number. Stays on this device only. */
+  reference: string;
+  /** YYYY-MM-DD */
+  filedOn: string;
+  note: string;
+}
+
+export interface SavedCyberCase {
+  version: 1;
+  description: string;
+  draft: CyberCaseDraft | null;
+  evidenceDone: EvidenceItemId[];
+  tracker: TrackerEntry[];
+  savedAt: string;
+}
+
+/** Days after filing to check status: one week, two weeks, one month. */
+export const FOLLOW_UP_DAYS = [7, 14, 30] as const;
+
+export function addDaysIso(isoDate: string, days: number): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+export function nextFollowUpDate(entry: TrackerEntry, today: string): string | null {
+  for (const days of FOLLOW_UP_DAYS) {
+    const due = addDaysIso(entry.filedOn, days);
+    if (due && due >= today) return due;
+  }
+  return null;
+}
+
+export function isValidReference(ref: string): boolean {
+  return /^[A-Za-z0-9/-]{4,40}$/.test(ref.trim());
+}
+
+export function validateSavedCase(raw: unknown): SavedCyberCase | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (r.version !== 1) return null;
+  const draft =
+    r.draft && typeof r.draft === "object"
+      ? normalizeAiDraft(r.draft as Record<string, unknown>)
+      : null;
+  const tracker = Array.isArray(r.tracker)
+    ? r.tracker
+        .filter((t): t is Record<string, unknown> => Boolean(t) && typeof t === "object")
+        .map((t) => ({
+          id: asString(t.id, 40) || String(Math.random()).slice(2, 10),
+          channel: (["portal", "helpline", "police", "bank"].includes(asString(t.channel, 10))
+            ? asString(t.channel, 10)
+            : "portal") as FilingChannel,
+          reference: asString(t.reference, 40),
+          filedOn: asDate(t.filedOn),
+          note: asString(t.note, 300),
+        }))
+        .filter((t) => t.reference && t.filedOn)
+        .slice(0, 20)
+    : [];
+  const evidenceDone = Array.isArray(r.evidenceDone)
+    ? (r.evidenceDone.filter((x) => typeof x === "string") as EvidenceItemId[])
+    : [];
+  return {
+    version: 1,
+    description: asString(r.description, MAX_DESCRIPTION_CHARS),
+    draft,
+    evidenceDone,
+    tracker,
+    savedAt: asString(r.savedAt, 40),
+  };
+}
+
+export function buildFollowUpIcs(
+  entry: TrackerEntry,
+  labels: { summary: string; description: string },
+  now: Date = new Date()
+): string | null {
+  const dates = FOLLOW_UP_DAYS.map((d) => addDaysIso(entry.filedOn, d)).filter(
+    (d): d is string => Boolean(d)
+  );
+  if (dates.length === 0) return null;
+  const esc = (s: string) =>
+    s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const events = dates.flatMap((date, i) => {
+    const start = date.replace(/-/g, "");
+    const end = (addDaysIso(date, 1) || date).replace(/-/g, "");
+    return [
+      "BEGIN:VEVENT",
+      `UID:kyr-cyber-${entry.id}-${i}@knowyourright.local`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${start}`,
+      `DTEND;VALUE=DATE:${end}`,
+      `SUMMARY:${esc(labels.summary)}`,
+      `DESCRIPTION:${esc(labels.description)}`,
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      `DESCRIPTION:${esc(labels.summary)}`,
+      "TRIGGER:PT9H",
+      "END:VALARM",
+      "END:VEVENT",
+    ];
+  });
+  return (
+    [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//KYR Know Your Right//Cyber Complaint Follow-up//EN",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      ...events,
+      "END:VCALENDAR",
+    ].join("\r\n") + "\r\n"
+  );
+}
+
+/** Removes identifiers before text is sent to an AI provider for a status explanation. */
+export function redactIdentifiers(text: string): string {
+  return text
+    .replace(EMAIL_RE, "[email]")
+    .replace(UPI_RE, "[upi]")
+    .replace(PHONE_RE, "[phone]")
+    .replace(/\b\d{8,}\b/g, "[number]")
+    .replace(/\b[A-Z]{2,}\d{6,}\b/g, "[number]");
+}

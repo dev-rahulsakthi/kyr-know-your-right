@@ -1,0 +1,1299 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  CalendarPlus,
+  Check,
+  ClipboardCopy,
+  Download,
+  ExternalLink,
+  FileSearch,
+  Loader2,
+  Mic,
+  Phone,
+  Plus,
+  RotateCcw,
+  Square,
+  Trash2,
+  Volume2,
+} from "lucide-react";
+import { useLanguage } from "@/components/LanguageProvider";
+import { startWavRecording, type RecorderHandle } from "@/lib/audio-recorder";
+import {
+  startBrowserSpeechRecognition,
+  type BrowserSpeechHandle,
+} from "@/lib/speech-client";
+import {
+  CYBER_HELPLINE,
+  CYBER_PORTAL_URL,
+  CYBER_STORAGE_KEY,
+  FRAUD_TYPES,
+  MAX_DESCRIPTION_CHARS,
+  RECOMMENDED_NARRATIVE_CHARS,
+  assessUrgency,
+  buildBankLetter,
+  buildFollowUpIcs,
+  buildPortalFields,
+  evidenceChecklist,
+  findMissingFields,
+  isValidReference,
+  nextFollowUpDate,
+  validateSavedCase,
+  type CyberCaseDraft,
+  type EvidenceItemId,
+  type FilingChannel,
+  type FraudTransaction,
+  type FraudType,
+  type SavedCyberCase,
+  type SuspectDetails,
+  type TrackerEntry,
+} from "@/lib/cyber-fraud";
+import type { LanguageCode } from "@/lib/types";
+
+const MAX_CLIP_SECONDS = 28;
+const STEP_KEYS = ["describe", "review", "evidence", "portal", "track"] as const;
+const SUSPECT_KEYS: Array<keyof SuspectDetails> = [
+  "phones",
+  "upiIds",
+  "bankAccounts",
+  "urls",
+  "emails",
+  "socialHandles",
+];
+const CHANNELS: FilingChannel[] = ["portal", "helpline", "police", "bank"];
+
+interface CyberFraudPanelProps {
+  languageCode: LanguageCode;
+  sarvamConfigured: boolean;
+  clearSignal: number;
+  onShowToast: (msg: string) => void;
+  onSpeakText?: (text: string) => void | Promise<void>;
+  onOpenCaseStatus: () => void;
+  pauseHandsFree?: () => Promise<void>;
+  resumeHandsFree?: () => void;
+}
+
+function todayIso(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function newId(): string {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+function downloadText(filename: string, text: string, mime: string) {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const card =
+  "rounded-2xl bg-white p-5 sm:p-6 shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]";
+const inputCls =
+  "w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-[15px] text-[#0F172A] focus:border-[#1F3A8A] focus:outline-none focus:ring-2 focus:ring-[#1F3A8A]/30";
+const labelCls = "mb-1 block text-[14px] font-medium text-[#0F172A]";
+const primaryBtn =
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#1F3A8A] px-5 text-[15px] font-semibold text-white transition-colors hover:bg-[#1A3275] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] focus-visible:ring-offset-2";
+const secondaryBtn =
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-medium text-[#0F172A] transition-colors hover:bg-slate-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A]";
+
+/** Comma-separated list input that only commits on blur (so typing a comma is not swallowed). */
+function ListInput({
+  id,
+  value,
+  onCommit,
+}: {
+  id: string;
+  value: string[];
+  onCommit: (v: string[]) => void;
+}) {
+  const [text, setText] = useState(value.join(", "));
+  useEffect(() => {
+    setText(value.join(", "));
+  }, [value]);
+  return (
+    <input
+      id={id}
+      type="text"
+      className={inputCls}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() =>
+        onCommit(
+          text
+            .split(/[,\n]/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        )
+      }
+    />
+  );
+}
+
+export default function CyberFraudPanel({
+  languageCode,
+  sarvamConfigured,
+  clearSignal,
+  onShowToast,
+  onSpeakText,
+  onOpenCaseStatus,
+  pauseHandsFree,
+  resumeHandsFree,
+}: CyberFraudPanelProps) {
+  const { t, uiLanguage } = useLanguage();
+
+  const [step, setStep] = useState(0);
+  const [description, setDescription] = useState("");
+  const [draft, setDraft] = useState<CyberCaseDraft | null>(null);
+  const [aiUsed, setAiUsed] = useState(true);
+  const [safety, setSafety] = useState({ selfHarm: false, emergency: false });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [evidenceDone, setEvidenceDone] = useState<EvidenceItemId[]>([]);
+  const [tracker, setTracker] = useState<TrackerEntry[]>([]);
+  const [remember, setRemember] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const recorderRef = useRef<RecorderHandle | null>(null);
+  const browserSpeechRef = useRef<BrowserSpeechHandle | null>(null);
+  const clipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [entryChannel, setEntryChannel] = useState<FilingChannel>("portal");
+  const [entryRef, setEntryRef] = useState("");
+  const [entryDate, setEntryDate] = useState(todayIso());
+  const [entryNote, setEntryNote] = useState("");
+  const [entryError, setEntryError] = useState<string | null>(null);
+
+  const [statusText, setStatusText] = useState("");
+  const [statusExplanation, setStatusExplanation] = useState<string | null>(null);
+  const [statusLoading, setStatusLoading] = useState(false);
+
+  const loadedRef = useRef(false);
+  const stepperRef = useRef<HTMLOListElement | null>(null);
+  const prevStepRef = useRef(step);
+
+  // When the step changes, bring the step bar back into view (long steps leave you at the bottom).
+  useEffect(() => {
+    if (prevStepRef.current === step) return;
+    prevStepRef.current = step;
+    const el = stepperRef.current;
+    if (el && el.getBoundingClientRect().top < 0) {
+      el.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+  }, [step]);
+
+  // ---- persistence (opt-in, this browser only) ----
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(CYBER_STORAGE_KEY);
+      const saved = raw ? validateSavedCase(JSON.parse(raw)) : null;
+      if (saved) {
+        setDescription(saved.description);
+        setDraft(saved.draft);
+        setEvidenceDone(saved.evidenceDone);
+        setTracker(saved.tracker);
+        setRemember(true);
+        if (saved.tracker.length > 0) setStep(4);
+        else if (saved.draft) setStep(1);
+      }
+    } catch {
+      // storage unavailable
+    }
+    loadedRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!loadedRef.current) return;
+    try {
+      if (!remember) {
+        window.localStorage.removeItem(CYBER_STORAGE_KEY);
+        return;
+      }
+      const data: SavedCyberCase = {
+        version: 1,
+        description,
+        draft,
+        evidenceDone,
+        tracker,
+        savedAt: new Date().toISOString(),
+      };
+      window.localStorage.setItem(CYBER_STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      // storage unavailable
+    }
+  }, [remember, description, draft, evidenceDone, tracker]);
+
+  const stopVoice = useCallback(() => {
+    if (clipTimerRef.current) clearTimeout(clipTimerRef.current);
+    clipTimerRef.current = null;
+    browserSpeechRef.current?.stop();
+    browserSpeechRef.current = null;
+    if (recorderRef.current) {
+      void recorderRef.current.stop();
+      recorderRef.current = null;
+    }
+    setRecording(false);
+  }, []);
+
+  const resetAll = useCallback(() => {
+    stopVoice();
+    setStep(0);
+    setDescription("");
+    setDraft(null);
+    setAiUsed(true);
+    setSafety({ selfHarm: false, emergency: false });
+    setError(null);
+    setEvidenceDone([]);
+    setTracker([]);
+    setStatusText("");
+    setStatusExplanation(null);
+    setEntryRef("");
+    setEntryNote("");
+    setEntryError(null);
+    setConfirmReset(false);
+    try {
+      window.localStorage.removeItem(CYBER_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }, [stopVoice]);
+
+  // "Clear my data" from the sidebar
+  const lastClearSignal = useRef(clearSignal);
+  useEffect(() => {
+    if (lastClearSignal.current === clearSignal) return;
+    lastClearSignal.current = clearSignal;
+    resetAll();
+    setRemember(false);
+  }, [clearSignal, resetAll]);
+
+  useEffect(() => () => stopVoice(), [stopVoice]);
+
+  // ---- voice input ----
+  const appendTranscript = (text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    setDescription((prev) =>
+      (prev ? `${prev.trimEnd()} ${clean}` : clean).slice(0, MAX_DESCRIPTION_CHARS)
+    );
+  };
+
+  const transcribe = async (blob: Blob) => {
+    setTranscribing(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", blob, "cyber.wav");
+      formData.append("language_code", languageCode);
+      const res = await fetch("/api/stt", { method: "POST", body: formData });
+      const data = (await res.json()) as { transcript?: string };
+      if (!res.ok || !data.transcript) {
+        setError(t("cyber.micError"));
+        return;
+      }
+      appendTranscript(data.transcript);
+    } catch {
+      setError(t("cyber.micError"));
+    } finally {
+      setTranscribing(false);
+      resumeHandsFree?.();
+    }
+  };
+
+  const toggleVoice = async () => {
+    if (recording) {
+      if (recorderRef.current) {
+        const handle = recorderRef.current;
+        recorderRef.current = null;
+        if (clipTimerRef.current) clearTimeout(clipTimerRef.current);
+        setRecording(false);
+        const blob = await handle.stop();
+        await transcribe(blob);
+      } else {
+        stopVoice();
+        resumeHandsFree?.();
+      }
+      return;
+    }
+    setError(null);
+    await pauseHandsFree?.();
+    if (sarvamConfigured) {
+      try {
+        const handle = await startWavRecording(async (blob) => {
+          recorderRef.current = null;
+          setRecording(false);
+          await transcribe(blob);
+        });
+        recorderRef.current = handle;
+        setRecording(true);
+        clipTimerRef.current = setTimeout(() => {
+          if (recorderRef.current === handle) void toggleVoiceStop(handle);
+        }, MAX_CLIP_SECONDS * 1000);
+      } catch {
+        setError(t("cyber.micError"));
+        resumeHandsFree?.();
+      }
+      return;
+    }
+    setRecording(true);
+    browserSpeechRef.current = startBrowserSpeechRecognition(
+      languageCode,
+      (transcript) => {
+        setRecording(false);
+        browserSpeechRef.current = null;
+        appendTranscript(transcript);
+        resumeHandsFree?.();
+      },
+      () => {
+        setRecording(false);
+        browserSpeechRef.current = null;
+        setError(t("cyber.micError"));
+        resumeHandsFree?.();
+      }
+    );
+  };
+
+  const toggleVoiceStop = async (handle: RecorderHandle) => {
+    recorderRef.current = null;
+    setRecording(false);
+    const blob = await handle.stop();
+    await transcribe(blob);
+  };
+
+  // ---- intake ----
+  const analyse = async () => {
+    if (!description.trim() || loading) return;
+    stopVoice();
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/cyber", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "intake",
+          description,
+          languageCode,
+          today: todayIso(),
+        }),
+      });
+      const data = (await res.json()) as {
+        draft?: CyberCaseDraft;
+        aiUsed?: boolean;
+        selfHarm?: boolean;
+        emergency?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.draft) {
+        setError(t("cyber.errorGeneric"));
+        return;
+      }
+      setDraft(data.draft);
+      setAiUsed(Boolean(data.aiUsed));
+      setSafety({ selfHarm: Boolean(data.selfHarm), emergency: Boolean(data.emergency) });
+      setStep(1);
+    } catch {
+      setError(t("cyber.errorGeneric"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ---- derived ----
+  const urgency = draft ? assessUrgency(draft) : null;
+  const missing = useMemo(() => (draft ? findMissingFields(draft) : []), [draft]);
+  const evidenceItems = useMemo(
+    () => (draft ? evidenceChecklist(draft.fraudType, draft.moneyLost) : []),
+    [draft]
+  );
+  const portalFields = useMemo(() => (draft ? buildPortalFields(draft) : []), [draft]);
+  const bankLetter = useMemo(
+    () => (draft ? buildBankLetter(draft, tracker.find((e) => e.channel !== "bank")?.reference) : ""),
+    [draft, tracker]
+  );
+  const showSafety =
+    safety.selfHarm || safety.emergency || draft?.fraudType === "sextortion";
+
+  const updateDraft = (patch: Partial<CyberCaseDraft>) =>
+    setDraft((d) => (d ? { ...d, ...patch } : d));
+  const updateSuspect = (key: keyof SuspectDetails, value: string[]) =>
+    setDraft((d) => (d ? { ...d, suspect: { ...d.suspect, [key]: value } } : d));
+  const updateTx = (i: number, patch: Partial<FraudTransaction>) =>
+    setDraft((d) =>
+      d
+        ? {
+            ...d,
+            transactions: d.transactions.map((tx, j) => (j === i ? { ...tx, ...patch } : tx)),
+          }
+        : d
+    );
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      onShowToast(t("cyber.copied"));
+    } catch {
+      // ignore
+    }
+  };
+
+  const addEntry = () => {
+    if (!isValidReference(entryRef)) {
+      setEntryError(t("cyber.invalidReference"));
+      return;
+    }
+    setTracker((prev) => [
+      ...prev,
+      {
+        id: newId(),
+        channel: entryChannel,
+        reference: entryRef.trim(),
+        filedOn: entryDate || todayIso(),
+        note: entryNote.trim(),
+      },
+    ]);
+    setEntryRef("");
+    setEntryNote("");
+    setEntryError(null);
+  };
+
+  const downloadReminders = (entry: TrackerEntry) => {
+    const ics = buildFollowUpIcs(entry, {
+      summary: t("cyber.reminderSummary"),
+      description: `${t("cyber.reminderDescription")} (${entry.reference})`,
+    });
+    if (ics) downloadText(`kyr-cyber-followup-${entry.filedOn}.ics`, ics, "text/calendar");
+  };
+
+  const explainStatus = async () => {
+    if (!statusText.trim() || statusLoading) return;
+    setStatusLoading(true);
+    setStatusExplanation(null);
+    try {
+      const res = await fetch("/api/cyber", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "status",
+          statusText,
+          fraudType: draft?.fraudType ?? "other",
+          languageCode,
+        }),
+      });
+      const data = (await res.json()) as { explanation?: string | null };
+      setStatusExplanation(data.explanation || t("cyber.explainUnavailable"));
+    } catch {
+      setStatusExplanation(t("cyber.explainUnavailable"));
+    } finally {
+      setStatusLoading(false);
+    }
+  };
+
+  // ---- render helpers ----
+  const callButton = (
+    <a href={`tel:${CYBER_HELPLINE}`} className={`${primaryBtn} bg-[#B91C1C] hover:bg-[#991B1B]`}>
+      <Phone className="h-5 w-5" strokeWidth={2} />
+      {t("cyber.callNow")}
+    </a>
+  );
+
+  const urgentBanner =
+    urgency === "call_now" || (!draft && step === 0) ? (
+      <div
+        role="alert"
+        className="rounded-2xl border border-red-200 bg-red-50 p-4 sm:p-5"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-3">
+            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-[#B91C1C]" />
+            <div>
+              <p className="text-[17px] font-bold text-[#7F1D1D]">{t("cyber.urgentTitle")}</p>
+              <p className="mt-1 text-[14px] text-[#7F1D1D]">{t("cyber.urgentBody")}</p>
+              <p className="mt-1 text-[14px] text-[#7F1D1D]">{t("cyber.urgentBank")}</p>
+            </div>
+          </div>
+          <div className="shrink-0">{callButton}</div>
+        </div>
+      </div>
+    ) : urgency === "report_soon" ? (
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[16px] font-bold text-[#78350F]">{t("cyber.reportSoonTitle")}</p>
+            <p className="mt-1 text-[14px] text-[#78350F]">{t("cyber.reportSoonBody")}</p>
+          </div>
+          <div className="shrink-0">{callButton}</div>
+        </div>
+      </div>
+    ) : null;
+
+  const stepper = (
+    <ol
+      ref={stepperRef}
+      className="flex scroll-mt-20 flex-wrap gap-2"
+      aria-label={t("cyber.stepsLabel")}
+    >
+      {STEP_KEYS.map((key, i) => {
+        const enabled = i === 0 || Boolean(draft);
+        const active = i === step;
+        return (
+          <li key={key}>
+            <button
+              type="button"
+              disabled={!enabled}
+              aria-current={active ? "step" : undefined}
+              onClick={() => setStep(i)}
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:cursor-not-allowed disabled:opacity-40 ${
+                active
+                  ? "bg-[#1F3A8A] text-white"
+                  : "bg-white text-[#0F172A] ring-1 ring-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              <span
+                className={`flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-bold ${
+                  active ? "bg-white/20" : "bg-slate-100"
+                }`}
+              >
+                {i + 1}
+              </span>
+              {t(`cyber.steps.${key}`)}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+
+  const navButtons = (
+    <div className="flex flex-wrap justify-between gap-3 pt-2">
+      <button
+        type="button"
+        className={secondaryBtn}
+        onClick={() => setStep((s) => Math.max(0, s - 1))}
+        disabled={step === 0}
+      >
+        {t("cyber.back")}
+      </button>
+      {step < STEP_KEYS.length - 1 && (
+        <button
+          type="button"
+          className={primaryBtn}
+          onClick={() => setStep((s) => Math.min(STEP_KEYS.length - 1, s + 1))}
+          disabled={!draft}
+        >
+          {t("cyber.next")}
+        </button>
+      )}
+    </div>
+  );
+
+  // ---- steps ----
+  const describeStep = (
+    <section className={card}>
+      <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.describeTitle")}</h3>
+      <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.describeHint")}</p>
+      <label htmlFor="cyber-description" className="sr-only">
+        {t("cyber.describeTitle")}
+      </label>
+      <textarea
+        id="cyber-description"
+        rows={7}
+        maxLength={MAX_DESCRIPTION_CHARS}
+        className={`${inputCls} mt-4 min-h-[160px] leading-relaxed`}
+        placeholder={t("cyber.describePlaceholder")}
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+      />
+      <div className="mt-1 flex justify-end text-[12px] text-[#6B6860]">
+        {t("cyber.charCount", { count: description.length, max: MAX_DESCRIPTION_CHARS })}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className={recording ? `${secondaryBtn} border-red-300 text-[#B91C1C]` : secondaryBtn}
+          onClick={() => void toggleVoice()}
+          disabled={transcribing || loading}
+          aria-pressed={recording}
+        >
+          {recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+          {recording ? t("cyber.stopSpeaking") : t("cyber.speak")}
+        </button>
+        <button
+          type="button"
+          className={primaryBtn}
+          onClick={() => void analyse()}
+          disabled={!description.trim() || loading || recording || transcribing}
+        >
+          {loading && <Loader2 className="h-5 w-5 animate-spin" />}
+          {loading ? t("cyber.analysing") : t("cyber.analyse")}
+        </button>
+        {(recording || transcribing) && (
+          <span className="text-[14px] text-[#475569]" aria-live="polite">
+            {recording ? t("cyber.listening") : t("cyber.transcribing")}
+          </span>
+        )}
+      </div>
+      <p className="mt-4 text-[13px] text-[#6B6860]">{t("cyber.privacyNote")}</p>
+    </section>
+  );
+
+  const reviewStep = draft && (
+    <section className={`${card} space-y-5`}>
+      <div>
+        <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.reviewTitle")}</h3>
+        <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.reviewHint")}</p>
+      </div>
+      {!aiUsed && (
+        <p className="rounded-xl bg-amber-50 p-3 text-[14px] text-[#78350F]">
+          {t("cyber.aiUnavailable")}
+        </p>
+      )}
+      {draft.summaryLocal && (
+        <div className="rounded-xl bg-[#F4F2EE] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[13px] font-semibold uppercase tracking-wide text-[#6B6860]">
+              {t("cyber.summaryLabel")}
+            </p>
+            {onSpeakText && (
+              <button
+                type="button"
+                onClick={() => void onSpeakText(draft.summaryLocal)}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#1F3A8A] hover:bg-white"
+                aria-label={t("cyber.readAloud")}
+                title={t("cyber.readAloud")}
+              >
+                <Volume2 className="h-5 w-5" />
+              </button>
+            )}
+          </div>
+          <p className="mt-1 text-[15px] text-[#0F172A]">{draft.summaryLocal}</p>
+        </div>
+      )}
+
+      {missing.length > 0 && (
+        <div className="rounded-xl border border-slate-200 p-4">
+          <p className="text-[15px] font-semibold text-[#0F172A]">{t("cyber.missingTitle")}</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px] text-[#475569]">
+            {missing.map((m) => (
+              <li key={m}>{t(`cyber.missing.${m}`, { min: RECOMMENDED_NARRATIVE_CHARS })}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label htmlFor="cyber-type" className={labelCls}>
+            {t("cyber.fields.fraudType")}
+          </label>
+          <select
+            id="cyber-type"
+            className={inputCls}
+            value={draft.fraudType}
+            onChange={(e) => updateDraft({ fraudType: e.target.value as FraudType })}
+          >
+            {FRAUD_TYPES.map((ft) => (
+              <option key={ft} value={ft}>
+                {t(`cyber.fraudTypes.${ft}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <label className="flex min-h-[44px] items-center gap-3 sm:col-span-2">
+          <input
+            type="checkbox"
+            className="h-5 w-5 accent-[#1F3A8A]"
+            checked={draft.moneyLost}
+            onChange={(e) => updateDraft({ moneyLost: e.target.checked })}
+          />
+          <span className="text-[15px] text-[#0F172A]">{t("cyber.fields.moneyLost")}</span>
+        </label>
+        <div>
+          <label htmlFor="cyber-date" className={labelCls}>
+            {t("cyber.fields.incidentDate")}
+          </label>
+          <input
+            id="cyber-date"
+            type="date"
+            max={todayIso()}
+            className={inputCls}
+            value={draft.incidentDate}
+            onChange={(e) => updateDraft({ incidentDate: e.target.value })}
+          />
+        </div>
+        <div>
+          <label htmlFor="cyber-time" className={labelCls}>
+            {t("cyber.fields.incidentTime")}
+          </label>
+          <input
+            id="cyber-time"
+            type="time"
+            className={inputCls}
+            value={draft.incidentTime}
+            onChange={(e) => updateDraft({ incidentTime: e.target.value })}
+          />
+        </div>
+        {draft.moneyLost && (
+          <div>
+            <label htmlFor="cyber-amount" className={labelCls}>
+              {t("cyber.fields.totalAmount")}
+            </label>
+            <input
+              id="cyber-amount"
+              type="number"
+              min={0}
+              inputMode="decimal"
+              className={inputCls}
+              value={draft.totalAmount ?? ""}
+              onChange={(e) =>
+                updateDraft({ totalAmount: e.target.value ? Number(e.target.value) : null })
+              }
+            />
+          </div>
+        )}
+        <div>
+          <label htmlFor="cyber-platform" className={labelCls}>
+            {t("cyber.fields.platform")}
+          </label>
+          <input
+            id="cyber-platform"
+            type="text"
+            className={inputCls}
+            value={draft.platform}
+            onChange={(e) => updateDraft({ platform: e.target.value })}
+          />
+        </div>
+      </div>
+
+      {draft.moneyLost && (
+        <div>
+          <p className="text-[15px] font-semibold text-[#0F172A]">{t("cyber.fields.transactions")}</p>
+          <div className="mt-2 space-y-3">
+            {draft.transactions.map((tx, i) => (
+              <div key={i} className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor={`tx-ref-${i}`} className={labelCls}>
+                    {t("cyber.fields.reference")}
+                  </label>
+                  <input
+                    id={`tx-ref-${i}`}
+                    className={inputCls}
+                    value={tx.reference}
+                    onChange={(e) => updateTx(i, { reference: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label htmlFor={`tx-amt-${i}`} className={labelCls}>
+                    {t("cyber.fields.amount")}
+                  </label>
+                  <input
+                    id={`tx-amt-${i}`}
+                    type="number"
+                    min={0}
+                    inputMode="decimal"
+                    className={inputCls}
+                    value={tx.amount ?? ""}
+                    onChange={(e) =>
+                      updateTx(i, { amount: e.target.value ? Number(e.target.value) : null })
+                    }
+                  />
+                </div>
+                <div>
+                  <label htmlFor={`tx-date-${i}`} className={labelCls}>
+                    {t("cyber.fields.date")}
+                  </label>
+                  <input
+                    id={`tx-date-${i}`}
+                    type="date"
+                    className={inputCls}
+                    value={tx.date}
+                    onChange={(e) => updateTx(i, { date: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label htmlFor={`tx-from-${i}`} className={labelCls}>
+                    {t("cyber.fields.fromBank")}
+                  </label>
+                  <input
+                    id={`tx-from-${i}`}
+                    className={inputCls}
+                    value={tx.fromBank}
+                    onChange={(e) => updateTx(i, { fromBank: e.target.value })}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor={`tx-to-${i}`} className={labelCls}>
+                    {t("cyber.fields.toAccount")}
+                  </label>
+                  <input
+                    id={`tx-to-${i}`}
+                    className={inputCls}
+                    value={tx.toAccount}
+                    onChange={(e) => updateTx(i, { toAccount: e.target.value })}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <button
+                    type="button"
+                    className={`${secondaryBtn} text-[#B91C1C]`}
+                    onClick={() =>
+                      updateDraft({ transactions: draft.transactions.filter((_, j) => j !== i) })
+                    }
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    {t("cyber.fields.removeTransaction")}
+                  </button>
+                </div>
+              </div>
+            ))}
+            <button
+              type="button"
+              className={secondaryBtn}
+              onClick={() =>
+                updateDraft({
+                  transactions: [
+                    ...draft.transactions,
+                    { reference: "", amount: null, date: "", fromBank: "", toAccount: "" },
+                  ],
+                })
+              }
+            >
+              <Plus className="h-4 w-4" />
+              {t("cyber.fields.addTransaction")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div>
+        <p className="text-[15px] font-semibold text-[#0F172A]">{t("cyber.fields.suspect")}</p>
+        <p className="text-[13px] text-[#6B6860]">{t("cyber.fields.listHint")}</p>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          {SUSPECT_KEYS.map((key) => (
+            <div key={key}>
+              <label htmlFor={`sus-${key}`} className={labelCls}>
+                {t(`cyber.fields.${key}`)}
+              </label>
+              <ListInput
+                id={`sus-${key}`}
+                value={draft.suspect[key]}
+                onCommit={(v) => updateSuspect(key, v)}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor="cyber-narrative" className={labelCls}>
+          {t("cyber.fields.narrative")}
+        </label>
+        <p className="mb-2 text-[13px] text-[#6B6860]">{t("cyber.fields.narrativeHint")}</p>
+        <textarea
+          id="cyber-narrative"
+          rows={7}
+          className={`${inputCls} leading-relaxed`}
+          value={draft.narrativeEnglish}
+          onChange={(e) => updateDraft({ narrativeEnglish: e.target.value })}
+        />
+        <div className="mt-1 flex justify-end text-[12px] text-[#6B6860]">
+          {t("cyber.charCount", { count: draft.narrativeEnglish.length, max: 3000 })}
+        </div>
+      </div>
+    </section>
+  );
+
+  const evidenceStep = draft && (
+    <section className={card}>
+      <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.evidenceTitle")}</h3>
+      <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.evidenceHint")}</p>
+      <p className="mt-3 text-[14px] font-semibold text-[#1F3A8A]" aria-live="polite">
+        {t("cyber.evidenceProgress", {
+          done: evidenceItems.filter((i) => evidenceDone.includes(i)).length,
+          total: evidenceItems.length,
+        })}
+      </p>
+      <ul className="mt-3 space-y-2">
+        {evidenceItems.map((item) => {
+          const done = evidenceDone.includes(item);
+          return (
+            <li key={item}>
+              <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 hover:bg-slate-50">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-[#1F3A8A]"
+                  checked={done}
+                  onChange={() =>
+                    setEvidenceDone((prev) =>
+                      done ? prev.filter((x) => x !== item) : [...prev, item]
+                    )
+                  }
+                />
+                <span className={`text-[15px] ${done ? "text-[#6B6860] line-through" : "text-[#0F172A]"}`}>
+                  {t(`cyber.evidence.${item}`)}
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-4 text-[13px] text-[#6B6860]">{t("cyber.evidenceTip")}</p>
+    </section>
+  );
+
+  const portalStep = draft && (
+    <div className="space-y-6">
+      <section className={card}>
+        <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.portalTitle")}</h3>
+        <ol className="mt-3 list-decimal space-y-1 pl-5 text-[14px] text-[#475569]">
+          {(["step1", "step2", "step3", "step4", "step5"] as const).map((k) => (
+            <li key={k}>{t(`cyber.portalSteps.${k}`)}</li>
+          ))}
+        </ol>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <a href={CYBER_PORTAL_URL} target="_blank" rel="noopener noreferrer" className={primaryBtn}>
+            <ExternalLink className="h-5 w-5" />
+            {t("cyber.openPortal")}
+          </a>
+          <button
+            type="button"
+            className={secondaryBtn}
+            onClick={() =>
+              void copy(
+                portalFields
+                  .map((f) => `${t(`cyber.portalFields.${f.id}`)}:\n${f.value}`)
+                  .join("\n\n")
+              )
+            }
+          >
+            <ClipboardCopy className="h-5 w-5" />
+            {t("cyber.copyAll")}
+          </button>
+        </div>
+        <p className="mt-3 text-[13px] text-[#6B6860]">{t("cyber.categoryNote")}</p>
+
+        <dl className="mt-4 divide-y divide-slate-100">
+          {portalFields.map((f) => (
+            <div key={f.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 flex-1">
+                <dt className="text-[13px] font-semibold text-[#6B6860]">
+                  {t(`cyber.portalFields.${f.id}`)}
+                </dt>
+                <dd className="mt-0.5 whitespace-pre-wrap break-words text-[15px] text-[#0F172A]">
+                  {f.value || <span className="italic text-[#6B6860]">{t("cyber.emptyValue")}</span>}
+                </dd>
+                {f.id === "description" &&
+                  f.value.length < RECOMMENDED_NARRATIVE_CHARS && (
+                    <p className="mt-1 text-[13px] text-[#B45309]">{t("cyber.descriptionTooShort")}</p>
+                  )}
+              </div>
+              {f.value && (
+                <button
+                  type="button"
+                  className={`${secondaryBtn} shrink-0`}
+                  onClick={() => void copy(f.value)}
+                >
+                  <ClipboardCopy className="h-4 w-4" />
+                  {t("cyber.copy")}
+                </button>
+              )}
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {draft.moneyLost && (
+        <section className={card}>
+          <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.bankLetterTitle")}</h3>
+          <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.bankLetterHint")}</p>
+          <pre className="mt-3 max-h-[360px] overflow-auto whitespace-pre-wrap rounded-xl bg-[#F4F2EE] p-4 font-sans text-[14px] leading-relaxed text-[#0F172A]">
+            {bankLetter}
+          </pre>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <button type="button" className={secondaryBtn} onClick={() => void copy(bankLetter)}>
+              <ClipboardCopy className="h-4 w-4" />
+              {t("cyber.copy")}
+            </button>
+            <button
+              type="button"
+              className={secondaryBtn}
+              onClick={() => downloadText("kyr-bank-letter.txt", bankLetter, "text/plain")}
+            >
+              <Download className="h-4 w-4" />
+              {t("cyber.downloadLetter")}
+            </button>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+
+  const today = todayIso();
+  const trackStep = draft && (
+    <div className="space-y-6">
+      <section className={card}>
+        <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.trackTitle")}</h3>
+        <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.trackHint")}</p>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="trk-channel" className={labelCls}>
+              {t("cyber.channelLabel")}
+            </label>
+            <select
+              id="trk-channel"
+              className={inputCls}
+              value={entryChannel}
+              onChange={(e) => setEntryChannel(e.target.value as FilingChannel)}
+            >
+              {CHANNELS.map((c) => (
+                <option key={c} value={c}>
+                  {t(`cyber.channel.${c}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="trk-ref" className={labelCls}>
+              {t("cyber.referenceLabel")}
+            </label>
+            <input
+              id="trk-ref"
+              className={inputCls}
+              value={entryRef}
+              onChange={(e) => setEntryRef(e.target.value)}
+              aria-invalid={Boolean(entryError)}
+              aria-describedby={entryError ? "trk-ref-err" : undefined}
+            />
+          </div>
+          <div>
+            <label htmlFor="trk-date" className={labelCls}>
+              {t("cyber.filedOnLabel")}
+            </label>
+            <input
+              id="trk-date"
+              type="date"
+              max={today}
+              className={inputCls}
+              value={entryDate}
+              onChange={(e) => setEntryDate(e.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="trk-note" className={labelCls}>
+              {t("cyber.noteLabel")}
+            </label>
+            <input
+              id="trk-note"
+              className={inputCls}
+              maxLength={300}
+              value={entryNote}
+              onChange={(e) => setEntryNote(e.target.value)}
+            />
+          </div>
+        </div>
+        {entryError && (
+          <p id="trk-ref-err" className="mt-2 text-[14px] text-[#B91C1C]">
+            {entryError}
+          </p>
+        )}
+        <button type="button" className={`${primaryBtn} mt-3`} onClick={addEntry}>
+          <Plus className="h-5 w-5" />
+          {t("cyber.addEntry")}
+        </button>
+
+        <div className="mt-5">
+          {tracker.length === 0 ? (
+            <p className="text-[14px] text-[#6B6860]">{t("cyber.noEntries")}</p>
+          ) : (
+            <ul className="space-y-3">
+              {tracker.map((entry) => {
+                const next = nextFollowUpDate(entry, today);
+                return (
+                  <li key={entry.id} className="rounded-xl border border-slate-200 p-4">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-[#6B6860]">
+                          {t(`cyber.channel.${entry.channel}`)} · {entry.filedOn}
+                        </p>
+                        <p className="break-all font-mono text-[16px] font-semibold text-[#0F172A]">
+                          {entry.reference}
+                        </p>
+                        {entry.note && <p className="text-[14px] text-[#475569]">{entry.note}</p>}
+                        <p className="mt-1 text-[14px] text-[#1F3A8A]">
+                          {next ? t("cyber.nextCheck", { date: next }) : t("cyber.noMoreChecks")}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className={secondaryBtn}
+                          onClick={() => downloadReminders(entry)}
+                        >
+                          <CalendarPlus className="h-4 w-4" />
+                          {t("cyber.addReminders")}
+                        </button>
+                        <button
+                          type="button"
+                          className={`${secondaryBtn} text-[#B91C1C]`}
+                          onClick={() => setTracker((prev) => prev.filter((e) => e.id !== entry.id))}
+                          aria-label={t("cyber.removeEntry")}
+                          title={t("cyber.removeEntry")}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        <p className="mt-4 text-[14px] text-[#475569]">{t("cyber.checkStatusHow")}</p>
+      </section>
+
+      <section className={card}>
+        <h3 className="text-[18px] font-bold text-[#0F172A]">{t("cyber.explainTitle")}</h3>
+        <p className="mt-1 text-[14px] text-[#475569]">{t("cyber.explainHint")}</p>
+        <label htmlFor="cyber-status" className="sr-only">
+          {t("cyber.explainTitle")}
+        </label>
+        <textarea
+          id="cyber-status"
+          rows={3}
+          maxLength={1000}
+          className={`${inputCls} mt-3`}
+          placeholder={t("cyber.explainPlaceholder")}
+          value={statusText}
+          onChange={(e) => setStatusText(e.target.value)}
+        />
+        <button
+          type="button"
+          className={`${primaryBtn} mt-3`}
+          onClick={() => void explainStatus()}
+          disabled={!statusText.trim() || statusLoading}
+        >
+          {statusLoading && <Loader2 className="h-5 w-5 animate-spin" />}
+          {statusLoading ? t("cyber.explaining") : t("cyber.explain")}
+        </button>
+        {statusExplanation && (
+          <div className="mt-4 rounded-xl bg-[#F4F2EE] p-4" aria-live="polite">
+            <div className="flex items-start justify-between gap-2">
+              <p className="whitespace-pre-wrap text-[15px] text-[#0F172A]">{statusExplanation}</p>
+              {onSpeakText && (
+                <button
+                  type="button"
+                  onClick={() => void onSpeakText(statusExplanation)}
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-[#1F3A8A] hover:bg-white"
+                  aria-label={t("cyber.readAloud")}
+                  title={t("cyber.readAloud")}
+                >
+                  <Volume2 className="h-5 w-5" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className={`${card} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
+        <p className="text-[14px] text-[#475569]">{t("cyber.courtLink")}</p>
+        <button type="button" className={`${secondaryBtn} shrink-0`} onClick={onOpenCaseStatus}>
+          <FileSearch className="h-4 w-4" />
+          {t("cyber.openCaseStatus")}
+        </button>
+      </section>
+    </div>
+  );
+
+  return (
+    <div lang={uiLanguage === "xx" ? "en" : uiLanguage} className="space-y-5">
+      <header className={card}>
+        <h2 className="text-[22px] font-bold tracking-tight text-[#0F172A]">{t("cyber.title")}</h2>
+        <p className="mt-1 text-[15px] text-[#475569]">{t("cyber.subtitle")}</p>
+        <p className="mt-3 rounded-xl bg-[#E8EDF9] p-3 text-[14px] text-[#1F3A8A]">
+          {t("cyber.notFilingNote")}
+        </p>
+      </header>
+
+      {showSafety && (
+        <div role="alert" className="rounded-2xl border border-purple-200 bg-purple-50 p-4 sm:p-5">
+          <p className="text-[16px] font-bold text-[#581C87]">{t("cyber.safetyTitle")}</p>
+          <p className="mt-1 text-[14px] text-[#581C87]">{t("cyber.safetyBody")}</p>
+          <a href="tel:112" className={`${primaryBtn} mt-3 bg-[#7E22CE] hover:bg-[#6B21A8]`}>
+            <Phone className="h-5 w-5" />
+            112
+          </a>
+        </div>
+      )}
+
+      {urgentBanner}
+
+      {stepper}
+
+      {error && (
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-[14px] text-[#B91C1C]">
+          {error}
+        </p>
+      )}
+
+      {step === 0 && describeStep}
+      {step === 1 && reviewStep}
+      {step === 2 && evidenceStep}
+      {step === 3 && portalStep}
+      {step === 4 && trackStep}
+
+      {navButtons}
+
+      <section className={`${card} space-y-3`}>
+        <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[#1F3A8A]"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+          />
+          <span>
+            <span className="block text-[15px] font-medium text-[#0F172A]">{t("cyber.rememberLabel")}</span>
+            <span className="block text-[13px] text-[#6B6860]">{t("cyber.rememberHint")}</span>
+          </span>
+        </label>
+        {confirmReset ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-[14px] text-[#0F172A]">{t("cyber.startOverConfirm")}</span>
+            <button type="button" className={`${primaryBtn} bg-[#B91C1C] hover:bg-[#991B1B]`} onClick={resetAll}>
+              <Check className="h-4 w-4" />
+              {t("cyber.startOver")}
+            </button>
+            <button type="button" className={secondaryBtn} onClick={() => setConfirmReset(false)}>
+              {t("cyber.cancel")}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className={secondaryBtn}
+            onClick={() => setConfirmReset(true)}
+            disabled={!description && !draft && tracker.length === 0}
+          >
+            <RotateCcw className="h-4 w-4" />
+            {t("cyber.startOver")}
+          </button>
+        )}
+      </section>
+
+      <p className="text-center text-[13px] text-[#6B6860]">{t("cyber.disclaimer")}</p>
+    </div>
+  );
+}

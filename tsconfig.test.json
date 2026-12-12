@@ -25,6 +25,7 @@
     "tests/counters.test.ts",
     "tests/search-match.test.ts",
     "tests/fallback.test.ts",
-    "tests/voice-guided.test.ts"
+    "tests/voice-guided.test.ts",
+    "tests/cyber.test.ts"
   ]
 }

@@ -1,4 +1,5 @@
 import type { LanguageCode, TopicId } from "../types";
+import type { CyberCatalog } from "./cyber-en";
 
 export type UiLanguageCode = LanguageCode | "xx";
 
@@ -579,6 +580,7 @@ export interface TranslationCatalog {
     };
     topics: Record<TopicId, { title: string; items: string[] }>;
   };
+  cyber: CyberCatalog;
   dropdown: {
     searchStates: string;
     searchDistricts: string;

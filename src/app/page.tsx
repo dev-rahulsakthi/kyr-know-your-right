@@ -126,6 +126,7 @@ import PrivacyPanel from "@/components/PrivacyPanel";
 import { usePwaInstall } from "@/components/PwaShell";
 import { useVisualViewport } from "@/lib/use-visual-viewport";
 import RecordsPanel from "@/components/RecordsPanel";
+import CyberFraudPanel from "@/components/CyberFraudPanel";
 import SettingsPanel from "@/components/SettingsPanel";
 import { getCatalog, translate } from "@/lib/i18n/index";
 import {
@@ -143,7 +144,14 @@ import { PUBLIC_DEMO_URL } from "@/lib/brand";
 import { EMERGENCY_HELPLINES } from "@/lib/helplines";
 import PrintableChecklistButton from "@/components/PrintableChecklistButton";
 
-type AppTab = "voice" | "case" | "records" | "help" | "privacy" | "settings";
+type AppTab =
+  | "voice"
+  | "case"
+  | "records"
+  | "cyber"
+  | "help"
+  | "privacy"
+  | "settings";
 type VoiceState = "idle" | "listening" | "thinking" | "speaking";
 
 interface TopicConfig {
@@ -548,6 +556,7 @@ function KyrWorkspace() {
     if (
       tabParam === "voice" ||
       tabParam === "case" ||
+      tabParam === "cyber" ||
       tabParam === "help" ||
       tabParam === "privacy" ||
       tabParam === "settings"
@@ -2041,6 +2050,8 @@ function KyrWorkspace() {
       ? ui.caseStatus
       : activeTab === "records"
       ? ui.checkMyRecords
+      : activeTab === "cyber"
+      ? t("cyber.navLabel")
       : activeTab === "help"
       ? ui.help
       : activeTab === "privacy"
@@ -2055,6 +2066,8 @@ function KyrWorkspace() {
       ? "case_status"
       : activeTab === "records"
       ? "records"
+      : activeTab === "cyber"
+      ? "cyber"
       : activeTab === "help"
       ? "help"
       : activeTab === "privacy"
@@ -2132,6 +2145,21 @@ function KyrWorkspace() {
               }`}
             >
               <SearchCheck className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+
+            <button
+              type="button"
+              aria-label={t("cyber.navLabel")}
+              title={t("cyber.navLabel")}
+              aria-current={activeKey === "cyber" ? "page" : undefined}
+              onClick={() => setActiveTab("cyber")}
+              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                activeKey === "cyber"
+                  ? "bg-[#E8EDF9] text-[#1F3A8A]"
+                  : "text-[#475569] hover:bg-[#E7E4DD]/50 hover:text-[#0F172A]"
+              }`}
+            >
+              <ShieldAlert className="h-5 w-5" strokeWidth={1.75} />
             </button>
 
             <button
@@ -2291,6 +2319,21 @@ function KyrWorkspace() {
             >
               <SearchCheck className="h-5 w-5 shrink-0" strokeWidth={1.75} />
               <span className="truncate">{ui.checkMyRecords}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-current={activeKey === "cyber" ? "page" : undefined}
+              onClick={() => {
+                setActiveTab("cyber");
+                setDrawerOpen(false);
+              }}
+              className={`${rowBase} ${
+                activeKey === "cyber" ? rowActive : rowIdle
+              }`}
+            >
+              <ShieldAlert className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{t("cyber.navLabel")}</span>
             </button>
 
             <button
@@ -4670,6 +4713,22 @@ function KyrWorkspace() {
                     }
                   }}
                   onOpenCaseChat={openCaseChatFromRecords}
+                />
+              </div>
+
+              <div
+                className={activeTab === "cyber" ? "py-4" : "hidden"}
+                aria-hidden={activeTab !== "cyber"}
+              >
+                <CyberFraudPanel
+                  languageCode={languageCode}
+                  sarvamConfigured={health.sarvamConfigured}
+                  clearSignal={recordsClearSignal}
+                  onShowToast={showToast}
+                  onSpeakText={handleSpeak}
+                  onOpenCaseStatus={() => setActiveTab("case")}
+                  pauseHandsFree={handsFree.pauseForManualMic}
+                  resumeHandsFree={handsFree.resumeAfterManualMic}
                 />
               </div>
 

@@ -1,4 +1,5 @@
 import type { TranslationCatalog } from "./types";
+import { cyberEn } from "./cyber-en";
 
 export const enCatalog: TranslationCatalog = {
   meta: {
@@ -866,6 +867,7 @@ export const enCatalog: TranslationCatalog = {
       },
     },
   },
+  cyber: cyberEn,
   dropdown: {
     searchStates: "Search states",
     searchDistricts: "Search districts",

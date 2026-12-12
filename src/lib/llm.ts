@@ -46,6 +46,8 @@ export interface GenerateAnswerParams {
   attachment?: ChatAttachmentPayload | null;
   /** Optional override for testing retry/fallback behavior without network calls. */
   geminiCallerOverride?: (model: string) => Promise<string>;
+  /** Optional output token cap (defaults to the chat limits). */
+  maxOutputTokens?: number;
 }
 
 export interface GenerateAnswerResult {
@@ -108,7 +110,8 @@ function logAttempt(
 async function callGroqWithRetries(
   apiKey: string,
   model: string,
-  messages: Array<{ role: string; content: string }>
+  messages: Array<{ role: string; content: string }>,
+  maxTokens = 600
 ): Promise<string> {
   let lastError: unknown;
 
@@ -124,7 +127,7 @@ async function callGroqWithRetries(
           body: JSON.stringify({
             model,
             messages,
-            max_tokens: 600,
+            max_tokens: maxTokens,
             temperature: 0.2,
           }),
         }),
@@ -247,6 +250,7 @@ export async function generateAnswer({
   history = [],
   attachment = null,
   geminiCallerOverride,
+  maxOutputTokens,
 }: GenerateAnswerParams): Promise<GenerateAnswerResult> {
   const groqKey = process.env.GROQ_API_KEY?.trim();
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
@@ -294,7 +298,12 @@ export async function generateAnswer({
     ];
 
     try {
-      const text = await callGroqWithRetries(groqKey, model, messages);
+      const text = await callGroqWithRetries(
+        groqKey,
+        model,
+        messages,
+        maxOutputTokens ?? 600
+      );
       return {
         text:
           text ||
@@ -373,7 +382,7 @@ export async function generateAnswer({
               ],
               config: {
                 systemInstruction: system,
-                maxOutputTokens: 700,
+                maxOutputTokens: maxOutputTokens ?? 700,
                 temperature: 0.2,
               },
             });
@@ -385,7 +394,7 @@ export async function generateAnswer({
             system_instruction: system,
             store: false,
             generation_config: {
-              max_output_tokens: 600,
+              max_output_tokens: maxOutputTokens ?? 600,
             },
           });
           return (interaction.output_text || "").trim();
@@ -456,7 +465,7 @@ export async function generateAnswer({
       const response = await withTimeout(
         client.messages.create({
           model,
-          max_tokens: 650,
+          max_tokens: maxOutputTokens ?? 650,
           system,
           messages: [
             ...recentHistory,

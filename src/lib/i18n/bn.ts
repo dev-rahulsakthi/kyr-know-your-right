@@ -1,4 +1,5 @@
 import type { TranslationCatalog } from "./types";
+import { cyberBn } from "./cyber-bn";
 
 export const bnCatalog: TranslationCatalog = {
   meta: {
@@ -851,6 +852,7 @@ export const bnCatalog: TranslationCatalog = {
       },
     },
   },
+  cyber: cyberBn,
   dropdown: {
     searchStates: "রাজ্য খুঁজুন",
     searchDistricts: "জেলা খুঁজুন",
