@@ -11,6 +11,7 @@
 export {
   ALL_TOOL_GROUPS,
   ALLOWED_ECOURTS_TOOLS,
+  needsSpecificLookup,
   pickToolGroups,
   pickToolGroupsForConversation,
   type ToolGroup,

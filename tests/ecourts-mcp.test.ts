@@ -96,3 +96,28 @@ test("laws: the arrest and custody summary is an ordinary topic file", () => {
   assert.equal(selectRelevantLawFiles("The police took my son and he is in custody")[0]?.fileName, "arrest_custody_rights.txt");
   assert.equal(selectRelevantLawFiles("Police refused to register my FIR", "police_fir")[0]?.fileName, "fir_process_bnss.txt");
 });
+
+test("ecourts-mcp: a named section, CNR or FIR number requires a lookup first", async () => {
+  const { needsSpecificLookup } = await import("../src/lib/ecourts-mcp");
+  for (const q of ["is 498A bailable", "what is 420 now under the new law and how much jail", "what does article 21 say", "BNS की धारा 303 क्या है?", "my FIR is 45 of 2026", "status of MHPU010012342023", "order 39 rule 1 of CPC"]) {
+    assert.equal(needsSpecificLookup(q), true, q);
+  }
+  for (const q of ["what is a lok adalat", "my landlord keeps my deposit", "hello", "I have 2 children"]) {
+    assert.equal(needsSpecificLookup(q), false, q);
+  }
+});
+
+test("ecourts-mcp: new phrasings and Indian-language court words open the right groups", () => {
+  assert.ok(pickToolGroups("what is 420 now under the new law").includes("statute"));
+  assert.ok(pickToolGroups("சென்னையில் எந்த நீதிமன்றங்கள் உள்ளன?").includes("courts"));
+  assert.ok(pickToolGroups("কলকাতার আদালত কোথায়?").includes("courts"));
+});
+
+test("ecourts-mcp: the case search tools cannot filter by a person's name", async () => {
+  const { TOOLS } = await import("../src/lib/ecourts-mcp/catalog");
+  for (const name of ["search_cases", "search_and_get_first_case", "search_and_brief_top_cases"]) {
+    for (const banned of ["petitioners", "respondents", "litigants"]) {
+      assert.equal(TOOLS[name].params?.includes(banned), false, `${name}.${banned}`);
+    }
+  }
+});

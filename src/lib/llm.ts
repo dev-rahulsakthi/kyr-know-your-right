@@ -66,6 +66,8 @@ export interface GenerateAnswerParams {
   /** Tools the model may call (live eCourts lookups), with a lookup cap. */
   tools?: ToolSet;
   maxToolCalls?: number;
+  /** The first step must call a tool (the question names a section, CNR or FIR). */
+  requireTool?: boolean;
 }
 
 export interface LlmUsage {
@@ -159,6 +161,7 @@ interface ModelCall {
   providerOptions?: Parameters<typeof generateText>[0]["providerOptions"];
   tools?: ToolSet;
   maxToolCalls?: number;
+  requireTool?: boolean;
 }
 
 interface ModelReply {
@@ -191,7 +194,11 @@ async function callModel(call: ModelCall): Promise<ModelReply> {
             // Lookup steps, then one last step that must answer in words.
             stopWhen: isStepCount(maxToolCalls + 1),
             prepareStep: ({ stepNumber }: { stepNumber: number }) =>
-              stepNumber >= maxToolCalls ? { toolChoice: "none" as const } : undefined,
+              stepNumber >= maxToolCalls
+                ? { toolChoice: "none" as const }
+                : stepNumber === 0 && call.requireTool
+                ? { toolChoice: "required" as const }
+                : undefined,
           }
         : {}),
     });
@@ -206,7 +213,12 @@ async function callModel(call: ModelCall): Promise<ModelReply> {
         : undefined;
     return { text: result.text.trim(), usage, toolsUsed };
   } catch (err) {
-    logAttempt(call.provider, call.modelId, statusOf(err), errorDetailOf(err));
+    const detail = errorDetailOf(err);
+    logAttempt(call.provider, call.modelId, statusOf(err), detail);
+    // Some models cannot make a forced tool call; let this one choose freely.
+    if (call.requireTool && detail.code === "tool_use_failed") {
+      return callModel({ ...call, requireTool: false });
+    }
     if (isUnknownModelError(err)) {
       const setting =
         call.provider === "groq"
@@ -286,6 +298,7 @@ async function generateAnswerWithProviders({
   maxOutputTokens,
   tools,
   maxToolCalls,
+  requireTool,
 }: GenerateAnswerParams): Promise<GenerateAnswerResult> {
   const groqKey = process.env.GROQ_API_KEY?.trim();
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
@@ -371,10 +384,13 @@ async function generateAnswerWithProviders({
           system,
           messages,
           maxOutputTokens: reasoning ? baseTokens + 300 : baseTokens,
-          maxRetries: i === groqModels.length - 1 ? RETRIES_ON_LAST_MODEL : 0,
+          // No retries: a rate-limited Groq model can ask for a long wait;
+          // for a voice answer it is better to move on to the next model.
+          maxRetries: 0,
           providerOptions: reasoning ? { groq: { reasoningEffort: "low" } } : undefined,
           tools,
           maxToolCalls,
+          requireTool,
         });
         return { usage, text: text || NOT_SURE, provider: "groq", isFallback: false, toolsUsed };
       } catch (err) {
@@ -421,6 +437,7 @@ async function generateAnswerWithProviders({
                 maxRetries: isLast && !anthropicKey ? RETRIES_ON_LAST_MODEL : 0,
                 tools,
                 maxToolCalls,
+                requireTool,
               });
         return {
           text: reply.text || NOT_SURE,
@@ -452,6 +469,7 @@ async function generateAnswerWithProviders({
         maxRetries: RETRIES_ON_LAST_MODEL,
         tools,
         maxToolCalls,
+        requireTool,
       });
       return { text: text || NOT_SURE, provider: "claude", isFallback: false, toolsUsed };
     } catch {

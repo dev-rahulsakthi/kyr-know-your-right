@@ -2,6 +2,7 @@ import {
   buildEcourtsTools,
   ECOURTS_PLAYBOOK,
   MAX_TOOL_CALLS,
+  needsSpecificLookup,
   pickToolGroupsForConversation,
 } from "@/lib/ecourts-mcp";
 import { NextRequest, NextResponse } from "next/server";
@@ -376,6 +377,7 @@ export async function POST(req: NextRequest) {
       attachment,
       tools: ecourtsTools ?? undefined,
       maxToolCalls: MAX_TOOL_CALLS,
+      requireTool: Boolean(ecourtsTools) && needsSpecificLookup(message),
     });
     if (result.toolsUsed && result.toolsUsed.length > 0) {
       sources.push({ label: "eCourtsIndia live lookup" });

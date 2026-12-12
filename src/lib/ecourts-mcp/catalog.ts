@@ -55,18 +55,18 @@ export const TOOLS: Record<string, ToolSpec> = {
   // Finding cases
   search_cases: {
     group: "search",
-    description: "Search court cases by topic, party, advocate, judge, court, type, status or year.",
-    params: ["query", "petitioners", "respondents", "litigants", "advocates", "judges", "courtCodes", "stateCodes", "districtCodes", "caseTypes", "caseStatuses", "filingYears", "nextHearingDateFrom", "nextHearingDateTo"],
+    description: "Search court cases by topic, advocate, judge, court, type, status or year. Never by a private person's name.",
+    params: ["query", "advocates", "judges", "courtCodes", "stateCodes", "districtCodes", "caseTypes", "caseStatuses", "filingYears", "nextHearingDateFrom", "nextHearingDateTo"],
   },
   search_and_get_first_case: {
     group: "search",
-    description: "Search cases and get the details of the top match in one call.",
-    params: ["query", "petitioners", "respondents", "litigants", "advocates", "judges", "courtCodes", "caseTypes", "caseStatuses", "filingYears", "sortBy", "sortOrder"],
+    description: "Search cases by topic, advocate, judge or court and get the top match's details. Never by a private person's name.",
+    params: ["query", "advocates", "judges", "courtCodes", "caseTypes", "caseStatuses", "filingYears", "sortBy", "sortOrder"],
   },
   search_and_brief_top_cases: {
     group: "search",
-    description: "Search cases and get key facts of the top few matches.",
-    params: ["query", "litigants", "advocates", "judges", "courtCodes", "caseTypes", "caseStatuses", "filingYears", "sortBy", "sortOrder", "maxResults"],
+    description: "Search cases by topic, advocate, judge or court and get key facts of the top few. Never by a private person's name.",
+    params: ["query", "advocates", "judges", "courtCodes", "caseTypes", "caseStatuses", "filingYears", "sortBy", "sortOrder", "maxResults"],
   },
   find_filter_values: { group: "search", cache: true, description: "Turn a name (district, court, case type) into the exact code search_cases needs. Free." },
   lookup_enum: { group: "search", cache: true, description: "Valid codes for a search filter. Free." },
@@ -97,14 +97,14 @@ export function toolSpec(name: string): ToolSpec | undefined {
 }
 
 const STATUTE_HINT =
-  /\b(section|sec\.?|s\.\s?\d|ipc|bns|bnss|crpc|bsa|cpc|act|article|bail(able)?|cognizable|punishment|offen[cs]e)\b|धारा|कलम|பிரிவு|ধারা/i;
+  /\b(section|sec\.?|s\.\s?\d|ipc|bns|bnss|crpc|bsa|cpc|act|article|bail(able)?|cognizable|punishment|offen[cs]e|new law|old law|sanhita|nyaya)\b|\b\d{2,3}[a-z]?\s+(now|under)\b|धारा|कलम|பிரிவு|ধারা/i;
 const FIR_HINT = /\bfir\b|first information report|एफ\.?आई\.?आर|एफआईआर/i;
 const CASE_HINT =
   /\b(my case|case status|hearing|next date|order|judg(e)?ment|listed|adjourn|disposed|refresh)\b|सुनवाई|तारीख/i;
 const SEARCH_HINT =
   /\b(cases? (of|against|filed|by|about|on|under)|find (a |the |my )?case|search|judg(e)?ments? (on|about))\b|मुकदमे|केस/i;
 const COURTS_HINT =
-  /\b(court|judge|advocate|docket|cause ?list|listed today|district|high court|supreme court)\b|अदालत|न्यायालय/i;
+  /\b(court|judge|advocate|docket|cause ?list|listed today|district|high court|supreme court)\b|अदालत|न्यायालय|कोर्ट|நீதிமன்ற|கோர்ட்|আদালত|কোর্ট/i;
 
 /** Which tool groups one message needs; none means answer without tools. */
 export function pickToolGroups(question: string): ToolGroup[] {
@@ -119,6 +119,21 @@ export function pickToolGroups(question: string): ToolGroup[] {
     groups.add("search");
   }
   return ALL_TOOL_GROUPS.filter((g) => groups.has(g));
+}
+
+/**
+ * Whether the message names something specific to look up (a section or
+ * article number, a CNR, an FIR number). Then the first step must call a
+ * tool, so the answer comes from the record and not from the model's memory.
+ */
+export function needsSpecificLookup(message: string): boolean {
+  return (
+    Boolean(extractCnrFromText(message)) ||
+    /\bfir\b\D{0,20}\d+/i.test(message) ||
+    /\b(section|sec\.?|s\.|article|art\.?|ipc|bns|bnss|crpc|order)\s*\d+/i.test(message) ||
+    /\b\d{2,3}[a-z]?\b.{0,40}\b(bailable|ipc|bns|new law|punishment|jail)\b/i.test(message) ||
+    /(धारा|कलम|பிரிவு|ধারা)\s*\d+/.test(message)
+  );
 }
 
 /**
