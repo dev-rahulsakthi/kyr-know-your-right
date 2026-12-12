@@ -59,13 +59,14 @@ Point at these; each one is real code with tests (`npm test` → all green).
 
 | | KYR (AI + regex check) | Regex only (no AI) |
 |---|---|---|
-| All fields correct | **96%** (80/83) | 65% |
+| All fields correct | **93–96%** across runs (latest file: `docs/cyber-eval-results.md`) | 65% |
 | UTR / UPI id / scammer's phone | **100%** (31/31) | 100% |
 | Amount lost / date | **100% / 94%** | 81% / 0% |
 | Invented identifiers | **0** | 0 |
 | Time per story | ~1.4 s | instant |
+| Cost per case (paid list prices) | **≈ ₹0.08 typed, ≈ ₹2.6 full voice** | ₹0 |
 
-Say it this way: *"On 20 test stories in five languages, KYR got 96% of fields right, every UTR, UPI id and phone number exactly, and it never invented one. If the AI is down, the regex layer still gets 65% — and still invents nothing."* The stories are synthetic (written by us) — say so if asked.
+Say it this way: *"On 20 test stories in five languages, KYR got 93 to 96% of fields right, every UTR, UPI id and phone number exactly, and it never invented one. If the AI is down, the regex layer still gets 65% — and still invents nothing."* The stories are synthetic (written by us) — say so if asked.
 
 The test set also caught a real bug before the demo: "Rs 8,000 kat gaye" was read as ₹80 lakh (the "k" of "kat" taken as "thousand"). Fixed and covered by a test.
 
@@ -104,3 +105,85 @@ The test set also caught a real bug before the demo: "Rs 8,000 kat gaye" was rea
 - **"What if the AI makes something up?"** — Identifiers not present in the user's words are dropped; the narrative prompt allows only stated facts; the user reviews every field before copying.
 - **"What happens without internet / without AI keys?"** — Local law summaries and regex extraction still work; the PWA offline page shows helplines.
 - **"Is user data stored?"** — No database. Nothing about the case is stored on our server; on-device saving is opt-in and erased by "Clear my data".
+
+
+---
+
+# Round 2: business pitch (jury)
+
+Criteria (25% each): **Problem and market** · **Competition, why voice wins, moat** · **Technical depth and relevance** · **Risks and challenges**.
+
+## 8. Problem and market: numbers to put on the slide
+
+Check each figure against the original reply in Parliament or the PIB/I4C release before the event. Reports differ slightly, so quote ranges.
+
+- **About 24 lakh financial-fraud complaints in 2025** on the national portal (about 19 lakh in 2024), according to a Minister of State reply in Parliament.
+- **About ₹22,500 crore reported lost in 2025.**
+- **About ₹7,000–8,000 crore saved** by fast reporting through the fund-freezing system (CFCFRMS). *Speed of reporting is what saves money. That's the whole product.*
+- **About 3.2 crore calls to 1930 in 2025** (Moneylife). The helpline is overloaded.
+- **RBI rule (circular RBI/2017-18/15, 6 July 2017):** for *unauthorised* electronic transactions, the customer's liability is zero if they report within 3 working days, and the bank must credit the amount within 10 working days. KYR shows "days since it happened" and adds this to the bank letter. Note that it does not cover payments the victim made themselves.
+
+**Who:** a cyber-fraud victim in the first hours after the fraud. They're panicking, often more at ease in Hindi, Marathi, Tamil or Bengali than in an English form, and don't know what a UTR is.
+
+**Opportunity (bottom-up, say it this way):** "24 lakh reported cases a year, and many more go unreported. At ₹20–50 per case paid by a bank or insurer for a complaint that's complete and filed on time, that's **₹50–120 crore a year in India from reported cases alone**, before adding fraud-prevention products." *(This is our estimate. Say so.)*
+
+## 9. Competition, why voice wins, and the moat
+
+| Option today | What it does | Where it falls short |
+|---|---|---|
+| **1930 helpline** | Human operators register the complaint | Overloaded (≈3.2 crore calls a year); the victim must have the details ready |
+| **cybercrime.gov.in** | The official complaint form | A long English form with OTP login; the victim must know their UTR and gather evidence |
+| **Bank chatbots and helplines** | Block card or UPI | One bank only; no police complaint, no follow-up |
+| **Truecaller and spam blockers** | Warn before the fraud | Nothing after the money has gone |
+| **Legal AI** (Nyayanidhi, NyayAssist, NyayaMitra) | Help lawyers; text-based citizen Q&A | Not built for a cyber-fraud victim; mostly text and English |
+
+**Our spot:** we found no other tool that takes a victim from **a spoken story to a ready complaint, a 1930 alert, a bank letter and follow-up, in Indian languages**, in about a minute.
+
+**Why voice wins:** people tell a scam as a story; 85%+ of Indians aren't fluent in English; typing in Indian languages is hard; and the victim is often still on the phone with their bank (hands-free). *This jury already invests in voice (Peak XV and Together Fund are both in Wispr Flow), so don't argue that voice matters. Show that it's the only interface that works here.*
+
+**Moat (be honest: it's built over time, not by the code):**
+1. **Distribution:** banks, cyber cells and NGOs send victims to KYR with their own link (`?partner=`; demo: `?partner=demo-bank`). Once embedded in a bank's fraud process, it's hard to replace.
+2. **An evaluation set and accuracy record in Indian languages** that grows with every case and dialect.
+3. **Trust by design:** no database, nothing invented (0 in testing), never asks for an OTP or PIN. That matters in a market full of fake "recovery agents".
+4. **Roadmap (say "roadmap", it has privacy questions):** with consent, an anonymised map of scammer UPI IDs and phone numbers reported across cases, shared with banks so they can freeze accounts sooner.
+
+**Business model:**
+- **Banks** (B2B2C): fewer disputes that arrive late or incomplete, and help meeting the RBI timelines.
+- **Insurers** with cyber-insurance policies.
+- **State police and cyber cells**, through government digital-public-good or CSR budgets.
+- Always free for the victim.
+
+## 10. Technical depth and relevance: the 30-second proof
+
+- 20 labelled stories in 5 languages: **93–96% of fields correct, 100% on UTR, UPI ID and phone, 0 invented**. Without AI, the regex layer alone gets 65% (`npm run eval:cyber`).
+- **About 1.4 s per story; "ready in N seconds" shows on screen.** Cost is about ₹0.08 for the AI per case and about ₹2.6 for a full voice case at paid list prices.
+- A never-fail chain of AI providers: Groq, then a second Groq model, then Gemini, then Claude, then local summaries.
+- Voice from start to finish: hand-off from chat, spoken questions for missing details, voice commands in 5 languages, hands-free with "Hey Kural".
+- The test set caught a real bug before the demo: "Rs 8,000 kat gaye" was read as ₹80 lakh.
+
+## 11. Risks and challenges (show this table, don't wait to be asked)
+
+| Risk | What could go wrong | How we handle it |
+|---|---|---|
+| AI invents a fact in a police statement | A false detail in a legal complaint | Identifiers not in the user's words are dropped; the narrative must use only stated facts; the user reviews every field; 0 invented in testing |
+| Unauthorised practice of law | Seen as giving legal advice | "Information, not advice" throughout; KYR never files for the user; NALSA 15100 shown for free legal aid |
+| Privacy (DPDP Act) | Sensitive financial data | No database; on-device saving is opt-in; status text redacted before AI; screenshots read once and not stored; own account number masked |
+| Dependence on AI providers | Rate limits, outages, price rises | Chain of 4 providers plus a local fallback; ≈ ₹2.6 per case even at paid prices |
+| The official portal changes | Field order or categories change | Portal mapping lives in one file (`PORTAL_CATEGORY`, `buildPortalFields`); partners report changes |
+| Scammers misuse KYR (fake "recovery" sites copying it) | Brand abuse | Never asks for OTP or PIN, says so on screen; partner names only from an allow-list, so a link can't fake "sent by SBI" |
+| Dialects and speech accuracy | Wrong details from voice | Every field is shown for checking; typed and screenshot input as backups; the test set grows by dialect |
+| Adoption: a panicking user won't find a new app | No users | Distribution through banks, 1930 operators, police stations; "Send to family" spreads it |
+
+## 12. Juror cheat sheet (one line each, prepare these answers)
+
+Juror lenses come from public professional information and are our best guess. **Confirm Dhruv Jain's current firm** (we found an Elevation Capital profile, not a Peak XV one) and **whether "Kiran Bangalore" is Kiran R (Microsoft, Applied ML)**.
+
+| Juror | Likely lens | Their probable question | Our answer in one breath |
+|---|---|---|---|
+| **Vaishak Prashanth** (Nexus) | Market size, a sharp insight, India consumer and fintech | "Who pays, and how big is this?" | "Banks and insurers pay per complete, on-time complaint. 24 lakh cases a year. The insight: the first hours decide whether money is saved, and voice is what makes the first hours usable." |
+| **Dhruv Jain** (AI investor) | Scale, enterprise distribution, defensibility | "Why can't Sarvam or a bank build this in a quarter?" | "They could build a voice bot. The value is fraud-specific extraction, measured accuracy, the legal steps and distribution across banks. A bank won't help another bank's customer; we work across all banks." |
+| **Gajendra Jangid** (Cars24) | Consumer trust, brand, getting users at scale | "How do you get the first 1 lakh users?" | "Through the people a victim already calls: 1930 operators, bank fraud desks, police stations, using a partner link. And families: 'Send to family' spreads it. Brand promise: we never ask for your OTP." |
+| **Kaushik Srinivasan** (Together Fund, ex-PM at Urban Company) | 10x better, not 10%; does it actually work? | "What's 10x here?" | Demo: the portal form vs. speaking for 30 s → "ready in N seconds". Then the numbers: 93–96% accurate, 0 invented. |
+| **Suhas Motwani** (The Product Folks) | Product craft, a real user, what you chose not to do | "What did users tell you?" | Quote 2–3 real people. "We deliberately don't file for the user: it needs their OTP, and the complaint is their legal statement." |
+| **Kiran (Microsoft, Applied ML)** | Evaluation, failure modes, cost, response time | "How do you know it's accurate, and what happens when it fails?" | The eval table, the fallback chain, ≈ ₹0.08 per AI case, 1.4 s, and the ₹80 lakh bug the test set caught. |
+| **Amar Srivastava** (Scaler; early team at Doubtnut) | Non-English mass-market users; can the team carry it? | "Does it really work for a Hindi-speaking user?" | **Demo in Hindi**, including Hinglish. Then the plan for the next 90 days: 2 partner pilots and an Indian-language review. |

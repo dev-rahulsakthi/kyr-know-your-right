@@ -99,6 +99,7 @@ async function handleIntake(body: IntakeBody) {
   let draft: CyberCaseDraft = heuristic;
   let aiUsed = false;
   let provider: string | null = null;
+  let usage: { model: string; inputTokens: number; outputTokens: number } | null = null;
 
   try {
     const result = await generateAnswer({
@@ -115,6 +116,7 @@ async function handleIntake(body: IntakeBody) {
         draft = mergeDrafts(normalizeAiDraft(parsed), heuristic, description);
         aiUsed = true;
         provider = result.provider;
+        usage = result.usage ?? null;
       }
     }
   } catch {
@@ -126,6 +128,8 @@ async function handleIntake(body: IntakeBody) {
     draft,
     aiUsed,
     provider,
+    // Token counts only (no content), for cost measurement.
+    usage,
     ...safetyFlags(description),
   });
 }

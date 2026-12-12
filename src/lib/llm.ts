@@ -50,8 +50,16 @@ export interface GenerateAnswerParams {
   maxOutputTokens?: number;
 }
 
+export interface LlmUsage {
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export interface GenerateAnswerResult {
   text: string;
+  /** Token counts when the provider reports them (Groq). */
+  usage?: LlmUsage;
   provider: "groq" | "gemini" | "claude" | "local";
   isFallback: boolean;
   usedLocalLaw?: {
@@ -120,7 +128,7 @@ async function callGroqWithRetries(
   model: string,
   messages: Array<{ role: string; content: string }>,
   maxTokens = 600,
-  opts: { retryRateLimit?: boolean } = {}
+  opts: { retryRateLimit?: boolean; onUsage?: (u: LlmUsage) => void } = {}
 ): Promise<string> {
   let lastError: unknown;
   const retryRateLimit = opts.retryRateLimit ?? true;
@@ -190,7 +198,15 @@ async function callGroqWithRetries(
 
       const data = (await res.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
       };
+      if (data.usage) {
+        opts.onUsage?.({
+          model,
+          inputTokens: data.usage.prompt_tokens ?? 0,
+          outputTokens: data.usage.completion_tokens ?? 0,
+        });
+      }
       const text = data.choices?.[0]?.message?.content || "";
       return text.trim();
     } catch (err) {
@@ -357,6 +373,7 @@ async function generateAnswerWithProviders({
     ];
 
     let lastGroqError: unknown = null;
+    let usage: LlmUsage | undefined;
     for (const [i, model] of groqModels.entries()) {
       try {
         const text = await callGroqWithRetries(
@@ -365,9 +382,15 @@ async function generateAnswerWithProviders({
           messages,
           maxOutputTokens ?? 600,
           // With another model left to try, a rate limit moves on at once.
-          { retryRateLimit: i === groqModels.length - 1 }
+          {
+            retryRateLimit: i === groqModels.length - 1,
+            onUsage: (u) => {
+              usage = u;
+            },
+          }
         );
         return {
+          usage,
           text:
             text ||
             "I am not sure. Please call NALSA free legal aid at 15100.",

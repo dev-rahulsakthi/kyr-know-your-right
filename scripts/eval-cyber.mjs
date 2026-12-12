@@ -22,6 +22,22 @@ const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
 const DELAY_MS = Number(process.env.EVAL_DELAY_MS || 2500); // stay under free-tier rate limits
 
 const fixture = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/cyber-eval.json"), "utf8"));
+// List prices used for the cost estimate. Check groq.com/pricing and
+// sarvam.ai/api-pricing before quoting; the conservative figures are used.
+const PRICES = {
+  usdToInr: 88,
+  groqPerMillion: {
+    "qwen/qwen3.8-27b": { in: 0.8, out: 4.0 },
+    "openai/gpt-oss-120b": { in: 0.33, out: 0.71 },
+  },
+  sttInrPerHour: 30, // Sarvam saaras
+  ttsInrPer10kChars: 30, // Sarvam bulbul v3
+  // A voice case: ~45 s of the user speaking (story + answers), and KYR
+  // speaking the summary, the 1930 alert and ~3 questions (~700 characters).
+  voiceSecondsPerCase: 45,
+  spokenCharsPerCase: 700,
+};
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const live = [];
@@ -46,6 +62,7 @@ for (const [i, c] of fixture.cases.entries()) {
   const score = scoreDraft(c, data.draft);
   score.ms = Date.now() - started;
   score.aiUsed = Boolean(data.aiUsed);
+  score.usage = data.usage || null;
   live.push(score);
   const wrong = EVAL_FIELDS.filter((f) => score.fields[f] === false);
   console.log(`${c.id.padEnd(22)} ${String(score.ms).padStart(5)}ms ${score.aiUsed ? "AI   " : "regex"} ${wrong.length ? "wrong: " + wrong.join(", ") : "all correct"}${score.invented.length ? "  INVENTED: " + score.invented.join(", ") : ""}`);
@@ -59,6 +76,31 @@ const pct = ({ correct, checked }) => (checked ? `${correct}/${checked} (${Math.
 const LABEL = { fraudType: "Fraud type", amount: "Amount lost", date: "Date (incl. \"yesterday\")", utr: "UTR / transaction id", upi: "Scammer's UPI id", phone: "Scammer's phone" };
 const times = live.map((s) => s.ms).sort((a, b) => a - b);
 const median = times.length ? times[Math.floor(times.length / 2)] : 0;
+
+const usages = live.map((s) => s.usage).filter(Boolean);
+const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+const llmInr = avg(
+  usages.map((u) => {
+    const p = PRICES.groqPerMillion[u.model] || PRICES.groqPerMillion["qwen/qwen3.8-27b"];
+    return ((u.inputTokens * p.in + u.outputTokens * p.out) / 1e6) * PRICES.usdToInr;
+  })
+);
+const sttInr = (PRICES.voiceSecondsPerCase / 3600) * PRICES.sttInrPerHour;
+const ttsInr = (PRICES.spokenCharsPerCase / 10000) * PRICES.ttsInrPer10kChars;
+const costSection = usages.length
+  ? `## Cost per case (estimate)
+
+| Part | Basis | ₹ per case |
+|---|---|---|
+| AI intake | measured: ${Math.round(avg(usages.map((u) => u.inputTokens)))} input + ${Math.round(avg(usages.map((u) => u.outputTokens)))} output tokens on average (${[...new Set(usages.map((u) => u.model))].join(", ")}) | ${llmInr.toFixed(2)} |
+| Speech to text | assumed ${PRICES.voiceSecondsPerCase} s of speech at ₹${PRICES.sttInrPerHour}/hour | ${sttInr.toFixed(2)} |
+| Spoken replies | assumed ${PRICES.spokenCharsPerCase} characters at ₹${PRICES.ttsInrPer10kChars}/10,000 | ${ttsInr.toFixed(2)} |
+| **Total, full voice case** | | **₹${(llmInr + sttInr + ttsInr).toFixed(2)}** |
+| Total, typed case | AI intake only | ₹${llmInr.toFixed(2)} |
+
+Paid list prices (conservative; US$1 = ₹${PRICES.usdToInr}). On the free tiers used in the demo the cost is ₹0. Hosting is not included.
+`
+  : "";
 
 const md = `# Cyber fraud intake: accuracy on ${fixture.cases.length} labelled stories
 
@@ -75,9 +117,11 @@ ${EVAL_FIELDS.map((f) => `| ${LABEL[f]} | ${pct(A.perField[f])} | ${pct(L.perFie
 - Median time per story: ${(median / 1000).toFixed(1)} s.
 - A field counts as correct only on an exact match. Fields a story does not mention are not scored.
 
+${costSection}
 ## Misses
 
 ${live.filter((s) => EVAL_FIELDS.some((f) => s.fields[f] === false) || s.invented.length).map((s) => `- \`${s.id}\`: ${EVAL_FIELDS.filter((f) => s.fields[f] === false).join(", ") || "-"}${s.invented.length ? `; invented: ${s.invented.join(", ")}` : ""}`).join("\n") || "None."}
 `;
 fs.writeFileSync(path.join(root, "docs/cyber-eval-results.md"), md);
+if (usages.length) console.log(`Cost per case: AI ₹${llmInr.toFixed(2)}, full voice ₹${(llmInr + sttInr + ttsInr).toFixed(2)}`);
 console.log(`\nAI-handled: ${pct(A.overall)} (${aiCases}/${live.length} stories). Live: ${pct(L.overall)}, invented ${L.inventedCount}. Regex only: ${pct(O.overall)}. Wrote docs/cyber-eval-results.md`);
