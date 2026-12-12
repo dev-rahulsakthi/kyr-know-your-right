@@ -1,4 +1,3 @@
-import { hasCustodySignal } from "./custody";
 import fs from "fs";
 import path from "path";
 import { TopicId } from "./types";
@@ -105,7 +104,6 @@ export function selectRelevantLawFiles(
       if ((q.includes("rent") || q.includes("evict") || q.includes("tenant") || q.includes("landlord")) && meta.fileName.includes("tenancy")) score += 5;
       if ((q.includes("gratuity") || q.includes("labour code")) && meta.fileName.includes("labour_codes")) score += 5;
       if ((q.includes("maintenance") || q.includes("alimony") || q.includes("144") || q.includes("125")) && meta.fileName.includes("maintenance")) score += 5;
-      if (meta.fileName.includes("arrest_custody") && hasCustodySignal(question)) score += 8;
       if (topic === "labour" && (meta.fileName.includes("wages") || meta.fileName.includes("labour"))) score += 2;
       if (topic === "consumer" && meta.fileName.includes("consumer")) score += 3;
       if (topic === "police_fir" && meta.fileName.includes("fir")) score += 3;

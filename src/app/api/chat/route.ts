@@ -1,11 +1,9 @@
-import { CUSTODY_GUIDE, hasCustodySignal } from "@/lib/custody";
 import {
-  ECOURTS_TOOL_RULES,
+  buildEcourtsTools,
+  ECOURTS_PLAYBOOK,
   MAX_TOOL_CALLS,
-  openEcourtsTools,
-  pickToolGroups,
-  type EcourtsToolSession,
-} from "@/lib/ecourts-agent";
+  pickToolGroupsForConversation,
+} from "@/lib/ecourts-mcp";
 import { NextRequest, NextResponse } from "next/server";
 import { chatAttachmentSchema, chatRequestSchema, parseBody } from "@/lib/api-schemas";
 import { recordCounterEvent } from "@/lib/counters";
@@ -13,7 +11,6 @@ import {
   loadLawsContextFallback,
   loadNalsaProcessContext,
   selectRelevantLawFiles,
-  loadAllParsedLawFiles,
 } from "@/lib/laws";
 import {
   extractCnrFromText,
@@ -79,7 +76,6 @@ function formatNormalizedCaseForLlm(c: CaseRecord): string {
 }
 
 export async function POST(req: NextRequest) {
-  let ecourts: EcourtsToolSession | null = null;
   try {
     const body = parseBody(chatRequestSchema, await req.json().catch(() => null));
     if (!body) {
@@ -158,18 +154,13 @@ export async function POST(req: NextRequest) {
         process.env.ANTHROPIC_API_KEY?.trim()
     );
 
-    // Court and law questions get live eCourts lookups (images and PDFs don't).
-    // The tools then replace the pre-fetched statute text and court search.
-    // Custody conversations keep their guide on follow-up turns too
-    // ("it's FIR 123, Anna Nagar station").
-    const custody =
-      hasCustodySignal(message) ||
-      history.slice(-4).some((turn) => turn.role === "user" && hasCustodySignal(turn.text));
-    const toolGroups =
+    // Court and law questions get live eCourts tools, chosen from the whole
+    // conversation so follow-ups keep them (images and PDFs don't). The tools
+    // then replace the pre-fetched statute text and court search.
+    const ecourtsTools =
       hasLiveLlm && !attachment
-        ? [...new Set([...pickToolGroups(message), ...(custody ? (["fir", "case"] as const) : [])])]
-        : [];
-    ecourts = toolGroups.length > 0 ? await openEcourtsTools(toolGroups) : null;
+        ? await buildEcourtsTools(pickToolGroupsForConversation(message, history))
+        : null;
 
     let usedLawFallback = false;
     let usedLocalLaw: {
@@ -201,7 +192,7 @@ export async function POST(req: NextRequest) {
 
     if (hasLiveLlm) {
       const nalsaContext = loadNalsaProcessContext();
-      const [liveSections, courtSearch] = ecourts
+      const [liveSections, courtSearch] = ecourtsTools
         ? [null, null]
         : await Promise.all([
             fetchLawSectionsForQuestion(message, resolvedCaseContext, topic),
@@ -211,7 +202,7 @@ export async function POST(req: NextRequest) {
           ]);
 
       let lawContext = "";
-      if (ecourts) {
+      if (ecourtsTools) {
         // Keep the prompt small: Groq's free tier allows 8,000 tokens a
         // minute per model, and every lookup step sends the prompt again.
         const matchedLocal = selectRelevantLawFiles(message, topic).slice(0, 2);
@@ -339,18 +330,6 @@ export async function POST(req: NextRequest) {
         )}`;
       }
 
-      // The checked custody summary goes in whatever else was found.
-      if (custody && !lawContext.includes("arrest_custody_rights.txt")) {
-        const custodyFile = loadAllParsedLawFiles().find((f) =>
-          f.fileName.includes("arrest_custody")
-        );
-        if (custodyFile) {
-          lawContext = [lawContext, `=== ${custodyFile.fileName} ===\n${custodyFile.body}`]
-            .filter(Boolean)
-            .join("\n\n");
-        }
-      }
-
       contextBlock = [
         topic ? `Selected topic area: ${topic}` : "",
         lawContext,
@@ -382,33 +361,22 @@ export async function POST(req: NextRequest) {
     const baseSystem = body.caseExplain
       ? CASE_EXPLAIN_SYSTEM_PROMPT
       : SYSTEM_PROMPT;
-    const systemPrompt = [
-      emergency
-        ? `The user may be in danger. Start with the emergency numbers, keep it short and calm, then give general information.\n\n${baseSystem}`
-        : baseSystem,
-      custody ? CUSTODY_GUIDE : "",
-    ]
-      .filter(Boolean)
-      .join("\n\n");
+    const systemPrompt = emergency
+      ? `The user may be in danger. Start with the emergency numbers, keep it short and calm, then give general information.\n\n${baseSystem}`
+      : baseSystem;
 
-    let result: Awaited<ReturnType<typeof generateAnswer>>;
-    try {
-      result = await generateAnswer({
-        system: ecourts ? `${systemPrompt}\n\n${ECOURTS_TOOL_RULES}` : systemPrompt,
-        context: contextBlock,
-        question: message,
-        lang: languageCode,
-        topic,
-        history,
-        caseContext: resolvedCaseContext,
-        attachment,
-        tools: ecourts?.tools,
-        maxToolCalls: MAX_TOOL_CALLS,
-      });
-    } finally {
-      await ecourts?.close();
-      ecourts = null;
-    }
+    const result = await generateAnswer({
+      system: ecourtsTools ? `${systemPrompt}\n\n${ECOURTS_PLAYBOOK}` : systemPrompt,
+      context: contextBlock,
+      question: message,
+      lang: languageCode,
+      topic,
+      history,
+      caseContext: resolvedCaseContext,
+      attachment,
+      tools: ecourtsTools ?? undefined,
+      maxToolCalls: MAX_TOOL_CALLS,
+    });
     if (result.toolsUsed && result.toolsUsed.length > 0) {
       sources.push({ label: "eCourtsIndia live lookup" });
     }
@@ -441,7 +409,6 @@ export async function POST(req: NextRequest) {
       toolsUsed: result.toolsUsed ?? [],
     });
   } catch (err) {
-    await ecourts?.close();
     recordCounterEvent("error_5xx");
     if (err instanceof LlmConfigError || err instanceof LlmUnavailableError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
