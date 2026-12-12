@@ -29,6 +29,7 @@
     "tests/cyber.test.ts",
     "tests/cyber-eval.test.ts",
     "tests/law-search.test.ts",
-    "tests/api-schemas.test.ts"
+    "tests/api-schemas.test.ts",
+    "tests/ecourts-agent.test.ts"
   ]
 }

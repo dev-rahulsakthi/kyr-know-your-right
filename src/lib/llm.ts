@@ -1,7 +1,14 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogle } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
-import { APICallError, generateText, type LanguageModel, type ModelMessage } from "ai";
+import {
+  APICallError,
+  generateText,
+  isStepCount,
+  type LanguageModel,
+  type ModelMessage,
+  type ToolSet,
+} from "ai";
 import { VERIFIED_HELPLINES } from "./helplines";
 import { selectRelevantLawFiles } from "./laws";
 import { hasEmergencySignal, hasOutcomeOrDraftingRequest } from "./safety";
@@ -9,6 +16,8 @@ import { CaseRecord, LanguageCode } from "./types";
 
 /** One model call, retries included, gives up after this long. */
 const ATTEMPT_TIMEOUT_MS = 25_000;
+/** Lookups add round trips, so a call with tools gets longer. */
+const TOOL_ATTEMPT_TIMEOUT_MS = 40_000;
 /**
  * Retries the AI SDK makes itself (with its own exponential backoff) on
  * rate limits and server errors. With another model or provider left to
@@ -54,6 +63,9 @@ export interface GenerateAnswerParams {
   geminiCallerOverride?: (model: string) => Promise<string>;
   /** Optional output token cap (defaults to the chat limits). */
   maxOutputTokens?: number;
+  /** Tools the model may call (live eCourts lookups), with a lookup cap. */
+  tools?: ToolSet;
+  maxToolCalls?: number;
 }
 
 export interface LlmUsage {
@@ -68,6 +80,8 @@ export interface GenerateAnswerResult {
   usage?: LlmUsage;
   provider: "groq" | "gemini" | "claude" | "local";
   isFallback: boolean;
+  /** eCourts tools the model called to answer, in order. */
+  toolsUsed?: string[];
   usedLocalLaw?: {
     title: string;
     lastVerified: string;
@@ -88,9 +102,20 @@ function statusOf(err: unknown): number {
   return 500;
 }
 
-function logAttempt(provider: ProviderName, model: string, status: number): void {
-  // Log only provider, model and status code (never keys, prompts, or user text)
-  console.warn(JSON.stringify({ provider, model, status }));
+function logAttempt(provider: ProviderName, model: string, status: number, code?: string): void {
+  // Log only provider, model, status and error code (never keys, prompts, or user text)
+  console.warn(JSON.stringify({ provider, model, status, ...(code ? { code } : {}) }));
+}
+
+/** The provider's short error code (e.g. "tool_use_failed"), never its message. */
+function errorCodeOf(err: unknown): string | undefined {
+  if (!APICallError.isInstance(err) || !err.responseBody) return undefined;
+  try {
+    const code = (JSON.parse(err.responseBody) as { error?: { code?: unknown } }).error?.code;
+    return typeof code === "string" && /^[a-z_]{1,40}$/.test(code) ? code : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A model name the provider does not know is a setup problem, not an outage. */
@@ -114,13 +139,24 @@ interface ModelCall {
   maxOutputTokens: number;
   maxRetries: number;
   providerOptions?: Parameters<typeof generateText>[0]["providerOptions"];
+  tools?: ToolSet;
+  maxToolCalls?: number;
+}
+
+interface ModelReply {
+  text: string;
+  usage?: LlmUsage;
+  /** Names of the tools the model called, in order. */
+  toolsUsed: string[];
 }
 
 /**
  * One model call through the AI SDK. Throws LlmConfigError for an unknown
  * model name; any other failure is rethrown for the caller to move on.
  */
-async function callModel(call: ModelCall): Promise<{ text: string; usage?: LlmUsage }> {
+async function callModel(call: ModelCall): Promise<ModelReply> {
+  const hasTools = Boolean(call.tools && Object.keys(call.tools).length > 0);
+  const maxToolCalls = call.maxToolCalls ?? 3;
   try {
     const result = await generateText({
       model: call.model,
@@ -129,9 +165,19 @@ async function callModel(call: ModelCall): Promise<{ text: string; usage?: LlmUs
       maxOutputTokens: call.maxOutputTokens,
       temperature: 0.2,
       maxRetries: call.maxRetries,
-      abortSignal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+      abortSignal: AbortSignal.timeout(hasTools ? TOOL_ATTEMPT_TIMEOUT_MS : ATTEMPT_TIMEOUT_MS),
       providerOptions: call.providerOptions,
+      ...(hasTools
+        ? {
+            tools: call.tools,
+            // Lookup steps, then one last step that must answer in words.
+            stopWhen: isStepCount(maxToolCalls + 1),
+            prepareStep: ({ stepNumber }: { stepNumber: number }) =>
+              stepNumber >= maxToolCalls ? { toolChoice: "none" as const } : undefined,
+          }
+        : {}),
     });
+    const toolsUsed = result.steps.flatMap((step) => step.toolCalls.map((c) => c.toolName));
     const usage =
       result.usage.inputTokens !== undefined || result.usage.outputTokens !== undefined
         ? {
@@ -140,9 +186,9 @@ async function callModel(call: ModelCall): Promise<{ text: string; usage?: LlmUs
             outputTokens: result.usage.outputTokens ?? 0,
           }
         : undefined;
-    return { text: result.text.trim(), usage };
+    return { text: result.text.trim(), usage, toolsUsed };
   } catch (err) {
-    logAttempt(call.provider, call.modelId, statusOf(err));
+    logAttempt(call.provider, call.modelId, statusOf(err), errorCodeOf(err));
     if (isUnknownModelError(err)) {
       const setting =
         call.provider === "groq"
@@ -220,6 +266,8 @@ async function generateAnswerWithProviders({
   attachment = null,
   geminiCallerOverride,
   maxOutputTokens,
+  tools,
+  maxToolCalls,
 }: GenerateAnswerParams): Promise<GenerateAnswerResult> {
   const groqKey = process.env.GROQ_API_KEY?.trim();
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
@@ -298,7 +346,7 @@ async function generateAnswerWithProviders({
       const reasoning = /gpt-oss/i.test(modelId);
       const baseTokens = maxOutputTokens ?? 600;
       try {
-        const { text, usage } = await callModel({
+        const { text, usage, toolsUsed } = await callModel({
           provider: "groq",
           modelId,
           model: groq(modelId),
@@ -307,8 +355,10 @@ async function generateAnswerWithProviders({
           maxOutputTokens: reasoning ? baseTokens + 300 : baseTokens,
           maxRetries: i === groqModels.length - 1 ? RETRIES_ON_LAST_MODEL : 0,
           providerOptions: reasoning ? { groq: { reasoningEffort: "low" } } : undefined,
+          tools,
+          maxToolCalls,
         });
-        return { usage, text: text || NOT_SURE, provider: "groq", isFallback: false };
+        return { usage, text: text || NOT_SURE, provider: "groq", isFallback: false, toolsUsed };
       } catch (err) {
         lastGroqError = err;
       }
@@ -341,10 +391,9 @@ async function generateAnswerWithProviders({
     for (const [i, modelId] of modelsToTry.entries()) {
       const isLast = i === modelsToTry.length - 1;
       try {
-        const text = geminiCallerOverride
-          ? (await callOverride(modelId, geminiCallerOverride)).trim()
-          : (
-              await callModel({
+        const reply: ModelReply = geminiCallerOverride
+          ? { text: (await callOverride(modelId, geminiCallerOverride)).trim(), toolsUsed: [] }
+          : await callModel({
                 provider: "gemini",
                 modelId,
                 model: google!(modelId),
@@ -352,9 +401,15 @@ async function generateAnswerWithProviders({
                 messages,
                 maxOutputTokens: maxOutputTokens ?? (isBinaryAttachment ? 700 : 600),
                 maxRetries: isLast && !anthropicKey ? RETRIES_ON_LAST_MODEL : 0,
-              })
-            ).text;
-        return { text: text || NOT_SURE, provider: "gemini", isFallback: false };
+                tools,
+                maxToolCalls,
+              });
+        return {
+          text: reply.text || NOT_SURE,
+          provider: "gemini",
+          isFallback: false,
+          toolsUsed: reply.toolsUsed,
+        };
       } catch (err) {
         if (err instanceof LlmConfigError && isLast && !anthropicKey) {
           throw err;
@@ -369,7 +424,7 @@ async function generateAnswerWithProviders({
     const modelId = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-5-5";
     try {
       const anthropic = createAnthropic({ apiKey: anthropicKey });
-      const { text } = await callModel({
+      const { text, toolsUsed } = await callModel({
         provider: "claude",
         modelId,
         model: anthropic(modelId),
@@ -377,8 +432,10 @@ async function generateAnswerWithProviders({
         messages,
         maxOutputTokens: maxOutputTokens ?? 650,
         maxRetries: RETRIES_ON_LAST_MODEL,
+        tools,
+        maxToolCalls,
       });
-      return { text: text || NOT_SURE, provider: "claude", isFallback: false };
+      return { text: text || NOT_SURE, provider: "claude", isFallback: false, toolsUsed };
     } catch {
       throw new LlmUnavailableError();
     }

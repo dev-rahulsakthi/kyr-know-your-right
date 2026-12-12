@@ -1,3 +1,9 @@
+import {
+  ECOURTS_TOOL_RULES,
+  MAX_TOOL_CALLS,
+  needsEcourtsTools,
+  openEcourtsTools,
+} from "@/lib/ecourts-agent";
 import { NextRequest, NextResponse } from "next/server";
 import { chatAttachmentSchema, chatRequestSchema, parseBody } from "@/lib/api-schemas";
 import { recordCounterEvent } from "@/lib/counters";
@@ -335,16 +341,26 @@ export async function POST(req: NextRequest) {
       ? `The user may be in danger. Start with the emergency numbers, keep it short and calm, then give general information.\n\n${baseSystem}`
       : baseSystem;
 
-    const result = await generateAnswer({
-      system: systemPrompt,
-      context: contextBlock,
-      question: message,
-      lang: languageCode,
-      topic,
-      history,
-      caseContext: resolvedCaseContext,
-      attachment,
-    });
+    // Court and law questions get live eCourts lookups (Images and PDFs don't).
+    const ecourts =
+      !attachment && needsEcourtsTools(message) ? await openEcourtsTools() : null;
+    let result: Awaited<ReturnType<typeof generateAnswer>>;
+    try {
+      result = await generateAnswer({
+        system: ecourts ? `${systemPrompt}\n\n${ECOURTS_TOOL_RULES}` : systemPrompt,
+        context: contextBlock,
+        question: message,
+        lang: languageCode,
+        topic,
+        history,
+        caseContext: resolvedCaseContext,
+        attachment,
+        tools: ecourts?.tools,
+        maxToolCalls: MAX_TOOL_CALLS,
+      });
+    } finally {
+      await ecourts?.close();
+    }
 
     recordCounterEvent("chat_turn");
     if (result.isFallback) {
@@ -371,6 +387,7 @@ export async function POST(req: NextRequest) {
       usedLocalLaw: effectiveLocalLaw,
       emergency,
       sources,
+      toolsUsed: result.toolsUsed ?? [],
     });
   } catch (err) {
     recordCounterEvent("error_5xx");
