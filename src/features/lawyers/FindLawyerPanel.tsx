@@ -38,7 +38,6 @@ import {
 
 export interface FindLawyerPanelProps {
   languageCode: LanguageCode;
-  sarvamConfigured: boolean;
   sttConfigured?: boolean;
   onSpeakText: (text: string, replyLanguage?: LanguageCode) => Promise<void>;
   onVoiceStateChange?: (state: "idle" | "listening" | "thinking" | "speaking") => void;
@@ -66,7 +65,6 @@ const DEFAULT_FILTERS: LawyerResultsFilterState = {
 
 export default function FindLawyerPanel({
   languageCode,
-  sarvamConfigured,
   sttConfigured,
   onSpeakText,
   onVoiceStateChange,
@@ -454,7 +452,7 @@ export default function FindLawyerPanel({
     onVoiceStateChange?.("listening");
     logLawyerVoiceDebug("mic-start", { recognizerState: "listening" });
 
-    const canUseSttApi = sarvamConfigured || sttConfigured;
+    const canUseSttApi = sttConfigured;
     const processRecordedBlob = async (blob: Blob) => {
       recorderStopRef.current = null;
       setLocalListening(false);
@@ -586,8 +584,7 @@ export default function FindLawyerPanel({
     onVoiceStateChange,
     pauseHandsFree,
     resumeHandsFree,
-    sarvamConfigured,
-    speechSupported,
+      speechSupported,
     stopManualMic,
     sttConfigured,
   ]);

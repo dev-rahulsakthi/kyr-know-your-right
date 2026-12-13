@@ -127,7 +127,7 @@ test("speakText dedupes by messageId so one reply is spoken exactly once", async
     speechSynthesis: {
       cancel: () => {},
       resume: () => {},
-      getVoices: () => [{ lang: "en-IN", name: "TestVoice", voiceURI: "v1" }],
+      getVoices: () => [{ lang: "en-IN", name: "TestVoice", voiceURI: "v1", localService: true }],
       speak: (u: { onend?: () => void }) => {
         speakCalls++;
         setTimeout(() => u.onend?.(), 5);
@@ -169,7 +169,7 @@ test("new speakText cancels previous in-flight utterance via generation token", 
         cancelCount++;
       },
       resume: () => {},
-      getVoices: () => [{ lang: "en-IN", name: "TestVoice", voiceURI: "v1" }],
+      getVoices: () => [{ lang: "en-IN", name: "TestVoice", voiceURI: "v1", localService: true }],
       speak: (u: { text: string; onend?: () => void }) => {
         spokenTexts.push(u.text);
         setTimeout(() => u.onend?.(), 20);
@@ -196,6 +196,7 @@ test("startBrowserSpeechRecognition enforces single active instance", () => {
   let stopCalls = 0;
 
   class FakeRecognition {
+    processLocally = false;
     lang = "";
     interimResults = false;
     maxAlternatives = 1;

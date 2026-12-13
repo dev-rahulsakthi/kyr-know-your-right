@@ -220,18 +220,18 @@ test("hands-free machine supports onWakePrompt, continueFollowUp: false, and can
   await machine2.turnOff();
 });
 
-test("page.tsx wires emergency-first routing, screen-switch cancellation, and single wake listener", () => {
-  const pageSrc = fs.readFileSync(
-    path.join(process.cwd(), "src/app/page.tsx"),
+test("KyrWorkspace wires emergency-first routing, screen-switch cancellation, and a single wake listener", () => {
+  const workspaceSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/components/KyrWorkspace.tsx"),
     "utf8"
   );
   // Single useHandsFree hook
-  assert.equal((pageSrc.match(/useHandsFree\(/g) || []).length, 1);
+  assert.equal((workspaceSrc.match(/useHandsFree\(/g) || []).length, 1);
   // Screen-switch cancellation
-  assert.match(pageSrc, /caseVoiceHandlerRef\.current\?\.cancel\(\)/);
-  assert.match(pageSrc, /cancelActiveTurnToWaiting\(\)/);
+  assert.match(workspaceSrc, /caseVoiceHandlerRef\.current\?\.cancel\(\)/);
+  assert.match(workspaceSrc, /cancelActiveTurnToWaiting\(\)/);
   // Emergency check runs before routing to case handlers
-  assert.match(pageSrc, /hasEmergencySignal\(transcript\)/);
+  assert.match(workspaceSrc, /if \(hasEmergencySignal\(question\)\)[\s\S]*?else if \(screenHandler\) \{\s*return await screenHandler\.onTranscript/);
   // Unlimited recording time limit
   assert.equal(MAX_RECORDING_SECONDS, 0);
   assert.equal(getCountdownState(45, true, MAX_RECORDING_SECONDS).showCountdown, false);

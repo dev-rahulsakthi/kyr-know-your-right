@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { GoogleAuth } from "google-auth-library";
 import { POST as sttPost } from "../src/app/api/stt/route";
+import { POST as ttsPost } from "../src/app/api/tts/route";
 import { GET as healthGet } from "../src/app/api/health/route";
 import {
   computeNextChatLanguage,
@@ -13,44 +15,15 @@ import {
 import { translate } from "../src/lib/i18n/index";
 import { LanguageCode } from "../src/lib/types";
 
-async function callSttWithMockFetch(
-  clientLangCode: string,
-  sarvamResponseBody: Record<string, unknown>
-): Promise<{ status: number; json: Record<string, unknown>; forwardedLang: string }> {
-  const prevKey = process.env.SARVAM_API_KEY;
-  const prevFetch = globalThis.fetch;
-  let forwardedLang = "";
-
-  process.env.SARVAM_API_KEY = "test-sarvam-key-mock";
-  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
-    const body = init?.body as FormData;
-    forwardedLang = String(body.get("language_code") || "");
-    return new Response(JSON.stringify(sarvamResponseBody), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
-  }) as typeof fetch;
-
-  try {
-    const form = new FormData();
-    form.append("file", new Blob(["RIFF0000WAVE"], { type: "audio/wav" }), "test.wav");
-    form.append("language_code", clientLangCode);
-
-    const req = new NextRequest("http://localhost:3000/api/stt", {
-      method: "POST",
-      body: form,
-    });
-    const res = await sttPost(req);
-    const json = (await res.json()) as Record<string, unknown>;
-    return { status: res.status, json, forwardedLang };
-  } finally {
-    globalThis.fetch = prevFetch;
-    if (prevKey === undefined) {
-      delete process.env.SARVAM_API_KEY;
-    } else {
-      process.env.SARVAM_API_KEY = prevKey;
-    }
-  }
+function makeSttRequest(language = "unknown") {
+  const form = new FormData();
+  form.append("file", new Blob(["mock WAV audio"], { type: "audio/wav" }), "test.wav");
+  form.append("language_code", language);
+  return new NextRequest("http://localhost:3000/api/stt", {
+    method: "POST",
+    body: form,
+    headers: { "x-kyr-voice-turn": "test-turn" },
+  });
 }
 
 const RESOLVE_CASES: Array<{
@@ -112,33 +85,60 @@ test("resolveReplyLanguage handles 27 cases in strict script -> sarvam -> defaul
   }
 });
 
-test("STT route maps Sarvam response to { transcript, detectedLanguage, languageProbability }", async () => {
-  const hi = await callSttWithMockFetch("unknown", {
-    transcript: "मुझे वेतन नहीं मिला",
-    language_code: "hi-IN",
-    language_probability: 0.92,
-  });
-  assert.equal(hi.status, 200);
-  assert.equal(hi.forwardedLang, "unknown");
-  assert.equal(hi.json.detectedLanguage, "hi-IN");
-  assert.equal(hi.json.languageProbability, 0.92);
+test("STT uses Vertex credentials and returns the transcript and detected language", async (t) => {
+  const originalEnv = process.env;
+  process.env = {
+    ...originalEnv,
+    GOOGLE_CLOUD_PROJECT: "mock-vertex-project",
+    GEMINI_API_KEY: "unused-gemini-key",
+    SARVAM_API_KEY: "unused-sarvam-key",
+    WISPR_FLOW_ENABLED: "true",
+    WISPR_FLOW_API_KEY: "unused-wispr-key",
+  };
+  t.after(() => { process.env = originalEnv; });
+  t.mock.method(GoogleAuth.prototype, "getRequestHeaders", async () =>
+    new Headers({ Authorization: "Bearer mock-vertex-token" })
+  );
 
-  const unsupported = await callSttWithMockFetch("unknown", {
-    transcript: "മലയാളം",
-    language_code: "ml-IN",
-    language_probability: 0.95,
+  const calls: string[] = [];
+  let vertexStatus = 200;
+  let transcript = "What are my rights?";
+  const fetchMock = t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push(url);
+    assert.ok(url.includes("aiplatform.googleapis.com"));
+    assert.ok(url.includes("/projects/mock-vertex-project/"));
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get("authorization"), "Bearer mock-vertex-token");
+    assert.equal(headers.get("x-goog-api-key"), null);
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.contents[0].parts[1].inlineData.data, Buffer.from("mock WAV audio").toString("base64"));
+    if (vertexStatus !== 200) {
+      return Response.json({ error: { code: vertexStatus, message: "Mock quota error" } }, { status: vertexStatus });
+    }
+    return Response.json({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({ transcript, language_code: "en-IN" }) }] } }],
+    });
   });
-  assert.equal(unsupported.status, 200);
-  assert.equal(unsupported.json.detectedLanguage, null);
-  assert.equal(unsupported.json.languageProbability, 0.95);
 
-  const specific = await callSttWithMockFetch("ta-IN", {
-    transcript: "சம்பளம் வரவில்லை",
+  const success = await sttPost(makeSttRequest());
+  assert.equal(success.status, 200);
+  assert.equal(success.headers.get("x-kyr-stt-provider"), "vertex");
+  assert.deepEqual(await success.json(), {
+    transcript, detectedLanguage: "en-IN", languageProbability: 0.9,
   });
-  assert.equal(specific.status, 200);
-  assert.equal(specific.forwardedLang, "ta-IN");
-  assert.equal(specific.json.detectedLanguage, null);
-  assert.equal(specific.json.languageProbability, null);
+
+  transcript = "";
+  const empty = await sttPost(makeSttRequest());
+  assert.equal(empty.status, 422);
+  assert.equal((await empty.json()).reason, "empty");
+
+  vertexStatus = 402;
+  const quota = await sttPost(makeSttRequest());
+  assert.equal(quota.status, 402);
+  assert.equal((await quota.json()).fallback, true);
+  assert.equal(calls.length, 3);
+  fetchMock.mock.restore();
 });
 
 test("uiLanguage stays unchanged after a Tamil voice turn and nothing references voiceLanguage", () => {
@@ -231,116 +231,29 @@ test("chatLanguage persists across typed follow-ups, clears on New chat, and swi
   assert.match(pageSrc, /updateSettings\(\{ uiLanguage: target \}\)/);
 });
 
-test("Wispr Flow STT: when WISPR_FLOW_ENABLED=true, uses WISPR_FLOW_API_KEY only; when false, uses default Sarvam STT", async () => {
-  const prevEnabled = process.env.WISPR_FLOW_ENABLED;
-  const prevWisprKey = process.env.WISPR_FLOW_API_KEY;
-  const prevSarvamKey = process.env.SARVAM_API_KEY;
-  const prevFetch = globalThis.fetch;
-
-  const makeReq = (lang = "unknown") => {
-    const form = new FormData();
-    form.append("file", new Blob(["RIFF0000WAVE"], { type: "audio/wav" }), "test.wav");
-    form.append("language_code", lang);
-    return new NextRequest("http://localhost:3000/api/stt", {
-      method: "POST",
-      body: form,
-    });
+test("unconfigured Vertex voice does not call Sarvam, Wispr or the Gemini Developer API", async (t) => {
+  const originalEnv = process.env;
+  process.env = {
+    ...originalEnv,
+    GOOGLE_CLOUD_PROJECT: "",
+    GEMINI_API_KEY: "unused-gemini-key",
+    SARVAM_API_KEY: "unused-sarvam-key",
+    WISPR_FLOW_ENABLED: "true",
+    WISPR_FLOW_API_KEY: "unused-wispr-key",
   };
+  t.after(() => { process.env = originalEnv; });
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("unexpected voice provider request");
+  });
 
-  try {
-    // 1. WISPR_FLOW_ENABLED=true + WISPR_FLOW_API_KEY set -> calls Wispr Flow only (even with SARVAM_API_KEY set)
-    process.env.WISPR_FLOW_ENABLED = "true";
-    process.env.WISPR_FLOW_API_KEY = "wispr-secret-key";
-    process.env.SARVAM_API_KEY = "sarvam-secret-key";
-
-    let calledUrl = "";
-    let calledAuth = "";
-    let calledBody: Record<string, unknown> = {};
-
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      calledUrl = String(input);
-      const headers = init?.headers as Record<string, string>;
-      calledAuth = headers?.Authorization || "";
-      calledBody = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
-      return new Response(
-        JSON.stringify({
-          text: "मुझे मदद चाहिए",
-          detected_language: "hi",
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
-    }) as typeof fetch;
-
-    const autoRes = await sttPost(makeReq("unknown"));
-    const autoJson = (await autoRes.json()) as Record<string, unknown>;
-    assert.equal(autoRes.status, 200);
-    assert.equal(calledUrl, "https://platform-api.wisprflow.ai/api/v1/dash/api");
-    assert.equal(calledAuth, "Bearer wispr-secret-key");
-    assert.equal(typeof calledBody.audio, "string");
-    assert.equal(calledBody.language, undefined);
-    assert.equal(autoJson.transcript, "मुझे मदद चाहिए");
-    assert.equal(autoJson.detectedLanguage, "hi-IN");
-
-    // Explicit language forwards ISO 639-1 array
-    const taRes = await sttPost(makeReq("ta-IN"));
-    assert.equal(taRes.status, 200);
-    assert.deepEqual(calledBody.language, ["ta"]);
-
-    // 2. WISPR_FLOW_ENABLED=true without WISPR_FLOW_API_KEY -> MUST NOT fall back to SARVAM_API_KEY
-    delete process.env.WISPR_FLOW_API_KEY;
-    let fetchCalledWithoutWisprKey = false;
-    globalThis.fetch = (async () => {
-      fetchCalledWithoutWisprKey = true;
-      return new Response("{}", { status: 200 });
-    }) as typeof fetch;
-
-    const missingKeyRes = await sttPost(makeReq("en-IN"));
-    const missingKeyJson = (await missingKeyRes.json()) as Record<string, unknown>;
-    assert.equal(missingKeyRes.status, 503);
-    assert.equal(missingKeyJson.fallback, true);
-    assert.equal(fetchCalledWithoutWisprKey, false);
-
-    // 3. WISPR_FLOW_ENABLED=false -> uses default Sarvam STT
-    process.env.WISPR_FLOW_ENABLED = "false";
-    process.env.WISPR_FLOW_API_KEY = "wispr-secret-key";
-    process.env.SARVAM_API_KEY = "sarvam-secret-key";
-    let defaultUrl = "";
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
-      defaultUrl = String(input);
-      return new Response(JSON.stringify({ transcript: "hello" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }) as typeof fetch;
-
-    const sarvamRes = await sttPost(makeReq("en-IN"));
-    assert.equal(sarvamRes.status, 200);
-    assert.equal(defaultUrl, "https://api.sarvam.ai/speech-to-text");
-
-    // 4. Health route reports sttConfigured accurately
-    process.env.WISPR_FLOW_ENABLED = "true";
-    delete process.env.WISPR_FLOW_API_KEY;
-    const h1 = (await (
-      await healthGet(new NextRequest("http://localhost:3000/api/health"))
-    ).json()) as Record<string, unknown>;
-    assert.equal(h1.wisprFlowEnabled, true);
-    assert.equal(h1.wisprFlowConfigured, false);
-    assert.equal(h1.sttConfigured, false);
-
-    process.env.WISPR_FLOW_API_KEY = "wispr-secret-key";
-    const h2 = (await (
-      await healthGet(new NextRequest("http://localhost:3000/api/health"))
-    ).json()) as Record<string, unknown>;
-    assert.equal(h2.wisprFlowEnabled, true);
-    assert.equal(h2.wisprFlowConfigured, true);
-    assert.equal(h2.sttConfigured, true);
-  } finally {
-    globalThis.fetch = prevFetch;
-    if (prevEnabled === undefined) delete process.env.WISPR_FLOW_ENABLED;
-    else process.env.WISPR_FLOW_ENABLED = prevEnabled;
-    if (prevWisprKey === undefined) delete process.env.WISPR_FLOW_API_KEY;
-    else process.env.WISPR_FLOW_API_KEY = prevWisprKey;
-    if (prevSarvamKey === undefined) delete process.env.SARVAM_API_KEY;
-    else process.env.SARVAM_API_KEY = prevSarvamKey;
-  }
+  const stt = await sttPost(makeSttRequest());
+  assert.equal(stt.status, 503);
+  assert.equal((await stt.json()).reason, "missing_configuration");
+  const tts = await ttsPost(new NextRequest("http://localhost:3000/api/tts", {
+    method: "POST", body: JSON.stringify({ text: "test" }),
+  }));
+  assert.equal(tts.status, 503);
+  const health = await healthGet(new NextRequest("http://localhost:3000/api/health"));
+  assert.equal((await health.json()).sttConfigured, false);
+  assert.equal(fetchMock.mock.callCount(), 0);
 });

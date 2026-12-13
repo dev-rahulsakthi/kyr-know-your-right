@@ -305,7 +305,8 @@ export interface HandsFreeFilterResult {
 export function filterHandsFreeTranscript(
   rawTranscript: string,
   phrases: readonly string[] = WAKE_PHRASES,
-  fillers: readonly string[] = FILLER_PHRASES
+  fillers: readonly string[] = FILLER_PHRASES,
+  minWords = MIN_HANDS_FREE_WORDS
 ): HandsFreeFilterResult {
   const trimmedRaw = rawTranscript.trim();
   const normalized = normalizeTranscript(trimmedRaw);
@@ -375,11 +376,27 @@ export function filterHandsFreeTranscript(
     return { accepted: false, cleaned: "", reason: "filler" };
   }
 
-  if (words.length < MIN_HANDS_FREE_WORDS) {
+  if (words.length < minWords) {
     return { accepted: false, cleaned: "", reason: "too-short" };
   }
 
   return { accepted: true, cleaned: cleaned || remainingNorm };
+}
+
+const FOLLOW_UP_FILLERS = FILLER_PHRASES.filter(
+  (word) => word !== "yes" && word !== "yeah" && word !== "ok" && word !== "okay"
+);
+
+export function filterVoiceCaptureTranscript(
+  transcript: string,
+  { allowShort = false, followUp = false } = {}
+): HandsFreeFilterResult {
+  return filterHandsFreeTranscript(
+    transcript,
+    WAKE_PHRASES,
+    followUp ? FOLLOW_UP_FILLERS : FILLER_PHRASES,
+    followUp || allowShort ? 1 : MIN_HANDS_FREE_WORDS
+  );
 }
 
 export interface WakeWordMatchContext {

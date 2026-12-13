@@ -8,7 +8,8 @@ test("Stop button appears only while speaking, is keyboard focusable, and disapp
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        sarvamConfigured: true,
+        sarvamConfigured: false,
+        vertexLiveConfigured: true,
         groqConfigured: false,
         geminiConfigured: false,
         anthropicConfigured: false,

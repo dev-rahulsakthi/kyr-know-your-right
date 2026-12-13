@@ -51,7 +51,7 @@ function setupMockBrowserAudio() {
         cancelCalls++;
       },
       resume: () => {},
-      getVoices: () => [{ lang: "en-IN", name: "TestVoice", voiceURI: "v1" }],
+      getVoices: () => [{ lang: "en-IN", name: "TestVoice", voiceURI: "v1", localService: true }],
       speak: (u: { onend?: () => void }) => {
         browserSpeakCalls++;
         setTimeout(() => u.onend?.(), 5);
@@ -72,7 +72,7 @@ test("mapToSarvamLanguageCode supports all 7 KYR languages and falls back safely
   assert.equal(mapToSarvamLanguageCode("xx-XX"), "en-IN");
 });
 
-test("Sarvam TTS success plays Sarvam audio once and does not fall back to device voice", async () => {
+test("Vertex TTS success plays server audio once and does not fall back to device voice", async () => {
   resetSpokenMessageDedupe();
   const prevFetch = globalThis.fetch;
   const mock = setupMockBrowserAudio();
@@ -85,7 +85,7 @@ test("Sarvam TTS success plays Sarvam audio once and does not fall back to devic
   try {
     const res = await speakText("Namaste, this is a test.", "en-IN", true, "female", 1.0, undefined, "s-ok");
     assert.equal(res.usedFallback, false);
-    assert.equal(res.sarvamErrorReason, undefined);
+    assert.equal(res.providerErrorReason, undefined);
     assert.equal(mock.getCounts().audioPlayCalls, 1);
     assert.equal(mock.getCounts().browserSpeakCalls, 0);
   } finally {
@@ -93,7 +93,7 @@ test("Sarvam TTS success plays Sarvam audio once and does not fall back to devic
   }
 });
 
-test("Sarvam 401, 429, timeout, and bad response each fall back once with the right reason", async () => {
+test("Server 401, 429, timeout, and bad response each fall back once with the right reason", async () => {
   const cases: Array<{
     name: string;
     fetcher: typeof fetch;
@@ -141,8 +141,8 @@ test("Sarvam 401, 429, timeout, and bad response each fall back once with the ri
       globalThis.fetch = tc.fetcher;
       const res = await speakText("Test fallback", "en-IN", true, "female", 1.0, undefined, `m-${tc.name}`);
       assert.equal(res.usedFallback, true, `${tc.name} should fall back`);
-      assert.equal(res.sarvamErrorReason, tc.expectedReason);
-      assert.match(humanReasonForSarvamFailure(res.sarvamErrorReason), tc.expectedSnippet);
+      assert.equal(res.providerErrorReason, tc.expectedReason);
+      assert.match(humanReasonForSarvamFailure(res.providerErrorReason), tc.expectedSnippet);
       assert.equal(mock.getCounts().browserSpeakCalls, 1, `${tc.name} should speak once`);
     }
   } finally {

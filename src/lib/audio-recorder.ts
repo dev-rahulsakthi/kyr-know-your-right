@@ -6,15 +6,115 @@
 const TARGET_SAMPLE_RATE = 16000;
 export const MAX_RECORDING_SECONDS = 0; // 0 = no time limit
 export const VAD_VOLUME_THRESHOLD = 0.02;
-export const VAD_SILENCE_STOP_MS = 1500;
+export const VAD_SILENCE_STOP_MS = 2200;
+export const VAD_EARLY_SILENCE_STOP_MS = 2400;
+export const VAD_CONFIRMATION_SILENCE_MS = 800;
+export const VAD_MAX_CONFIRMATION_SPEECH_MS = 650;
+export const VAD_SHORT_SPEECH_MS = 1500;
 export const VAD_NO_SPEECH_TIMEOUT_MS = 6000;
 export const VAD_NOISE_CALIBRATION_MS = 350;
+export const VAD_STREAM_WARMUP_MS = 400;
 export const VAD_IGNORE_INITIAL_MS = 250;
 export const VAD_MIN_SPEECH_MS = 300;
+export const VAD_FOLLOW_UP_IGNORE_INITIAL_MS = 150;
+export const VAD_FOLLOW_UP_MIN_SPEECH_MS = 80;
+export const VAD_SAMPLE_INTERVAL_MS = 50;
+export const VAD_OFFSET_RATIO = 0.7;
+export const VAD_MIN_ONSET_THRESHOLD = 0.004;
+export const VAD_MAX_ONSET_THRESHOLD = 0.025;
+const VAD_NOISE_MULTIPLIER = 3;
 export const MEDIARECORDER_TIMESLICE_MS = 250;
 export const MIN_WAV_BYTES = 2000;
 
 export type VadStopReason = "silence" | "no-speech";
+
+export function utteranceSilenceMs(speechMs: number, followUp = false): number {
+  if (followUp && speechMs <= VAD_MAX_CONFIRMATION_SPEECH_MS) {
+    return VAD_CONFIRMATION_SILENCE_MS;
+  }
+  if (speechMs >= VAD_SHORT_SPEECH_MS) return VAD_SILENCE_STOP_MS;
+  return VAD_EARLY_SILENCE_STOP_MS;
+}
+
+export function createRmsVad(
+  options: Pick<MediaRecorderVadOptions, "volumeThreshold" | "silenceStopMs" |
+    "noSpeechTimeoutMs" | "ignoreInitialMs" | "minSpeechMs" | "followUp"> = {}
+) {
+  const maxThreshold = Math.min(
+    options.volumeThreshold ?? VAD_VOLUME_THRESHOLD,
+    VAD_MAX_ONSET_THRESHOLD
+  );
+  const ignoreInitialMs = options.ignoreInitialMs ??
+    (options.followUp ? VAD_FOLLOW_UP_IGNORE_INITIAL_MS : VAD_IGNORE_INITIAL_MS);
+  const minSpeechMs = options.minSpeechMs ??
+    (options.followUp ? VAD_FOLLOW_UP_MIN_SPEECH_MS : VAD_MIN_SPEECH_MS);
+  let threshold = maxThreshold;
+  let noiseSum = 0;
+  let noiseCount = 0;
+  let calibrated = false;
+  let onsetCandidate: number | null = null;
+  let lastSpeechAt: number | null = null;
+  let speechMs = 0;
+  let previousAt = 0;
+  let voiced = false;
+
+  return {
+    sample(rms: number, atMs: number) {
+      const frameMs = Math.min(atMs - previousAt, VAD_SAMPLE_INTERVAL_MS);
+      previousAt = atMs;
+      let calibration: Omit<VadCalibrationInfo, "sampleRate"> | undefined;
+      // Keep recording and detecting speech during warm-up. Only noise samples
+      // taken after warm-up and before speech onset may influence calibration.
+      if (!calibrated && atMs >= VAD_STREAM_WARMUP_MS) {
+        if (atMs >= VAD_STREAM_WARMUP_MS + VAD_NOISE_CALIBRATION_MS) {
+          calibrated = true;
+          const noiseFloor = noiseCount ? noiseSum / noiseCount : 0;
+          if (noiseCount) {
+            threshold = Math.min(maxThreshold, Math.max(
+              noiseFloor * VAD_NOISE_MULTIPLIER, VAD_MIN_ONSET_THRESHOLD
+            ));
+          }
+          calibration = { noiseFloor, threshold };
+        } else if (lastSpeechAt === null && onsetCandidate === null && rms < threshold) {
+          noiseSum += rms;
+          noiseCount += 1;
+        }
+      }
+
+      let speechOnset = false;
+      const speechThreshold = voiced && lastSpeechAt !== null
+        ? threshold * VAD_OFFSET_RATIO : threshold;
+      if (atMs >= ignoreInitialMs && rms >= speechThreshold) {
+        voiced = true;
+        onsetCandidate ??= atMs;
+        if (lastSpeechAt === null && atMs - onsetCandidate >= minSpeechMs) {
+          speechOnset = true;
+          speechMs = atMs - onsetCandidate;
+        }
+        if (speechOnset || lastSpeechAt !== null) {
+          lastSpeechAt = atMs;
+          speechMs += frameMs;
+        }
+      } else {
+        voiced = false;
+        onsetCandidate = null;
+      }
+
+      const hanging = lastSpeechAt !== null && !voiced;
+      let reason: VadStopReason | undefined;
+      if (lastSpeechAt !== null) {
+        if (hanging && atMs - lastSpeechAt >=
+          (options.silenceStopMs ?? utteranceSilenceMs(speechMs, options.followUp))) {
+          reason = "silence";
+        }
+      } else if (atMs >= (options.noSpeechTimeoutMs ?? VAD_NO_SPEECH_TIMEOUT_MS) &&
+        onsetCandidate === null) {
+        reason = "no-speech";
+      }
+      return { speechOnset, speechDetected: lastSpeechAt !== null, hanging, reason, calibration };
+    },
+  };
+}
 
 export interface VadOptions {
   /** RMS threshold (0..1) to detect speech onset. Defaults to VAD_VOLUME_THRESHOLD. */
@@ -316,6 +416,7 @@ export interface MediaRecorderVadResult {
   wavBlob: Blob;
   speechDetected: boolean;
   reason: "silence" | "no-speech" | "max-duration" | "manual-stop" | "aborted";
+  audioDurationMs?: number;
 }
 
 export interface VadCalibrationInfo {
@@ -332,7 +433,10 @@ export interface MediaRecorderVadOptions {
   ignoreInitialMs?: number;
   minSpeechMs?: number;
   maxDurationSeconds?: number;
+  followUp?: boolean;
   onVolume?: (rms: number) => void;
+  onSpeechOnset?: () => void;
+  onHangover?: (hanging: boolean) => void;
   onCalibration?: (info: VadCalibrationInfo) => void;
   onDeviceFallback?: (message: string) => void;
   onNearZeroSilence?: () => void;
@@ -428,78 +532,78 @@ export async function startMediaRecorderVadCapture(
     options.onDeviceFallback
   );
 
-  const audioCtx = await createResumedAudioContext();
-  const source = audioCtx.createMediaStreamSource(stream);
-  const gainNode = audioCtx.createGain();
-  gainNode.gain.value = Math.min(
-    MAX_HEADSET_GAIN_BOOST,
-    Math.max(1.0, options.gainBoost ?? 1.6)
-  );
-
-  const analyser = audioCtx.createAnalyser();
-  analyser.fftSize = 1024;
-  source.connect(gainNode);
-  gainNode.connect(analyser);
-
+  let audioCtx: AudioContext;
+  let source: MediaStreamAudioSourceNode;
+  let analyser: AnalyserNode;
   const pcmChunks: Float32Array[] = [];
   let workletNode: AudioWorkletNode | null = null;
   let scriptNode: ScriptProcessorNode | null = null;
   let workletBlobUrl: string | null = null;
 
-  let usingWorklet = false;
-  if (
-    typeof AudioWorkletNode !== "undefined" &&
-    audioCtx.audioWorklet &&
-    typeof audioCtx.audioWorklet.addModule === "function"
-  ) {
-    try {
-      const blob = new Blob([PCM_WORKLET_CODE], {
-        type: "application/javascript",
-      });
-      workletBlobUrl = URL.createObjectURL(blob);
-      await audioCtx.audioWorklet.addModule(workletBlobUrl);
-      workletNode = new AudioWorkletNode(audioCtx, "kyr-pcm-processor");
-      workletNode.port.onmessage = (ev: MessageEvent<Float32Array>) => {
-        if (!finalized && ev.data && ev.data.length > 0) {
-          pcmChunks.push(ev.data);
-        }
-      };
-      gainNode.connect(workletNode);
-      workletNode.connect(audioCtx.destination);
-      usingWorklet = true;
-    } catch {
-      usingWorklet = false;
-    }
-  }
-
-  if (!usingWorklet) {
-    scriptNode = audioCtx.createScriptProcessor(4096, 1, 1);
-    scriptNode.onaudioprocess = (ev) => {
-      if (finalized) return;
-      const channelData = ev.inputBuffer.getChannelData(0);
-      pcmChunks.push(new Float32Array(channelData));
-    };
-    gainNode.connect(scriptNode);
-    scriptNode.connect(audioCtx.destination);
-  }
-
-  const maxThreshold = options.volumeThreshold ?? VAD_VOLUME_THRESHOLD;
-  const silenceStopMs = options.silenceStopMs ?? VAD_SILENCE_STOP_MS;
-  const noSpeechTimeoutMs =
-    options.noSpeechTimeoutMs ?? VAD_NO_SPEECH_TIMEOUT_MS;
-  const ignoreInitialMs = options.ignoreInitialMs ?? VAD_IGNORE_INITIAL_MS;
-  const minSpeechMs = options.minSpeechMs ?? VAD_MIN_SPEECH_MS;
-  const maxSeconds = options.maxDurationSeconds ?? MAX_RECORDING_SECONDS;
-
   let finalized = false;
+  try {
+    audioCtx = await createResumedAudioContext();
+    source = audioCtx.createMediaStreamSource(stream);
+    const gainNode = audioCtx.createGain();
+    gainNode.gain.value = Math.min(
+      MAX_HEADSET_GAIN_BOOST,
+      Math.max(1.0, options.gainBoost ?? 1.6)
+    );
+
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 1024;
+    source.connect(gainNode);
+    gainNode.connect(analyser);
+
+    let usingWorklet = false;
+    if (
+      typeof AudioWorkletNode !== "undefined" &&
+      audioCtx.audioWorklet &&
+      typeof audioCtx.audioWorklet.addModule === "function"
+    ) {
+      try {
+        const blob = new Blob([PCM_WORKLET_CODE], {
+          type: "application/javascript",
+        });
+        workletBlobUrl = URL.createObjectURL(blob);
+        await audioCtx.audioWorklet.addModule(workletBlobUrl);
+        workletNode = new AudioWorkletNode(audioCtx, "kyr-pcm-processor");
+        workletNode.port.onmessage = (ev: MessageEvent<Float32Array>) => {
+          if (!finalized && ev.data && ev.data.length > 0) {
+            pcmChunks.push(ev.data);
+          }
+        };
+        gainNode.connect(workletNode);
+        workletNode.connect(audioCtx.destination);
+        usingWorklet = true;
+      } catch {
+        usingWorklet = false;
+      }
+    }
+
+    if (!usingWorklet) {
+      scriptNode = audioCtx.createScriptProcessor(4096, 1, 1);
+      scriptNode.onaudioprocess = (ev) => {
+        if (finalized) return;
+        const channelData = ev.inputBuffer.getChannelData(0);
+        pcmChunks.push(new Float32Array(channelData));
+      };
+      gainNode.connect(scriptNode);
+      scriptNode.connect(audioCtx.destination);
+    }
+
+  } catch (error) {
+    stream.getTracks().forEach((track) => track.stop());
+    if (workletBlobUrl) URL.revokeObjectURL(workletBlobUrl);
+    await audioCtx!?.close().catch(() => {});
+    throw error;
+  }
+
+  const vad = createRmsVad(options);
+  const maxSeconds = options.maxDurationSeconds ?? MAX_RECORDING_SECONDS;
+  const startedAt = performance.now();
   let speechDetected = false;
-  let calibrated = false;
-  let noiseSum = 0;
-  let noiseCount = 0;
-  let activeThreshold = maxThreshold;
-  const startedAt = Date.now();
-  let lastSpeechAt = startedAt;
-  let aboveThresholdSince: number | null = null;
+  let hanging = false;
   let nearZeroSince: number | null = null;
   let nearZeroNotified = false;
   let elapsed = 0;
@@ -512,7 +616,7 @@ export async function startMediaRecorderVadCapture(
   const sampleBuf = new Float32Array(analyser.fftSize);
   const vadInterval = setInterval(() => {
     if (finalized) return;
-    const now = Date.now();
+    const now = performance.now();
 
     analyser.getFloatTimeDomainData(sampleBuf);
     let sumSq = 0;
@@ -521,25 +625,16 @@ export async function startMediaRecorderVadCapture(
     }
     const rms = Math.sqrt(sumSq / sampleBuf.length);
 
-    if (now - startedAt < VAD_NOISE_CALIBRATION_MS) {
-      noiseSum += rms;
-      noiseCount += 1;
-    } else if (!calibrated) {
-      calibrated = true;
-      const noiseFloor = noiseCount > 0 ? noiseSum / noiseCount : 0;
-      activeThreshold = Math.min(maxThreshold, Math.max(noiseFloor * 3, 0.004));
-      options.onCalibration?.({
-        sampleRate: audioCtx.sampleRate,
-        noiseFloor,
-        threshold: activeThreshold,
-      });
+    const frame = vad.sample(rms, now - startedAt);
+    if (frame.calibration) {
+      options.onCalibration?.({ sampleRate: audioCtx.sampleRate, ...frame.calibration });
     }
-
-    if (now - startedAt < ignoreInitialMs) {
-      options.onVolume?.(0);
-      return;
+    speechDetected = frame.speechDetected;
+    if (frame.speechOnset) options.onSpeechOnset?.();
+    if (hanging !== frame.hanging) {
+      hanging = frame.hanging;
+      options.onHangover?.(hanging);
     }
-
     options.onVolume?.(rms);
 
     if (!speechDetected && !nearZeroNotified) {
@@ -555,25 +650,8 @@ export async function startMediaRecorderVadCapture(
       }
     }
 
-    if (rms >= activeThreshold) {
-      if (aboveThresholdSince === null) {
-        aboveThresholdSince = now;
-      }
-      if (!speechDetected && now - aboveThresholdSince >= minSpeechMs) {
-        speechDetected = true;
-      }
-      if (speechDetected) {
-        lastSpeechAt = now;
-      }
-    } else {
-      aboveThresholdSince = null;
-      if (speechDetected && now - lastSpeechAt >= silenceStopMs) {
-        void finish("silence");
-      } else if (!speechDetected && now - startedAt >= noSpeechTimeoutMs) {
-        void finish("no-speech");
-      }
-    }
-  }, 80);
+    if (frame.reason) void finish(frame.reason);
+  }, VAD_SAMPLE_INTERVAL_MS);
 
   const maxTimer =
     maxSeconds > 0
@@ -595,6 +673,7 @@ export async function startMediaRecorderVadCapture(
       clearTimeout(maxTimer);
     }
     options.onVolume?.(0);
+    options.onHangover?.(false);
 
     const inputRate = audioCtx.sampleRate;
     try {
@@ -618,21 +697,15 @@ export async function startMediaRecorderVadCapture(
       await audioCtx.close().catch(() => {});
     }
 
-    if (reason === "aborted" || reason === "no-speech" || !speechDetected) {
-      options.onComplete({
-        wavBlob: new Blob([], { type: "audio/wav" }),
-        speechDetected,
-        reason,
-      });
-      return;
-    }
-
     const totalLength = pcmChunks.reduce((acc, c) => acc + c.length, 0);
-    if (totalLength === 0) {
+    const audioDurationMs = Math.round(totalLength * 1000 / inputRate);
+    if (reason === "aborted" || reason === "no-speech" ||
+      (!speechDetected && reason !== "manual-stop") || !totalLength) {
       options.onComplete({
         wavBlob: new Blob([], { type: "audio/wav" }),
         speechDetected,
         reason,
+        audioDurationMs,
       });
       return;
     }
@@ -650,6 +723,7 @@ export async function startMediaRecorderVadCapture(
       wavBlob,
       speechDetected,
       reason,
+      audioDurationMs,
     });
   };
 

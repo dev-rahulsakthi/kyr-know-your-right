@@ -1,11 +1,16 @@
 import {
   MAX_RECORDING_SECONDS,
   MIN_WAV_BYTES,
+  VAD_NO_SPEECH_TIMEOUT_MS,
+  VAD_FOLLOW_UP_IGNORE_INITIAL_MS,
+  VAD_FOLLOW_UP_MIN_SPEECH_MS,
   MediaRecorderVadHandle,
   MediaRecorderVadOptions,
   playWakeChime,
   startMediaRecorderVadCapture,
 } from "./audio-recorder";
+import { startBrowserSpeechRecognition, type BrowserSpeechHandle } from "./speech-client";
+import { createVoiceTurn, type VoiceTurn } from "./voice-turn";
 import { LanguageCode } from "./types";
 import {
   RecognitionFactory,
@@ -14,6 +19,7 @@ import {
   WakeWordMatchContext,
   createWakeWordController,
   filterHandsFreeTranscript,
+  filterVoiceCaptureTranscript,
 } from "./wake-word";
 import {
   WakeEngineTier,
@@ -57,6 +63,9 @@ export interface HandsFreeSnapshot {
   enabled: boolean;
   pauseReason: HandsFreePauseReason;
   statusMessage: string | null;
+  captureNotice?: "retry" | "repeat";
+  browserCapture?: boolean;
+  hanging?: boolean;
   permissionHint: string | null;
   secondsElapsed: number;
   maxSeconds: number;
@@ -73,6 +82,8 @@ export interface HandsFreeSendResult {
   reply?: string;
   replyLanguage?: LanguageCode;
   filterRejected?: boolean;
+  needsBrowser?: boolean;
+  submitted?: boolean;
   continueFollowUp?: boolean;
 }
 
@@ -83,8 +94,8 @@ export interface HandsFreeMachineDeps {
   onNearZeroSilence?: () => void;
   getWakeEngineTier?: () => WakeEngineTier;
   picovoiceAccessKey?: string;
-  sendAudio: (wavBlob: Blob) => Promise<HandsFreeSendResult>;
-  sendTextQuestion: (transcript: string) => Promise<HandsFreeSendResult>;
+  sendAudio: (wavBlob: Blob, turn: VoiceTurn, signal: AbortSignal, followUp: boolean) => Promise<HandsFreeSendResult>;
+  sendTextQuestion: (transcript: string, followUp?: boolean) => Promise<HandsFreeSendResult>;
   speakReply: (text: string, replyLanguage?: LanguageCode) => Promise<void>;
   onSnapshot: (snapshot: HandsFreeSnapshot) => void;
   // Injectable dependencies for unit testing
@@ -108,95 +119,6 @@ export interface HandsFreeMachineDeps {
   preRecordDelayMs?: number;
   postSpeakDelayMs?: number;
   followUpSeconds?: number;
-}
-
-function defaultBrowserSpeechFallback(
-  lang: LanguageCode,
-  timeoutMs: number
-): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (typeof window === "undefined") {
-      resolve("");
-      return;
-    }
-    const w = window as unknown as {
-      SpeechRecognition?: new () => {
-        continuous: boolean;
-        interimResults: boolean;
-        lang: string;
-        maxAlternatives: number;
-        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript?: string }>> }) => void) | null;
-        onerror: ((e: { error: string }) => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-        abort?: () => void;
-        stop: () => void;
-      };
-      webkitSpeechRecognition?: new () => {
-        continuous: boolean;
-        interimResults: boolean;
-        lang: string;
-        maxAlternatives: number;
-        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript?: string }>> }) => void) | null;
-        onerror: ((e: { error: string }) => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-        abort?: () => void;
-        stop: () => void;
-      };
-    };
-    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Ctor) {
-      reject(new Error("SpeechRecognition unsupported"));
-      return;
-    }
-
-    const rec = new Ctor();
-    rec.continuous = false;
-    rec.interimResults = false;
-    rec.lang = lang;
-    rec.maxAlternatives = 1;
-
-    let settled = false;
-    const finish = (val: string) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve(val);
-    };
-
-    const timer = setTimeout(() => {
-      try {
-        rec.abort ? rec.abort() : rec.stop();
-      } catch {
-        // ignore
-      }
-      finish("");
-    }, timeoutMs);
-
-    rec.onresult = (e) => {
-      const t = e.results?.[0]?.[0]?.transcript?.trim() || "";
-      finish(t);
-    };
-    rec.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-        if (!settled) {
-          settled = true;
-          clearTimeout(timer);
-          reject(new Error("not-allowed"));
-        }
-        return;
-      }
-      finish("");
-    };
-    rec.onend = () => finish("");
-
-    try {
-      rec.start();
-    } catch {
-      finish("");
-    }
-  });
 }
 
 async function defaultCheckMicPermission(): Promise<
@@ -297,8 +219,6 @@ export function createHandsFreeMachine(
   const followUpSeconds = deps.followUpSeconds ?? FOLLOW_UP_SECONDS;
   const startRecorder = deps.startRecorder ?? startMediaRecorderVadCapture;
   const playChime = deps.playChime ?? playWakeChime;
-  const requestBrowserSpeech =
-    deps.requestBrowserSpeech ?? defaultBrowserSpeechFallback;
   const checkMicPermission =
     deps.checkMicPermission ?? defaultCheckMicPermission;
 
@@ -325,6 +245,11 @@ export function createHandsFreeMachine(
   let lastTranscript: string | null = null;
   let lastConfidence: number | null = null;
   let activeRecorder: MediaRecorderVadHandle | null = null;
+  let activeBrowser: BrowserSpeechHandle | null = null;
+  let sttRequest: AbortController | null = null;
+  let captureNotice: HandsFreeSnapshot["captureNotice"];
+  let browserCapture = false;
+  let hanging = false;
   let manualMicPaused = false;
 
   const emit = () => {
@@ -333,6 +258,9 @@ export function createHandsFreeMachine(
       enabled: state !== "OFF",
       pauseReason,
       statusMessage,
+      captureNotice,
+      browserCapture,
+      hanging,
       permissionHint,
       secondsElapsed,
       maxSeconds: MAX_RECORDING_SECONDS,
@@ -366,6 +294,12 @@ export function createHandsFreeMachine(
   };
 
   const stopRecorderIfAny = async () => {
+    sttRequest?.abort();
+    sttRequest = null;
+    activeBrowser?.abort();
+    activeBrowser = null;
+    browserCapture = false;
+    hanging = false;
     const rec = activeRecorder;
     activeRecorder = null;
     if (rec) {
@@ -382,6 +316,7 @@ export function createHandsFreeMachine(
     secondsElapsed = 0;
     volumeLevel = 0;
     if (!keepStatusMessage) {
+      captureNotice = undefined;
       statusMessage = "Starting...";
       permissionHint = null;
     }
@@ -510,6 +445,7 @@ export function createHandsFreeMachine(
     if (wakeGen !== generation || state !== "WAITING_FOR_WAKE") return;
     const gen = ++generation;
     state = "WAKE_HEARD";
+    captureNotice = undefined;
     statusMessage = "Heard 'Hey Kural'";
     permissionHint = null;
     emit();
@@ -546,7 +482,9 @@ export function createHandsFreeMachine(
       );
       if (filtered.accepted && filtered.cleaned) {
         consecutiveEmptyCaptures = 0;
-        await sendAndSpeakText(filtered.cleaned, gen);
+        const turn = createVoiceTurn("hands-free");
+        turn.log("sttResult", { provider: activeWakeEngine, transcriptLength: filtered.cleaned.length });
+        await sendAndSpeakText(filtered.cleaned, gen, turn);
         return;
       }
     }
@@ -564,49 +502,29 @@ export function createHandsFreeMachine(
       : "Listening... speak now";
     emit();
 
-    // If capture failed twice in a row, fall back to browser non-continuous SpeechRecognition
+    const turn = createVoiceTurn(isFollowUp ? "follow-up" : "hands-free");
     if (consecutiveEmptyCaptures >= MAX_CONSECUTIVE_EMPTY_CAPTURES) {
-      statusMessage = "Using browser voice for this question";
-      emit();
-      try {
-        const transcript = await requestBrowserSpeech(
-          deps.getLanguageCode(),
-          (isFollowUp ? followUpSeconds : 6) * 1000
-        );
-        if (gen !== generation) return;
-        if (!transcript) {
-          if (!isFollowUp) {
-            statusMessage =
-              "I did not hear a question. Say 'Hey Kural' and ask again.";
-          }
-          await sleep(postSpeakDelayMs);
-          if (gen !== generation) return;
-          enterWaiting(!isFollowUp);
-          return;
-        }
-        consecutiveEmptyCaptures = 0;
-        await sendAndSpeakText(transcript, gen);
-      } catch (err) {
-        if (gen !== generation) return;
-        if (isBlockedMicError(err)) {
-          lastError = "Microphone is blocked";
-          await turnOff(
-            "Microphone permission was denied. Hands-free mode turned off.",
-            "Allow the microphone in the browser's site settings"
-          );
-          return;
-        }
-        enterWaiting(false);
-      }
+      consecutiveEmptyCaptures = 0;
+      await captureWithBrowser(isFollowUp, gen, turn);
       return;
     }
 
-    // Handover steps (b)-(f): fresh getUserMedia + MediaRecorder(250ms) + AnalyserNode VAD
+    turn.log("captureStart", { provider: "wav" });
     try {
       const handle = await startRecorder({
         deviceId: deps.getDeviceId?.() ?? null,
-        noSpeechTimeoutMs: (isFollowUp ? followUpSeconds : 6) * 1000,
-        ...(isFollowUp ? { ignoreInitialMs: 150, minSpeechMs: 80 } : {}),
+        followUp: isFollowUp,
+        noSpeechTimeoutMs: isFollowUp ? followUpSeconds * 1000 : VAD_NO_SPEECH_TIMEOUT_MS,
+        ...(isFollowUp ? {
+          ignoreInitialMs: VAD_FOLLOW_UP_IGNORE_INITIAL_MS,
+          minSpeechMs: VAD_FOLLOW_UP_MIN_SPEECH_MS,
+        } : {}),
+        onSpeechOnset: () => turn.log("speechOnset", { provider: "wav" }),
+        onHangover: (value) => {
+          if (gen !== generation) return;
+          hanging = value;
+          emit();
+        },
         onDeviceFallback: (msg) => {
           if (gen !== generation) return;
           statusMessage = msg;
@@ -634,35 +552,24 @@ export function createHandsFreeMachine(
           emit();
         },
         onComplete: (result) => {
-          if (gen !== generation) return;
+          const reason = result.reason === "manual-stop" ? "manual" : result.reason;
+          turn.log("endpoint", { reason, audioDurationMs: result.audioDurationMs });
+          if (gen !== generation || reason === "aborted") {
+            turn.log("drop", { reason: "cancelled" });
+            return;
+          }
           activeRecorder = null;
           volumeLevel = 0;
+          hanging = false;
 
-          const isEmpty =
-            result.reason === "no-speech" ||
-            result.reason === "aborted" ||
-            !result.speechDetected ||
-            result.wavBlob.size < MIN_WAV_BYTES;
-
-          if (isEmpty) {
-            if (result.reason === "aborted") return;
+          if (result.wavBlob.size < MIN_WAV_BYTES) {
             consecutiveEmptyCaptures += 1;
-            if (!isFollowUp) {
-              statusMessage =
-                "I did not hear a question. Say 'Hey Kural' and ask again.";
-            } else {
-              statusMessage = "Waiting for 'Hey Kural'";
-            }
-            void sleep(postSpeakDelayMs).then(() => {
-              if (gen === generation) {
-                enterWaiting(!isFollowUp);
-              }
-            });
+            retryCapture(turn, reason === "no-speech" ? "no-speech" : "empty-audio");
             return;
           }
 
           consecutiveEmptyCaptures = 0;
-          void sendAndSpeakAudio(result.wavBlob, gen);
+          void sendAndSpeakAudio(result.wavBlob, gen, turn, isFollowUp);
         },
       });
       if (gen !== generation) {
@@ -672,6 +579,7 @@ export function createHandsFreeMachine(
       activeRecorder = handle;
     } catch (err) {
       if (gen !== generation) return;
+      turn.log("drop", { reason: "microphone" });
       if (isBlockedMicError(err)) {
         lastError = "Microphone is blocked";
         await turnOff(
@@ -697,60 +605,121 @@ export function createHandsFreeMachine(
     }
   };
 
-  const sendAndSpeakAudio = async (wavBlob: Blob, expectedGen: number) => {
+  const retryCapture = (turn: VoiceTurn, reason: string) => {
+    turn.log("drop", { reason });
+    captureNotice = "retry";
+    statusMessage = null;
+    enterWaiting(true);
+  };
+
+  const captureWithBrowser = async (
+    isFollowUp: boolean, gen: number, turn: VoiceTurn, repeat = false
+  ) => {
+    state = isFollowUp ? "FOLLOW_UP" : "RECORDING";
+    captureNotice = repeat ? "repeat" : undefined;
+    browserCapture = true;
+    emit();
+    const noSpeechTimeoutMs = isFollowUp ? followUpSeconds * 1000 : VAD_NO_SPEECH_TIMEOUT_MS;
+    try {
+      const transcript = deps.requestBrowserSpeech
+        ? await deps.requestBrowserSpeech(deps.getLanguageCode(), noSpeechTimeoutMs)
+        : await new Promise<string>((resolve, reject) => {
+            const handle = startBrowserSpeechRecognition(
+              deps.getLanguageCode(),
+              resolve,
+              (reason) => reject(new Error(reason)),
+              {
+                followUp: isFollowUp,
+                noSpeechTimeoutMs,
+                log: turn.log,
+                onHangover: (value) => {
+                  if (gen !== generation) return;
+                  hanging = value;
+                  emit();
+                },
+              }
+            );
+            activeBrowser = {
+              stop: handle.stop,
+              abort: () => {
+                handle.abort();
+                resolve("");
+              },
+            };
+          });
+      if (gen !== generation) return;
+      activeBrowser = null;
+      browserCapture = false;
+      captureNotice = undefined;
+      const filtered = filterVoiceCaptureTranscript(transcript, { allowShort: true, followUp: isFollowUp });
+      if (!filtered.accepted) {
+        retryCapture(turn, transcript.trim() ? "filtered" : "empty");
+        return;
+      }
+      consecutiveEmptyCaptures = 0;
+      await sendAndSpeakText(filtered.cleaned, gen, turn, isFollowUp);
+    } catch (error) {
+      if (gen !== generation) return;
+      activeBrowser = null;
+      browserCapture = false;
+      retryCapture(turn, error instanceof Error ? error.message : "browser-error");
+    }
+  };
+
+  const finishSend = async (res: HandsFreeSendResult, gen: number, turn: VoiceTurn) => {
+    if (gen !== generation) return;
+    if (!res.ok || !res.reply) {
+      if (res.submitted) enterWaiting(false);
+      else retryCapture(turn, res.filterRejected ? "filtered" : "submission-failed");
+      return;
+    }
+    await speakAndFollowUp(res.reply, gen, res.replyLanguage, res.continueFollowUp ?? true);
+  };
+
+  const sendAndSpeakAudio = async (
+    wavBlob: Blob, expectedGen: number, turn: VoiceTurn, isFollowUp: boolean
+  ) => {
+    if (expectedGen !== generation) return;
+    const gen = ++generation;
+    const request = new AbortController();
+    sttRequest = request;
+    state = "SENDING";
+    statusMessage = "Thinking...";
+    emit();
+
+    let res: HandsFreeSendResult;
+    try {
+      res = await deps.sendAudio(wavBlob, turn, request.signal, isFollowUp);
+    } catch {
+      res = { ok: false };
+    } finally {
+      if (sttRequest === request) sttRequest = null;
+    }
+    if (gen !== generation) {
+      turn.log("drop", { reason: "cancelled" });
+      return;
+    }
+    if (res.needsBrowser) {
+      await captureWithBrowser(isFollowUp, gen, turn, true);
+      return;
+    }
+    await finishSend(res, gen, turn);
+  };
+
+  const sendAndSpeakText = async (transcript: string, expectedGen: number, turn: VoiceTurn, followUp = false) => {
     if (expectedGen !== generation) return;
     const gen = ++generation;
     state = "SENDING";
     statusMessage = "Thinking...";
     emit();
 
-    const res = await deps.sendAudio(wavBlob);
-    if (gen !== generation) return;
-
-    if (!res.ok || !res.reply) {
-      if (res.filterRejected) {
-        statusMessage = "I did not catch a question. Please try again.";
-      }
-      await sleep(postSpeakDelayMs);
-      if (gen !== generation) return;
-      enterWaiting(Boolean(res.filterRejected));
-      return;
+    let res: HandsFreeSendResult;
+    try {
+      res = await deps.sendTextQuestion(transcript, followUp);
+    } catch {
+      res = { ok: false };
     }
-
-    await speakAndFollowUp(
-      res.reply,
-      gen,
-      res.replyLanguage,
-      res.continueFollowUp ?? true
-    );
-  };
-
-  const sendAndSpeakText = async (transcript: string, expectedGen: number) => {
-    if (expectedGen !== generation || state === "SPEAKING") return;
-    const gen = ++generation;
-    state = "SENDING";
-    statusMessage = "Thinking...";
-    emit();
-
-    const res = await deps.sendTextQuestion(transcript);
-    if (gen !== generation) return;
-
-    if (!res.ok || !res.reply) {
-      if (res.filterRejected) {
-        statusMessage = "I did not catch a question. Please try again.";
-      }
-      await sleep(postSpeakDelayMs);
-      if (gen !== generation) return;
-      enterWaiting(Boolean(res.filterRejected));
-      return;
-    }
-
-    await speakAndFollowUp(
-      res.reply,
-      gen,
-      res.replyLanguage,
-      res.continueFollowUp ?? true
-    );
+    await finishSend(res, gen, turn);
   };
 
   const speakAndFollowUp = async (
@@ -811,9 +780,11 @@ export function createHandsFreeMachine(
 
   const turnOff = async (reasonMsg?: string, hint: string | null = null) => {
     ++generation;
+    sttRequest?.abort();
     state = "OFF";
     pauseReason = null;
     statusMessage = reasonMsg ?? null;
+    captureNotice = undefined;
     permissionHint = hint;
     secondsElapsed = 0;
     manualMicPaused = false;
@@ -881,6 +852,7 @@ export function createHandsFreeMachine(
     if (state === "OFF") return;
     manualMicPaused = true;
     ++generation;
+    sttRequest?.abort();
     await stopWake(true);
     await stopRecorderIfAny();
     emit();
@@ -915,20 +887,15 @@ export function createHandsFreeMachine(
   };
 
   const stopRecording = async () => {
-    if (
-      (state !== "RECORDING" && state !== "FOLLOW_UP") ||
-      !activeRecorder
-    ) {
-      return;
-    }
-    const rec = activeRecorder;
-    activeRecorder = null;
-    await rec.stop();
+    if (state !== "RECORDING" && state !== "FOLLOW_UP") return;
+    activeBrowser?.stop();
+    await activeRecorder?.stop();
   };
 
   const restartForDeviceChange = async (customMessage?: string) => {
     if (state === "OFF" || state === "PAUSED" || manualMicPaused) return;
     const gen = ++generation;
+    sttRequest?.abort();
     statusMessage = customMessage || "Microphone changed, restarting";
     emit();
     await stopWake(true);
@@ -954,6 +921,9 @@ export function createHandsFreeMachine(
       enabled: state !== "OFF",
       pauseReason,
       statusMessage,
+      captureNotice,
+      browserCapture,
+      hanging,
       permissionHint,
       secondsElapsed,
       maxSeconds: MAX_RECORDING_SECONDS,

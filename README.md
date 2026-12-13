@@ -16,7 +16,7 @@ Users can also look up a real **CNR (Case Number Record)** or search public Dist
 
 ## Features
 
-- **Voice-First Multilingual Interface**: Tap-to-speak and tap-to-stop with 16 kHz mono WAV recording (auto-stops at 29 seconds) powered by **Sarvam Speech-to-Text (`saaras:v3`)** and **Sarvam Text-to-Speech (`bulbul:v3`)**, with automatic fallback to the browser **Web Speech API** when `SARVAM_API_KEY` is not set.
+- **Voice-First Multilingual Interface**: Gemini Live on Vertex AI supports real-time voice conversations. Recorded 16 kHz WAV transcription and speech synthesis also use Vertex AI.
 - **Plain-Language Legal Information**: Powered by **Groq** (`qwen/qwen3.8-27b`) → **Google Gemini** (`@google/genai`) → **Anthropic Claude** (`@anthropic-ai/sdk`) → **Local Law Fallback**, grounded in statutory sections fetched from the **eCourtsIndia Acts & Sections API** and NALSA/legal-aid process summaries (`data/laws/*.txt`, also used as a clearly labelled non-AI fallback when no AI key or Law API is available).
 - **Non-AI Local Fallback**: Works without LLM API keys using verbatim plain-language law summaries from `data/laws/*.txt` (with verified helplines NALSA 15100 and 112), or an explicit unavailable notice when no local summary matches.
 - **Live Case Status & Case-Aware Chat**: Look up public court records by 16-character CNR via **eCourtsIndia** (`webapi.ecourtsindia.com`), hear the plain-language summary read aloud, and ask case-specific follow-up questions. Results are cached in server memory for 10 minutes.
@@ -26,7 +26,7 @@ Users can also look up a real **CNR (Case Number Record)** or search public Dist
 - **Help Screen**: Free legal aid helplines (NALSA 15100, Police 112, Women Helpline 181, Childline 1098, Consumer Helpline 1915, Labour Department) and a 3-step guide.
 - **Cyber Fraud Help** (`?tab=cyber`): Voice-first, hands-free 5-step guide (*Tell us*, *Check details*, *Evidence*, *Report*, *Follow up*). KYR helps you prepare the details; you submit them yourself on `cybercrime.gov.in` or at your bank. KYR files nothing and stores nothing on its server. See [docs/cyber-fraud.md](docs/cyber-fraud.md).
 - **Privacy by Design (aligned with DPDP Act 2023 principles)**: KYR has no persistent database and does not save your questions, audio, or case records to disk. Lightweight UI preferences (`handsFreeDefault`, `voiceReplies`, `voiceGender`, `handsFreeConsentGiven`, `uiLanguage`) are stored locally in browser `localStorage` (with in-memory fallback).
-- **Hands-Free Mode (`"Hey Kural"`) & Spoken Replies**: Uses Porcupine on-device wake detection when `NEXT_PUBLIC_PICOVOICE_ACCESS_KEY` is configured, or the browser's `SpeechRecognition` API (which in Chrome may send wake-listening audio to Google's speech service). KYR never sends wake-listening audio to KYR servers or Sarvam.
+- **Hands-Free Mode (`"Hey Kural"`) & Spoken Replies**: Uses Porcupine on-device wake detection when `NEXT_PUBLIC_PICOVOICE_ACCESS_KEY` is configured, or the browser's `SpeechRecognition` API (which in Chrome may send wake-listening audio to Google's speech service). KYR keeps wake-word listening separate from the audio submitted for transcription.
 
 ---
 
@@ -35,7 +35,7 @@ Users can also look up a real **CNR (Case Number Record)** or search public Dist
 | What you enter | Where it goes | How long it is kept |
 | :--- | :--- | :--- |
 | **Questions & attachments** | Sent from KYR's server to the configured AI provider (**Groq**, **Gemini**, or **Anthropic**). No party names or CNRs are included in case explanations. | Kept in your browser tab memory only; cleared when you close the tab or click **Clear my data**. |
-| **Voice audio** | Sent to **Sarvam AI** (`saaras:v3`) for transcription (or processed by your browser's Web Speech API if Sarvam is not configured). | Not stored on disk or logged by KYR. |
+| **Voice audio** | Sent to **Gemini on Vertex AI** for voice sessions and transcription. Browser fallback uses on-device speech recognition when available. | Not stored on disk or logged by KYR. |
 | **Case CNR or name search** | Sent from KYR's server to **eCourtsIndia** (`webapi.ecourtsindia.com`), a private provider of public court records. | Cached in server memory for up to 10 minutes (keyed by hash), then discarded. |
 | **UI preferences** (language, voice toggle) | Saved in your browser's `localStorage`. | Until you click **Clear my data** or clear browser storage. |
 
@@ -59,10 +59,10 @@ Run `npm run test:responsive` locally (outside a restricted sandbox) to verify v
 
 - **Frontend**: Next.js 15 (App Router), TypeScript, Tailwind CSS (mobile-first, large fonts, high contrast).
   - Client-side `AudioContext` + WAV encoder converts microphone audio to 16 kHz mono WAV (max 29s) before sending to `/api/stt`.
-  - Browser Web Speech API (`SpeechRecognition` & `speechSynthesis`) fallback when `SARVAM_API_KEY` is absent.
+  - On-device speech recognition and playback when supported by the browser.
 - **Backend**: Next.js API routes only (all API keys remain strictly server-side):
-  - `POST /api/stt` — Proxies audio to Sarvam Speech-to-Text (`saaras:v3`).
-  - `POST /api/tts` — Splits text into <=2500-char sentence chunks and calls Sarvam Text-to-Speech (`bulbul:v3`).
+  - `POST /api/stt` — Transcribes audio with Gemini on Vertex AI.
+  - `POST /api/tts` — Synthesizes speech with Gemini on Vertex AI.
   - `POST /api/chat` — Fetches relevant statutory sections from eCourtsIndia Acts & Sections API (with local `data/laws/*.txt` for fallback), injects anonymized case context if loaded, and queries AI providers in order: **Groq → Gemini → Anthropic → Local Law Fallback**.
   - `GET /api/case?cnr=...` — Validates 16-char CNR (`/^[A-Z]{4}[0-9]{12}$/`), checks 10-minute in-memory cache, and queries `GET https://webapi.ecourtsindia.com/api/partner/case/{cnr}`.
   - `POST /api/records/search`, `GET /api/records/facets`, `GET /api/records/detail`, `POST /api/records/refresh` — eCourtsIndia v2 search, facets, case details, and refresh with server-side rate limiting.
@@ -72,7 +72,7 @@ Run `npm run test:responsive` locally (outside a restricted sandbox) to verify v
 
 ## Environment Variables
 
-**The app works with any supported LLM key (`GROQ_API_KEY`, `GEMINI_API_KEY`, or `ANTHROPIC_API_KEY`) and `ECOURTS_API_KEY`** (voice automatically uses the browser Web Speech API when `SARVAM_API_KEY` is omitted). If no AI key is set, the app uses the **Local Law Fallback** (`data/laws/*.txt`).
+**The app works with any supported LLM key (`GROQ_API_KEY`, `GEMINI_API_KEY`, or `ANTHROPIC_API_KEY`) and `ECOURTS_API_KEY`**. If no AI key is set, the app uses the **Local Law Fallback** (`data/laws/*.txt`).
 
 | Variable | Required | Default | Description | Where to get it |
 | :--- | :--- | :--- | :--- | :--- |
@@ -83,7 +83,6 @@ Run `npm run test:responsive` locally (outside a restricted sandbox) to verify v
 | `GEMINI_FALLBACK_MODELS` | Optional | *(empty)* | Comma-separated fallback Gemini model IDs to try in order. | [aistudio.google.com](https://aistudio.google.com) |
 | `ANTHROPIC_API_KEY` | Optional (tried 3rd) | *(empty)* | Anthropic API key for Claude responses. | [console.anthropic.com](https://console.anthropic.com) |
 | `ANTHROPIC_MODEL` | Optional | `claude-sonnet-5-5` | Claude model ID used by `@anthropic-ai/sdk`. | [console.anthropic.com](https://console.anthropic.com) |
-| `SARVAM_API_KEY` | Optional | *(empty)* | Sarvam AI API subscription key for STT & TTS. Falls back to browser Web Speech API if unset. | [dashboard.sarvam.ai](https://dashboard.sarvam.ai) |
 | `ECOURTS_API_KEY` | Optional (for Case Status & Records) | *(empty)* | Bearer token (`eci_live_...`) for eCourtsIndia APIs. | [ecourtsindia.com](https://ecourtsindia.com) |
 | `NEXT_PUBLIC_PICOVOICE_ACCESS_KEY` | Optional (on-device wake word) | *(empty)* | Public Picovoice AccessKey for `@picovoice/porcupine-web`. | [console.picovoice.ai](https://console.picovoice.ai) |
 
@@ -153,9 +152,8 @@ npm run secrets:check
 
 ## Known Limitations
 
-- **30-Second Voice Limit**: Sarvam's real-time STT endpoint accepts up to 30 seconds of audio; the recorder automatically stops at 29 seconds.
 - **On-device wake word (Picovoice) is not bundled**: Chrome speech recognition is used and may need 'Hey Kural' to be repeated.
-- **Browser Web Speech Fallback**: When `SARVAM_API_KEY` is not set, speech recognition/synthesis depends on browser support (best in Chrome/Edge).
+- **On-device speech fallback**: Browser support and installed language voices determine availability.
 - **eCourtsIndia Record Freshness**: Public court records from eCourtsIndia may be delayed; verify critical dates on `ecourts.gov.in`.
 - **Draft Review Status**: Legal summaries and non-English translations are currently in draft status pending formal legal and native-speaker review.
 - **Information Only**: Responses are strictly general legal information.

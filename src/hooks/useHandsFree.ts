@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   HandsFreeMachine,
-  HandsFreeSendResult,
+  HandsFreeMachineDeps,
   HandsFreeSnapshot,
   createHandsFreeMachine,
 } from "@/lib/hands-free-machine";
@@ -19,8 +19,8 @@ export interface UseHandsFreeOptions {
   onNearZeroSilence?: () => void;
   wakeEngineTier?: WakeEngineTier;
   picovoiceAccessKey?: string;
-  sendAudio: (wavBlob: Blob) => Promise<HandsFreeSendResult>;
-  sendTextQuestion: (transcript: string) => Promise<HandsFreeSendResult>;
+  sendAudio: HandsFreeMachineDeps["sendAudio"];
+  sendTextQuestion: HandsFreeMachineDeps["sendTextQuestion"];
   speakReply: (text: string, replyLanguage?: LanguageCode) => Promise<void>;
   onWakeDing?: () => void;
   onWakePrompt?: () => Promise<string | null>;
@@ -152,8 +152,8 @@ export function useHandsFree({
       onNearZeroSilence: () => onNearZeroSilenceRef.current?.(),
       getWakeEngineTier: () => tierRef.current,
       picovoiceAccessKey,
-      sendAudio: (blob) => sendAudioRef.current(blob),
-      sendTextQuestion: (text) => sendTextRef.current(text),
+      sendAudio: (blob, turn, signal, followUp) => sendAudioRef.current(blob, turn, signal, followUp),
+      sendTextQuestion: (text, followUp) => sendTextRef.current(text, followUp),
       speakReply: (text, replyLanguage) => speakRef.current(text, replyLanguage),
       onWakeDing: () => onWakeDing?.(),
       onWakePrompt: async () =>

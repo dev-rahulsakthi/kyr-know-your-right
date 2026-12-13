@@ -13,6 +13,7 @@ const DEFAULT_LOCATION = "us-central1";
 const DEFAULT_MODEL = "gemini-live-2.5-flash-native-audio";
 const DEFAULT_WS_PORT = 3001;
 const WS_PATH = "/ws/vertex-live";
+const LIVE_TRAILING_SILENCE_MS = 2400;
 
 const LANGUAGE_NAMES = {
   "en-IN": "English (India)",
@@ -234,7 +235,7 @@ wss.on("connection", (ws) => {
                   StartSensitivity.START_SENSITIVITY_LOW,
                 endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
                 prefixPaddingMs: 300,
-                silenceDurationMs: 1400,
+                silenceDurationMs: LIVE_TRAILING_SILENCE_MS,
               },
             },
           },
@@ -407,7 +408,7 @@ wss.on("connection", (ws) => {
       try {
         vertexSession.sendRealtimeInput({ audioStreamEnd: true });
       } catch {
-        // Ignore end-of-stream errors
+        safeSendJson(ws, { type: "error", message: "Failed to finish audio turn." });
       }
     }
   });
