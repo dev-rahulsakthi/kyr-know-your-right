@@ -64,9 +64,19 @@ export function scoreMicrophoneLabel(label: string): {
   return { score, excluded: false };
 }
 
+function stripWindowsRolePrefix(label: string): string {
+  return label.replace(/^(?:default|communications)\s*-\s*/i, "").trim();
+}
+
+export function isHeadsetOrHeadphoneLabel(label: string): boolean {
+  const lower = (label || "").toLowerCase();
+  return PREFERRED_KEYWORDS.some((kw) => lower.includes(kw));
+}
+
 /**
  * Computes scored physical microphone candidates from enumerateDevices() output,
  * using the "default" virtual entry's groupId to identify the system default physical device.
+ * Hides "default" / "communications" virtual entries and duplicate friendly names.
  */
 export function getScoredMicrophoneCandidates(
   devices: RawAudioDeviceLike[],
@@ -83,22 +93,33 @@ export function getScoredMicrophoneCandidates(
     (d) => d.deviceId !== "default" && d.deviceId !== "communications"
   );
 
-  return physical.map((d, idx) => {
-    const label = (d.label || "").trim() || `Microphone ${idx + 1}`;
+  const seen = new Set<string>();
+  const out: ScoredMicrophoneCandidate[] = [];
+
+  for (let idx = 0; idx < physical.length; idx++) {
+    const d = physical[idx];
+    const rawLabel = (d.label || "").trim();
+    const friendlyLabel = stripWindowsRolePrefix(rawLabel) || `Microphone ${idx + 1}`;
     const groupId = d.groupId || "";
-    const { score, excluded } = scoreMicrophoneLabel(label);
+    const dedupKey = `${friendlyLabel.toLowerCase()}||${groupId}`;
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+
+    const { score, excluded } = scoreMicrophoneLabel(friendlyLabel);
     const isSystemDefault = Boolean(
       defaultGroupId && groupId && groupId === defaultGroupId
     );
-    return {
+    out.push({
       deviceId: d.deviceId,
-      label,
+      label: friendlyLabel,
       groupId,
       score,
       isSystemDefault,
       excluded,
-    };
-  });
+    });
+  }
+
+  return out;
 }
 
 /**

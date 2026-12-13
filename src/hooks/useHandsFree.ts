@@ -15,6 +15,8 @@ import { LanguageCode } from "@/lib/types";
 export interface UseHandsFreeOptions {
   languageCode: LanguageCode;
   deviceId?: string | null;
+  isHeadsetActive?: boolean;
+  onNearZeroSilence?: () => void;
   wakeEngineTier?: WakeEngineTier;
   picovoiceAccessKey?: string;
   sendAudio: (wavBlob: Blob) => Promise<HandsFreeSendResult>;
@@ -41,6 +43,10 @@ const INITIAL_SNAPSHOT: HandsFreeSnapshot = {
     noiseFloor: null,
     threshold: null,
     wakeEngine: "speech-recognition",
+    wakeReady: false,
+    restartCount: 0,
+    lastTranscript: null,
+    lastConfidence: null,
   },
 };
 
@@ -51,6 +57,8 @@ const INITIAL_SNAPSHOT: HandsFreeSnapshot = {
 export function useHandsFree({
   languageCode,
   deviceId = null,
+  isHeadsetActive = false,
+  onNearZeroSilence,
   wakeEngineTier = "speech-recognition",
   picovoiceAccessKey,
   sendAudio,
@@ -63,6 +71,8 @@ export function useHandsFree({
 
   const langRef = useRef(languageCode);
   const deviceIdRef = useRef(deviceId);
+  const headsetRef = useRef(isHeadsetActive);
+  const onNearZeroSilenceRef = useRef(onNearZeroSilence);
   const tierRef = useRef<WakeEngineTier>(wakeEngineTier);
   const sendAudioRef = useRef(sendAudio);
   const sendTextRef = useRef(sendTextQuestion);
@@ -78,6 +88,14 @@ export function useHandsFree({
   useEffect(() => {
     deviceIdRef.current = deviceId;
   }, [deviceId]);
+
+  useEffect(() => {
+    headsetRef.current = isHeadsetActive;
+  }, [isHeadsetActive]);
+
+  useEffect(() => {
+    onNearZeroSilenceRef.current = onNearZeroSilence;
+  }, [onNearZeroSilence]);
 
   useEffect(() => {
     tierRef.current = wakeEngineTier;
@@ -130,6 +148,8 @@ export function useHandsFree({
     machineRef.current = createHandsFreeMachine({
       getLanguageCode: () => langRef.current,
       getDeviceId: () => deviceIdRef.current,
+      isHeadsetActive: () => headsetRef.current,
+      onNearZeroSilence: () => onNearZeroSilenceRef.current?.(),
       getWakeEngineTier: () => tierRef.current,
       picovoiceAccessKey,
       sendAudio: (blob) => sendAudioRef.current(blob),

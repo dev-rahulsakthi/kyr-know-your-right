@@ -153,10 +153,10 @@ export function isKuralLikeToken(token: string): boolean {
 }
 
 export const WAKE_DEBOUNCE_MS = 2000;
-export const WAKE_RESTART_BASE_MS = 50;
+export const WAKE_RESTART_BASE_MS = 100;
 export const WAKE_RESTART_MAX_MS = 2000;
-export const WAKE_MAX_NETWORK_RETRIES = 3;
-export const WAKE_IDLE_RESTART_MS = 45_000;
+export const WAKE_MAX_NETWORK_RETRIES = 5;
+export const WAKE_IDLE_RESTART_MS = 15_000;
 
 export interface SpeechRecognitionResultLike {
   isFinal?: boolean;
@@ -179,6 +179,9 @@ export interface SpeechRecognitionInstanceLike {
   lang: string;
   maxAlternatives: number;
   onstart?: (() => void) | null;
+  onaudiostart?: (() => void) | null;
+  onsoundstart?: (() => void) | null;
+  onspeechstart?: (() => void) | null;
   onresult: ((e: SpeechRecognitionEventLike) => void) | null;
   onerror: ((e: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
@@ -385,13 +388,14 @@ export interface WakeWordMatchContext {
 }
 
 export interface WakeDebugLogEntry {
-  type: "start" | "ready" | "result" | "wake" | "end" | "error";
+  type: "start" | "audiostart" | "ready" | "soundstart" | "speechstart" | "result" | "wake" | "end" | "error";
   timestamp: number;
   rawTranscript?: string;
   alternatives?: string[];
   confidence?: number;
   matched?: string | null;
   latencyMs?: number;
+  error?: string;
 }
 
 export interface WakeWordControllerOptions {
@@ -401,6 +405,7 @@ export interface WakeWordControllerOptions {
   onAudioCaptureError: (message: string) => void;
   onEvent?: (eventName: string) => void;
   onReady?: () => void;
+  onNotReady?: () => void;
   debugLog?: (entry: WakeDebugLogEntry) => void;
   isSpeaking?: () => boolean;
   lang?: string;
@@ -489,9 +494,15 @@ export function createWakeWordController(
   };
 
   const cleanupInstance = () => {
-    ready = false;
+    if (ready) {
+      ready = false;
+      options.onNotReady?.();
+    }
     if (!recognition) return;
     recognition.onstart = null;
+    recognition.onaudiostart = null;
+    recognition.onsoundstart = null;
+    recognition.onspeechstart = null;
     recognition.onresult = null;
     recognition.onerror = null;
     recognition.onend = null;
@@ -537,16 +548,32 @@ export function createWakeWordController(
     startAt = Date.now();
     options.debugLog?.({ type: "start", timestamp: startAt });
 
-    instance.onstart = () => {
-      ready = true;
+    const markReady = (sourceEvent: "audiostart" | "ready") => {
+      resetIdleTimer();
       const now = Date.now();
-      options.onEvent?.("ready");
-      options.onReady?.();
+      if (!ready) {
+        ready = true;
+        options.onEvent?.(sourceEvent);
+        options.onReady?.();
+      }
       options.debugLog?.({
-        type: "ready",
+        type: sourceEvent,
         timestamp: now,
         latencyMs: now - startAt,
       });
+    };
+
+    instance.onaudiostart = () => markReady("audiostart");
+    instance.onstart = () => markReady("ready");
+    instance.onsoundstart = () => {
+      resetIdleTimer();
+      options.onEvent?.("soundstart");
+      options.debugLog?.({ type: "soundstart", timestamp: Date.now() });
+    };
+    instance.onspeechstart = () => {
+      resetIdleTimer();
+      options.onEvent?.("speechstart");
+      options.debugLog?.({ type: "speechstart", timestamp: Date.now() });
     };
 
     let sessionHadError = false;
@@ -630,6 +657,7 @@ export function createWakeWordController(
     instance.onerror = (event) => {
       const err = event?.error || "";
       options.onEvent?.(`error:${err || "unknown"}`);
+      options.debugLog?.({ type: "error", timestamp: Date.now(), error: err || "unknown" });
       if (!active) return;
 
       if (err === "not-allowed" || err === "service-not-allowed") {
@@ -642,9 +670,20 @@ export function createWakeWordController(
       }
 
       if (err === "audio-capture") {
-        fatalStop = true;
-        stop();
-        options.onAudioCaptureError("No microphone found");
+        sessionHadError = true;
+        networkRetryCount += 1;
+        if (networkRetryCount > maxNetworkRetries) {
+          fatalStop = true;
+          stop();
+          options.onAudioCaptureError(
+            "No microphone found or mic is in use by another app."
+          );
+          return;
+        }
+        const delay = Math.min(restartBackoffMs, restartMaxMs);
+        restartBackoffMs = Math.min(restartBackoffMs * 2, restartMaxMs);
+        cleanupInstance();
+        scheduleRestart(delay);
         return;
       }
 
@@ -673,7 +712,10 @@ export function createWakeWordController(
     };
 
     instance.onend = () => {
+      ready = false;
+      options.onNotReady?.();
       options.onEvent?.("end");
+      options.debugLog?.({ type: "end", timestamp: Date.now() });
       clearIdleTimer();
       recognition = null;
       if (!active || fatalStop) return;

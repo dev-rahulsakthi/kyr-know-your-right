@@ -127,23 +127,44 @@ export interface RecorderHandle {
   stop: () => Promise<Blob>;
 }
 
+let audioProcessingEnabled = true;
+
+export function getAudioProcessingEnabled(): boolean {
+  return audioProcessingEnabled;
+}
+
+export function setAudioProcessingEnabled(enabled: boolean): void {
+  audioProcessingEnabled = enabled;
+}
+
+export const NEAR_ZERO_SILENCE_RMS = 0.0015;
+export const NEAR_ZERO_SILENCE_MS = 5000;
+export const MAX_HEADSET_GAIN_BOOST = 2.5;
+
 async function openMicStreamWithFallback(
   deviceId: string | null | undefined,
   onFallback?: (message: string) => void,
   extraConstraints: MediaTrackConstraints = {}
 ): Promise<MediaStream> {
+  const proc = audioProcessingEnabled;
   const baseAudio: MediaTrackConstraints = {
-    echoCancellation: true,
-    noiseSuppression: true,
-    autoGainControl: true,
+    echoCancellation: proc,
+    noiseSuppression: proc,
+    autoGainControl: proc,
+    channelCount: 1,
     ...extraConstraints,
+  };
+
+  const with16k: MediaTrackConstraints = {
+    ...baseAudio,
+    sampleRate: { ideal: TARGET_SAMPLE_RATE },
   };
 
   if (deviceId && deviceId !== "default") {
     try {
       return await navigator.mediaDevices.getUserMedia({
         audio: {
-          ...baseAudio,
+          ...with16k,
           deviceId: { exact: deviceId },
         },
       });
@@ -152,7 +173,7 @@ async function openMicStreamWithFallback(
       if (name === "OverconstrainedError" || name === "NotReadableError") {
         onFallback?.("Headset microphone unavailable; using system default.");
         return await navigator.mediaDevices.getUserMedia({
-          audio: baseAudio,
+          audio: with16k,
         });
       }
       throw err;
@@ -160,7 +181,7 @@ async function openMicStreamWithFallback(
   }
 
   return await navigator.mediaDevices.getUserMedia({
-    audio: baseAudio,
+    audio: with16k,
   });
 }
 
@@ -314,6 +335,8 @@ export interface MediaRecorderVadOptions {
   onVolume?: (rms: number) => void;
   onCalibration?: (info: VadCalibrationInfo) => void;
   onDeviceFallback?: (message: string) => void;
+  onNearZeroSilence?: () => void;
+  gainBoost?: number;
   onTick?: (secondsElapsed: number) => void;
   onComplete: (result: MediaRecorderVadResult) => void;
 }
@@ -407,9 +430,16 @@ export async function startMediaRecorderVadCapture(
 
   const audioCtx = await createResumedAudioContext();
   const source = audioCtx.createMediaStreamSource(stream);
+  const gainNode = audioCtx.createGain();
+  gainNode.gain.value = Math.min(
+    MAX_HEADSET_GAIN_BOOST,
+    Math.max(1.0, options.gainBoost ?? 1.6)
+  );
+
   const analyser = audioCtx.createAnalyser();
   analyser.fftSize = 1024;
-  source.connect(analyser);
+  source.connect(gainNode);
+  gainNode.connect(analyser);
 
   const pcmChunks: Float32Array[] = [];
   let workletNode: AudioWorkletNode | null = null;
@@ -434,7 +464,7 @@ export async function startMediaRecorderVadCapture(
           pcmChunks.push(ev.data);
         }
       };
-      source.connect(workletNode);
+      gainNode.connect(workletNode);
       workletNode.connect(audioCtx.destination);
       usingWorklet = true;
     } catch {
@@ -449,7 +479,7 @@ export async function startMediaRecorderVadCapture(
       const channelData = ev.inputBuffer.getChannelData(0);
       pcmChunks.push(new Float32Array(channelData));
     };
-    source.connect(scriptNode);
+    gainNode.connect(scriptNode);
     scriptNode.connect(audioCtx.destination);
   }
 
@@ -470,6 +500,8 @@ export async function startMediaRecorderVadCapture(
   const startedAt = Date.now();
   let lastSpeechAt = startedAt;
   let aboveThresholdSince: number | null = null;
+  let nearZeroSince: number | null = null;
+  let nearZeroNotified = false;
   let elapsed = 0;
 
   const tickInterval = setInterval(() => {
@@ -495,7 +527,7 @@ export async function startMediaRecorderVadCapture(
     } else if (!calibrated) {
       calibrated = true;
       const noiseFloor = noiseCount > 0 ? noiseSum / noiseCount : 0;
-      activeThreshold = Math.min(maxThreshold, Math.max(noiseFloor * 3, 0.008));
+      activeThreshold = Math.min(maxThreshold, Math.max(noiseFloor * 3, 0.004));
       options.onCalibration?.({
         sampleRate: audioCtx.sampleRate,
         noiseFloor,
@@ -509,6 +541,19 @@ export async function startMediaRecorderVadCapture(
     }
 
     options.onVolume?.(rms);
+
+    if (!speechDetected && !nearZeroNotified) {
+      if (rms < NEAR_ZERO_SILENCE_RMS) {
+        if (nearZeroSince === null) {
+          nearZeroSince = now;
+        } else if (now - nearZeroSince >= NEAR_ZERO_SILENCE_MS) {
+          nearZeroNotified = true;
+          options.onNearZeroSilence?.();
+        }
+      } else {
+        nearZeroSince = null;
+      }
+    }
 
     if (rms >= activeThreshold) {
       if (aboveThresholdSince === null) {
@@ -634,9 +679,13 @@ export async function runMicrophoneTest(
 
   const audioCtx = await createResumedAudioContext();
   const source = audioCtx.createMediaStreamSource(stream);
+  const gainNode = audioCtx.createGain();
+  gainNode.gain.value = 1.6;
+
   const analyser = audioCtx.createAnalyser();
   analyser.fftSize = 1024;
-  source.connect(analyser);
+  source.connect(gainNode);
+  gainNode.connect(analyser);
 
   const sampleRate = audioCtx.sampleRate;
   const sampleBuf = new Float32Array(analyser.fftSize);
@@ -666,14 +715,14 @@ export async function runMicrophoneTest(
       stream.getTracks().forEach((t) => t.stop());
       void audioCtx.close().catch(() => {});
 
-      if (peakRms >= 0.02) {
+      if (peakRms >= 0.015) {
         resolve({
           status: "ok",
-          message: "Microphone works",
+          message: "I can hear you",
           peakRms,
           sampleRate,
         });
-      } else if (peakRms >= 0.004) {
+      } else if (peakRms >= 0.003) {
         resolve({
           status: "quiet",
           message: "Very quiet, move closer or raise the input volume",
@@ -683,7 +732,8 @@ export async function runMicrophoneTest(
       } else {
         resolve({
           status: "none",
-          message: "No sound detected",
+          message:
+            "I can't hear anything. Check that your headset is plugged in all the way and selected as the input.",
           peakRms,
           sampleRate,
         });

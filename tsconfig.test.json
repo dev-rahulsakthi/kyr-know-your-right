@@ -33,6 +33,7 @@
     "tests/cyber-flow.test.ts",
     "tests/cyber-question-engine.test.ts",
     "tests/sarvam-tts.test.ts",
-    "tests/lawyers.test.ts"
+    "tests/lawyers.test.ts",
+    "tests/headset-mic.test.ts"
   ]
 }

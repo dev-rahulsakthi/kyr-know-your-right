@@ -47,6 +47,9 @@ export interface HandsFreeDebugInfo {
   threshold: number | null;
   wakeEngine: WakeEngineTier;
   wakeReady?: boolean;
+  restartCount?: number;
+  lastTranscript?: string | null;
+  lastConfidence?: number | null;
 }
 
 export interface HandsFreeSnapshot {
@@ -76,6 +79,8 @@ export interface HandsFreeSendResult {
 export interface HandsFreeMachineDeps {
   getLanguageCode: () => LanguageCode;
   getDeviceId?: () => string | null;
+  isHeadsetActive?: () => boolean;
+  onNearZeroSilence?: () => void;
   getWakeEngineTier?: () => WakeEngineTier;
   picovoiceAccessKey?: string;
   sendAudio: (wavBlob: Blob) => Promise<HandsFreeSendResult>;
@@ -316,6 +321,9 @@ export function createHandsFreeMachine(
   let consecutiveEmptyCaptures = 0;
   let wakeController: WakeWordController | null = null;
   let wakeReady = false;
+  let restartCount = 0;
+  let lastTranscript: string | null = null;
+  let lastConfidence: number | null = null;
   let activeRecorder: MediaRecorderVadHandle | null = null;
   let manualMicPaused = false;
 
@@ -338,6 +346,9 @@ export function createHandsFreeMachine(
         threshold: threshold !== null ? Number(threshold.toFixed(4)) : null,
         wakeEngine: activeWakeEngine,
         wakeReady,
+        restartCount,
+        lastTranscript,
+        lastConfidence,
       },
     });
   };
@@ -371,9 +382,10 @@ export function createHandsFreeMachine(
     secondsElapsed = 0;
     volumeLevel = 0;
     if (!keepStatusMessage) {
-      statusMessage = "Waiting for 'Hey Kural'";
+      statusMessage = "Starting...";
       permissionHint = null;
     }
+    wakeReady = false;
 
     const tier = deps.getWakeEngineTier?.() ?? "speech-recognition";
     activeWakeEngine = tier;
@@ -416,11 +428,41 @@ export function createHandsFreeMachine(
         onReady: () => {
           if (gen !== generation) return;
           wakeReady = true;
+          if (state === "WAITING_FOR_WAKE") {
+            statusMessage = "Waiting for 'Hey Kural'";
+          }
+          emit();
+        },
+        onNotReady: () => {
+          if (gen !== generation) return;
+          wakeReady = false;
+          if (state === "WAITING_FOR_WAKE") {
+            statusMessage = "Starting...";
+          }
+          emit();
+        },
+        debugLog: (entry) => {
+          if (gen !== generation) return;
+          if (entry.type === "start") {
+            restartCount += 1;
+          }
+          if (entry.rawTranscript) {
+            lastTranscript = entry.rawTranscript;
+          }
+          if (typeof entry.confidence === "number") {
+            lastConfidence = Number(entry.confidence.toFixed(2));
+          }
+          if (entry.error) {
+            lastError = entry.error;
+          }
           emit();
         },
         onEvent: (ev) => {
           if (gen !== generation) return;
           lastEvent = ev;
+          if (ev === "idle-restart") {
+            restartCount += 1;
+          }
           emit();
         },
         onWake: (_matchedPhrase, wakeCtx) => {
@@ -430,10 +472,12 @@ export function createHandsFreeMachine(
         onPermissionDenied: (msg) => {
           if (gen !== generation) return;
           lastError = msg;
-          void turnOff(
-            msg,
-            "Allow the microphone in the browser's site settings"
-          );
+          wakeReady = false;
+          state = "PAUSED";
+          pauseReason = "mic-blocked";
+          statusMessage = "Mic blocked. Tap to fix";
+          permissionHint = "Allow the microphone in the browser's site settings";
+          emit();
         },
         onAudioCaptureError: (msg) => {
           if (gen !== generation) return;
@@ -567,6 +611,10 @@ export function createHandsFreeMachine(
           if (gen !== generation) return;
           statusMessage = msg;
           emit();
+        },
+        onNearZeroSilence: () => {
+          if (gen !== generation) return;
+          deps.onNearZeroSilence?.();
         },
         onCalibration: (info) => {
           if (gen !== generation) return;
@@ -720,8 +768,11 @@ export function createHandsFreeMachine(
     await deps.speakReply(reply, replyLanguage);
     if (gen !== generation) return;
 
-    // Wait 500ms after speech ends before reopening mic/follow-up
-    await sleep(postSpeakDelayMs);
+    // Wait after speech ends before reopening mic/follow-up (shorter when wired/BT headset is active)
+    const resumeDelay = deps.isHeadsetActive?.()
+      ? Math.min(postSpeakDelayMs, 120)
+      : postSpeakDelayMs;
+    await sleep(resumeDelay);
     if (gen !== generation) return;
 
     if (!continueFollowUp) {

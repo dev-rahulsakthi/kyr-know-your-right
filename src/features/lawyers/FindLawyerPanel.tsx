@@ -31,13 +31,17 @@ import {
   type LawyerFormFieldKey,
   type LawyerFormState,
 } from "./lawyer-flow";
-import { LawyerChatCards } from "./LawyerChatCards";
+import {
+  LawyerChatCards,
+  type LawyerResultsFilterState,
+} from "./LawyerChatCards";
 
 export interface FindLawyerPanelProps {
   languageCode: LanguageCode;
   sarvamConfigured: boolean;
   sttConfigured?: boolean;
   onSpeakText: (text: string, replyLanguage?: LanguageCode) => Promise<void>;
+  onVoiceStateChange?: (state: "idle" | "listening" | "thinking" | "speaking") => void;
   voiceHandlerRef?: React.MutableRefObject<ScreenVoiceHandler | null>;
   pauseHandsFree?: () => Promise<void>;
   resumeHandsFree?: () => void;
@@ -46,11 +50,26 @@ export interface FindLawyerPanelProps {
   clearSignal?: number;
 }
 
+let inMemoryLawyerPanelSession: {
+  formState: LawyerFormState;
+  resultReply: LawyerChatBotReply | null;
+  viewMode: "cards" | "table";
+  filters: LawyerResultsFilterState;
+} | null = null;
+
+const DEFAULT_FILTERS: LawyerResultsFilterState = {
+  withinQuery: "",
+  filterCourt: "",
+  filterCity: "",
+  sortBy: "city_first",
+};
+
 export default function FindLawyerPanel({
   languageCode,
   sarvamConfigured,
   sttConfigured,
   onSpeakText,
+  onVoiceStateChange,
   voiceHandlerRef,
   pauseHandsFree,
   resumeHandsFree,
@@ -58,10 +77,18 @@ export default function FindLawyerPanel({
   autoListenSignal = 0,
   clearSignal = 0,
 }: FindLawyerPanelProps) {
-  const [formState, setFormState] = useState<LawyerFormState>(() => ({
-    ...createEmptyLawyerForm(),
-    ...(prefill || {}),
-  }));
+  const [formState, setFormState] = useState<LawyerFormState>(() => {
+    if (prefill && (prefill.problem || prefill.stateCode || prefill.city)) {
+      return { ...createEmptyLawyerForm(), ...prefill };
+    }
+    if (inMemoryLawyerPanelSession?.formState) {
+      return inMemoryLawyerPanelSession.formState;
+    }
+    return {
+      ...createEmptyLawyerForm(),
+      ...(prefill || {}),
+    };
+  });
   const formRef = useRef<LawyerFormState>(formState);
   formRef.current = formState;
 
@@ -71,7 +98,19 @@ export default function FindLawyerPanel({
   const [localListening, setLocalListening] = useState(false);
   const [searching, setSearching] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [resultReply, setResultReply] = useState<LawyerChatBotReply | null>(null);
+  const [resultReply, setResultReply] = useState<LawyerChatBotReply | null>(
+    () => inMemoryLawyerPanelSession?.resultReply ?? null
+  );
+  const [viewMode, setViewMode] = useState<"cards" | "table">(
+    () => inMemoryLawyerPanelSession?.viewMode ?? "cards"
+  );
+  const [filters, setFilters] = useState<LawyerResultsFilterState>(
+    () => inMemoryLawyerPanelSession?.filters ?? DEFAULT_FILTERS
+  );
+
+  useEffect(() => {
+    inMemoryLawyerPanelSession = { formState, resultReply, viewMode, filters };
+  }, [formState, resultReply, viewMode, filters]);
 
   const recorderStopRef = useRef<(() => Promise<void>) | null>(null);
   const browserSpeechStopRef = useRef<{ stop: () => void } | null>(null);
@@ -119,12 +158,15 @@ export default function FindLawyerPanel({
   // Reset on "Clear my data"
   useEffect(() => {
     if (clearSignal === 0) return;
+    inMemoryLawyerPanelSession = null;
     setFormState(createEmptyLawyerForm());
     setHighlightedFields([]);
     setConfirmPrompt(null);
     setActiveMissingField(null);
     setErrorMsg(null);
     setResultReply(null);
+    setViewMode("cards");
+    setFilters(DEFAULT_FILTERS);
   }, [clearSignal]);
 
   const flashHighlights = useCallback((fields: LawyerFormFieldKey[]) => {
@@ -151,7 +193,7 @@ export default function FindLawyerPanel({
   }, []);
 
   const runLawyerSearch = useCallback(
-    async (formSnapshot: LawyerFormState) => {
+    async (formSnapshot: LawyerFormState, skipSpeak = false) => {
       if (!formSnapshot.problem || !formSnapshot.stateCode) {
         const missing = getNextMissingFormField(formSnapshot);
         if (missing) {
@@ -164,7 +206,9 @@ export default function FindLawyerPanel({
               : LAWYER_UI_COPY.askMissingCity;
           setConfirmPrompt(askText);
           focusFieldDropdown(missing);
-          await onSpeakText(askText, languageCode);
+          if (!skipSpeak) {
+            await onSpeakText(askText, languageCode);
+          }
         }
         return;
       }
@@ -243,15 +287,31 @@ export default function FindLawyerPanel({
 
       const spoken =
         searchResult.lawyers.length > 0
-          ? `Found ${searchResult.lawyers.length} advocate profiles from eCourtsIndia. Please check the disclaimer and free legal aid options.`
+          ? `Found ${searchResult.lawyers.length} advocate profiles from eCourtsIndia.`
           : LAWYER_UI_COPY.noResultsMessage;
-      await onSpeakText(spoken, languageCode);
+      if (!skipSpeak) {
+        await onSpeakText(spoken, languageCode);
+      }
+      return spoken;
     },
     [focusFieldDropdown, languageCode, onSpeakText]
   );
 
+  const logLawyerVoiceDebug = useCallback(
+    (event: string, detail: Record<string, unknown>) => {
+      if (typeof window !== "undefined" && window.location.search.includes("debug=1")) {
+        console.info("[lawyer-voice]", {
+          event,
+          screenOwner: "lawyer",
+          ...detail,
+        });
+      }
+    },
+    []
+  );
+
   const handleTranscriptInput = useCallback(
-    async (transcript: string, replyLang?: LanguageCode) => {
+    async (transcript: string, replyLang?: LanguageCode, fromHandsFree = false) => {
       const targetLang = replyLang || languageCode;
       setErrorMsg(null);
 
@@ -261,23 +321,50 @@ export default function FindLawyerPanel({
         expectedFieldRef.current
       );
 
+      logLawyerVoiceDebug("transcript", {
+        recognizerState: fromHandsFree ? "hands-free" : "manual",
+        rawTranscript: transcript,
+        extractedFields: outcome.nextForm,
+        command: outcome.command,
+        unclear: outcome.unclear,
+      });
+
       if (outcome.unclear) {
         setConfirmPrompt(LAWYER_UI_COPY.unclearTranscript);
-        await onSpeakText(LAWYER_UI_COPY.unclearTranscript, targetLang);
-        return { ok: false, reply: LAWYER_UI_COPY.unclearTranscript, replyLanguage: targetLang };
+        if (!fromHandsFree) {
+          await onSpeakText(LAWYER_UI_COPY.unclearTranscript, targetLang);
+        }
+        return {
+          ok: false,
+          reply: LAWYER_UI_COPY.unclearTranscript,
+          replyLanguage: targetLang,
+          continueFollowUp: true,
+        };
       }
 
       if (outcome.command === "search") {
-        await runLawyerSearch(formRef.current);
-        return { ok: true, reply: LAWYER_UI_COPY.searchStarted, replyLanguage: targetLang };
+        const spoken = await runLawyerSearch(formRef.current, fromHandsFree);
+        return {
+          ok: true,
+          reply: spoken || LAWYER_UI_COPY.searchStarted,
+          replyLanguage: targetLang,
+          continueFollowUp: false,
+        };
       }
 
       if (outcome.command === "change_details") {
         setConfirmPrompt(LAWYER_UI_COPY.askMissingProblem);
         setActiveMissingField("problem");
         focusFieldDropdown("problem");
-        await onSpeakText(LAWYER_UI_COPY.askMissingProblem, targetLang);
-        return { ok: true, reply: LAWYER_UI_COPY.askMissingProblem, replyLanguage: targetLang };
+        if (!fromHandsFree) {
+          await onSpeakText(LAWYER_UI_COPY.askMissingProblem, targetLang);
+        }
+        return {
+          ok: true,
+          reply: LAWYER_UI_COPY.askMissingProblem,
+          replyLanguage: targetLang,
+          continueFollowUp: true,
+        };
       }
 
       setFormState(outcome.nextForm);
@@ -289,8 +376,15 @@ export default function FindLawyerPanel({
         setConfirmPrompt(LAWYER_UI_COPY.askMissingProblem);
         setActiveMissingField("problem");
         focusFieldDropdown("problem");
-        await onSpeakText(LAWYER_UI_COPY.askMissingProblem, targetLang);
-        return { ok: true, reply: LAWYER_UI_COPY.askMissingProblem, replyLanguage: targetLang };
+        if (!fromHandsFree) {
+          await onSpeakText(LAWYER_UI_COPY.askMissingProblem, targetLang);
+        }
+        return {
+          ok: true,
+          reply: LAWYER_UI_COPY.askMissingProblem,
+          replyLanguage: targetLang,
+          continueFollowUp: true,
+        };
       }
 
       const missing = getNextMissingFormField(outcome.nextForm);
@@ -304,15 +398,29 @@ export default function FindLawyerPanel({
             : LAWYER_UI_COPY.askMissingCity;
         setConfirmPrompt(prompt);
         focusFieldDropdown(missing);
-        await onSpeakText(prompt, targetLang);
-        return { ok: true, reply: prompt, replyLanguage: targetLang };
+        if (!fromHandsFree) {
+          await onSpeakText(prompt, targetLang);
+        }
+        return {
+          ok: true,
+          reply: prompt,
+          replyLanguage: targetLang,
+          continueFollowUp: true,
+        };
       }
 
       setActiveMissingField(null);
       const confirmLine = formatFormConfirmationLine(outcome.nextForm);
       setConfirmPrompt(confirmLine);
-      await onSpeakText(confirmLine, targetLang);
-      return { ok: true, reply: confirmLine, replyLanguage: targetLang };
+      if (!fromHandsFree) {
+        await onSpeakText(confirmLine, targetLang);
+      }
+      return {
+        ok: true,
+        reply: confirmLine,
+        replyLanguage: targetLang,
+        continueFollowUp: true,
+      };
     },
     [flashHighlights, focusFieldDropdown, languageCode, onSpeakText, runLawyerSearch]
   );
@@ -327,27 +435,36 @@ export default function FindLawyerPanel({
       browserSpeechStopRef.current = null;
     }
     setLocalListening(false);
+    onVoiceStateChange?.("idle");
     resumeHandsFree?.();
-  }, [resumeHandsFree]);
+  }, [onVoiceStateChange, resumeHandsFree]);
 
   const startManualMic = useCallback(async () => {
     if (!speechSupported) {
       setErrorMsg(LAWYER_UI_COPY.micUnsupported);
       return;
     }
+    if (localListening) {
+      await stopManualMic();
+      return;
+    }
     setErrorMsg(null);
     await pauseHandsFree?.();
     setLocalListening(true);
+    onVoiceStateChange?.("listening");
+    logLawyerVoiceDebug("mic-start", { recognizerState: "listening" });
 
     const canUseSttApi = sarvamConfigured || sttConfigured;
     const processRecordedBlob = async (blob: Blob) => {
       recorderStopRef.current = null;
       setLocalListening(false);
       if (blob.size < 2000) {
+        onVoiceStateChange?.("idle");
         setErrorMsg(LAWYER_UI_COPY.noSpeechDetected);
         resumeHandsFree?.();
         return;
       }
+      onVoiceStateChange?.("thinking");
       try {
         const fd = new FormData();
         fd.append("file", blob, "recording.wav");
@@ -356,11 +473,17 @@ export default function FindLawyerPanel({
         const data = (await res.json()) as { transcript?: string };
         const text = (data.transcript || "").trim();
         if (!text) {
+          onVoiceStateChange?.("idle");
           setErrorMsg(LAWYER_UI_COPY.noSpeechDetected);
         } else {
           await handleTranscriptInput(text, languageCode);
+          onVoiceStateChange?.("idle");
         }
-      } catch {
+      } catch (err) {
+        onVoiceStateChange?.("idle");
+        logLawyerVoiceDebug("stt-error", {
+          error: err instanceof Error ? err.message : "unknown",
+        });
         setErrorMsg(LAWYER_UI_COPY.noSpeechDetected);
       } finally {
         resumeHandsFree?.();
@@ -379,7 +502,11 @@ export default function FindLawyerPanel({
         return;
       } catch (err) {
         setLocalListening(false);
+        onVoiceStateChange?.("idle");
         const denied = err instanceof Error && /permission|notallowed/i.test(err.name + err.message);
+        logLawyerVoiceDebug("mic-error", {
+          error: err instanceof Error ? err.message : "unknown",
+        });
         setErrorMsg(denied ? LAWYER_UI_COPY.micDenied : LAWYER_UI_COPY.micUnsupported);
         resumeHandsFree?.();
         return;
@@ -387,86 +514,127 @@ export default function FindLawyerPanel({
     }
 
     if (isWebSpeechSupported()) {
-      const rec = startBrowserSpeechRecognition(
-        languageCode,
-        (finalText) => {
-          browserSpeechStopRef.current = null;
-          setLocalListening(false);
-          if (finalText.trim()) {
-            void handleTranscriptInput(finalText, languageCode);
-          } else {
-            setErrorMsg(LAWYER_UI_COPY.noSpeechDetected);
-          }
-          resumeHandsFree?.();
-        },
-        (errText) => {
-          browserSpeechStopRef.current = null;
-          setLocalListening(false);
-          setErrorMsg(
-            /not-allowed|permission/i.test(errText)
-              ? LAWYER_UI_COPY.micDenied
-              : LAWYER_UI_COPY.noSpeechDetected
+      const launchBrowserRecognition = (retrying = false) => {
+        try {
+          const rec = startBrowserSpeechRecognition(
+            languageCode,
+            (finalText) => {
+              browserSpeechStopRef.current = null;
+              setLocalListening(false);
+              if (finalText.trim()) {
+                onVoiceStateChange?.("thinking");
+                void handleTranscriptInput(finalText, languageCode).finally(() => {
+                  onVoiceStateChange?.("idle");
+                  resumeHandsFree?.();
+                });
+              } else {
+                onVoiceStateChange?.("idle");
+                setErrorMsg(LAWYER_UI_COPY.noSpeechDetected);
+                resumeHandsFree?.();
+              }
+            },
+            (errText) => {
+              browserSpeechStopRef.current = null;
+              if (
+                !retrying &&
+                /InvalidStateError|already\s*started/i.test(errText)
+              ) {
+                logLawyerVoiceDebug("recognizer-restart", { error: errText });
+                launchBrowserRecognition(true);
+                return;
+              }
+              setLocalListening(false);
+              onVoiceStateChange?.("idle");
+              logLawyerVoiceDebug("recognizer-error", { error: errText });
+              setErrorMsg(
+                /not-allowed|permission/i.test(errText)
+                  ? LAWYER_UI_COPY.micDenied
+                  : LAWYER_UI_COPY.noSpeechDetected
+              );
+              resumeHandsFree?.();
+            }
           );
+          browserSpeechStopRef.current = rec;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (!retrying && /InvalidStateError|already\s*started/i.test(msg)) {
+            browserSpeechStopRef.current?.stop();
+            browserSpeechStopRef.current = null;
+            launchBrowserRecognition(true);
+            return;
+          }
+          setLocalListening(false);
+          onVoiceStateChange?.("idle");
+          logLawyerVoiceDebug("recognizer-exception", { error: msg });
+          setErrorMsg(LAWYER_UI_COPY.noSpeechDetected);
           resumeHandsFree?.();
         }
-      );
-      browserSpeechStopRef.current = rec;
+      };
+      launchBrowserRecognition(false);
       return;
     }
 
     setLocalListening(false);
+    onVoiceStateChange?.("idle");
     setErrorMsg(LAWYER_UI_COPY.micUnsupported);
     resumeHandsFree?.();
   }, [
     handleTranscriptInput,
     languageCode,
+    localListening,
+    logLawyerVoiceDebug,
+    onVoiceStateChange,
     pauseHandsFree,
     resumeHandsFree,
     sarvamConfigured,
     speechSupported,
+    stopManualMic,
     sttConfigured,
   ]);
 
+  const handleTranscriptRef = useRef(handleTranscriptInput);
+  handleTranscriptRef.current = handleTranscriptInput;
+  const startManualMicRef = useRef(startManualMic);
+  startManualMicRef.current = startManualMic;
+  const stopManualMicRef = useRef(stopManualMic);
+  stopManualMicRef.current = stopManualMic;
+  const localListeningRef = useRef(localListening);
+  localListeningRef.current = localListening;
+
+  // Match CaseStatusPanel: register voiceHandlerRef stably with cleanup on unmount (StrictMode safe)
   useEffect(() => {
     if (!voiceHandlerRef) return;
     voiceHandlerRef.current = {
-      onWake: () => {
-        const missing = getNextMissingFormField(formRef.current);
-        if (missing === "problem") return LAWYER_UI_COPY.askMissingProblem;
-        if (missing === "stateCode") return LAWYER_UI_COPY.askMissingState;
-        if (missing === "city") return LAWYER_UI_COPY.askMissingCity;
-        return LAWYER_UI_COPY.askMissingProblem;
-      },
+      onWake: () => "",
       onTranscript: async (transcript, replyLang) =>
-        await handleTranscriptInput(transcript, replyLang),
+        await handleTranscriptRef.current(transcript, replyLang, true),
       onTapOrb: () => {
-        if (localListening) {
-          void stopManualMic();
+        if (localListeningRef.current) {
+          void stopManualMicRef.current();
         } else {
-          void startManualMic();
+          void startManualMicRef.current();
         }
       },
       cancel: () => {
         if (recorderStopRef.current) void recorderStopRef.current();
         browserSpeechStopRef.current?.stop();
         setLocalListening(false);
+        onVoiceStateChange?.("idle");
       },
     };
     return () => {
       voiceHandlerRef.current = null;
     };
-  }, [handleTranscriptInput, localListening, startManualMic, stopManualMic, voiceHandlerRef]);
+  }, [onVoiceStateChange, voiceHandlerRef]);
 
   useEffect(() => {
     if (autoListenSignal === 0) return;
-    const missing = getNextMissingFormField(formRef.current);
-    if (!missing) {
-      const line = formatFormConfirmationLine(formRef.current);
-      setConfirmPrompt(line);
-      void onSpeakText(line, languageCode);
-    } else if (speechSupported) {
-      void startManualMic();
-    }
+    const timer = window.setTimeout(() => {
+      if (speechSupported) {
+        void startManualMicRef.current();
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoListenSignal]);
 
@@ -487,17 +655,6 @@ export default function FindLawyerPanel({
 
       const nextMissing = getNextMissingFormField(next);
       setActiveMissingField(nextMissing);
-      if (next.problem && next.stateCode && nextMissing === null) {
-        setConfirmPrompt(formatFormConfirmationLine(next));
-      } else if (nextMissing && confirmPrompt) {
-        setConfirmPrompt(
-          nextMissing === "problem"
-            ? LAWYER_UI_COPY.askMissingProblem
-            : nextMissing === "stateCode"
-            ? LAWYER_UI_COPY.askMissingState
-            : LAWYER_UI_COPY.askMissingCity
-        );
-      }
       return next;
     });
   };
@@ -534,48 +691,6 @@ export default function FindLawyerPanel({
             className="mt-3 rounded-[8px] border border-amber-200 bg-amber-50 p-3 text-[14px] text-amber-900"
           >
             {LAWYER_UI_COPY.micUnsupported}
-          </div>
-        )}
-
-        {confirmPrompt && (
-          <div
-            aria-live="polite"
-            className="mt-4 rounded-[8px] border border-[#1F3A8A]/20 bg-[#E8EDF9]/60 p-3.5"
-          >
-            <p className="text-[16px] font-medium text-[#1B1A17]">{confirmPrompt}</p>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {activeMissingField === null && formState.problem && formState.stateCode && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void runLawyerSearch(formState)}
-                    className="min-h-[44px] rounded-[8px] bg-[#1F3A8A] px-4 py-2 text-[15px] font-semibold text-white hover:bg-[#172D6B]"
-                  >
-                    {LAWYER_UI_COPY.confirmYesChip}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveMissingField("problem");
-                      focusFieldDropdown("problem");
-                    }}
-                    className="min-h-[44px] rounded-[8px] border border-[#E7E4DD] bg-white px-4 py-2 text-[15px] font-medium text-[#1B1A17]"
-                  >
-                    {LAWYER_UI_COPY.confirmChangeChip}
-                  </button>
-                </>
-              )}
-              {activeChips.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => void handleTranscriptInput(chip, languageCode)}
-                  className="min-h-[44px] rounded-[8px] border border-[#E7E4DD] bg-white px-3.5 py-2 text-[15px] font-medium text-[#1B1A17] hover:border-[#1F3A8A]"
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
           </div>
         )}
 
@@ -713,6 +828,10 @@ export default function FindLawyerPanel({
           <LawyerChatCards
             reply={resultReply}
             onQuickReply={(txt) => void handleTranscriptInput(txt, languageCode)}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            filters={filters}
+            onFiltersChange={setFilters}
           />
         </section>
       )}

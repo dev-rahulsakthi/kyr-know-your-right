@@ -8,8 +8,11 @@ import {
   clearLawyerCache,
   getCitiesForState,
   isNoisyLawyerName,
+  parseLawyerProfileFromApi,
   parseLawyerResultsFromApi,
   resolveIndianState,
+  splitLawyerRecordNumber,
+  splitLawyerResultsByCourt,
 } from "../src/lib/lawyers";
 import { classifyChatIntent } from "../src/features/cyber/intent-router";
 import {
@@ -51,6 +54,11 @@ test("builds eCourtsIndia directory deep links correctly", () => {
 test("filters out noisy court labels, judges, and bare Advocate entries", () => {
   assert.equal(isNoisyLawyerName("Advocate."), true);
   assert.equal(isNoisyLawyerName("Advocate"), true);
+  assert.equal(isNoisyLawyerName("Public Prosecutor"), true);
+  assert.equal(isNoisyLawyerName("Government Pleader"), true);
+  assert.equal(isNoisyLawyerName("Standing Counsel for Union of India"), true);
+  assert.equal(isNoisyLawyerName("R1"), true);
+  assert.equal(isNoisyLawyerName("R2"), true);
   assert.equal(isNoisyLawyerName("Justice / Judge R. K. Verma"), true);
   assert.equal(isNoisyLawyerName("Chief Judicial Magistrate"), true);
   assert.equal(isNoisyLawyerName("City Civil Court"), true);
@@ -58,30 +66,155 @@ test("filters out noisy court labels, judges, and bare Advocate entries", () => 
   assert.equal(isNoisyLawyerName("A. Subramanian"), false);
 });
 
-test("parses mocked eCourts API payload into max 10 neutral lawyer cards", () => {
+test("splits trailing - number into recordNumber and preserves clean name", () => {
+  assert.deepEqual(splitLawyerRecordNumber("BADRI PRASAD SINGH- 114"), {
+    name: "BADRI PRASAD SINGH",
+    recordNumber: "114",
+  });
+  assert.deepEqual(splitLawyerRecordNumber("Priya Nair"), {
+    name: "Priya Nair",
+  });
+});
+
+test("parses mocked eCourts API payload: deduplicates, never copies search state, sorts city-first alphabetically", () => {
   const mockedApiPayload = {
     data: {
       results: [
         {
-          courtName: "City Civil Court Bengaluru",
-          petitionerAdvocates: ["Advocate.", "Ramesh Kulkarni", "Hon'ble Judge Rao"],
-          respondentAdvocates: ["Meera Deshmukh"],
+          courtName: "Madras High Court, Chennai",
+          stateCode: "TN",
+          districtName: "Chennai",
+          petitionerAdvocates: ["Advocate.", "Zoya Khan", "Public Prosecutor", "Anand Rao- 114"],
+          respondentAdvocates: ["Anand Rao- 114"], // duplicate in same court
         },
         {
-          courtName: "City Civil Court Bengaluru",
-          petitionerAdvocates: ["Ramesh Kulkarni"],
-          respondentAdvocates: ["Suresh Babu"],
+          courtName: "Madurai Bench",
+          stateCode: "TN",
+          districtName: "Madurai",
+          petitionerAdvocates: ["Bala Krishnan"],
+        },
+        {
+          courtName: "Supreme Court of India",
+          petitionerAdvocates: ["Kapil Verma"],
         },
       ],
     },
   };
 
-  const parsed = parseLawyerResultsFromApi(mockedApiPayload, "KA");
-  assert.equal(parsed.length, 3);
-  assert.equal(parsed[0].name, "Ramesh Kulkarni");
-  assert.equal(parsed[0].caseCount, 2);
-  assert.equal(parsed[0].stateCode, "KA");
-  assert.ok(parsed[0].profileUrl.startsWith("https://ecourtsindia.com/lawyer/"));
+  const { lawyers, otherCourtLawyers } = splitLawyerResultsByCourt(
+    mockedApiPayload,
+    "TN",
+    "Chennai"
+  );
+
+  // Primary TN results: Chennai matches first (Anand Rao, Zoya Khan), then Madurai (Bala Krishnan)
+  assert.equal(lawyers.length, 3);
+  assert.equal(lawyers[0].name, "Anand Rao");
+  assert.equal(lawyers[0].recordNumber, "114");
+  assert.equal(lawyers[0].caseCount, 2); // deduplicated in same court
+  assert.equal(lawyers[1].name, "Zoya Khan");
+  assert.equal(lawyers[2].name, "Bala Krishnan");
+
+  // Supreme Court entry is in otherCourtLawyers and NEVER stamped as TN
+  assert.equal(otherCourtLawyers.length, 1);
+  assert.equal(otherCourtLawyers[0].name, "Kapil Verma");
+  assert.equal(otherCourtLawyers[0].stateCode, "DL");
+  assert.equal(otherCourtLawyers[0].stateName, "New Delhi");
+});
+
+test("parseLawyerProfileFromApi omits missing contact fields and never exposes litigant names", () => {
+  const mockedProfileApi = {
+    data: {
+      results: [
+        {
+          cnr: "TNCH010012342024",
+          caseType: "CRL.A",
+          filingYear: 2024,
+          courtName: "Madras High Court, Chennai",
+          stateCode: "TN",
+          caseStatus: "PENDING",
+          petitioner: "Private Litigant Secret Name",
+          respondent: "Another Private Individual",
+          petitionerAdvocates: ["Anand Rao- 114"],
+        },
+      ],
+    },
+  };
+
+  const profile = parseLawyerProfileFromApi(mockedProfileApi, "anand-rao", "Anand Rao");
+  assert.ok(profile);
+  assert.equal(profile.overview.name, "Anand Rao");
+  assert.equal(profile.overview.recordNumber, "114");
+  assert.equal(profile.overview.totalCases, 1);
+  assert.equal(profile.contact, undefined);
+  assert.equal(profile.cases[0].cnr, "TNCH010012342024");
+  const serialized = JSON.stringify(profile);
+  assert.equal(serialized.includes("Private Litigant Secret Name"), false);
+  assert.equal(serialized.includes("Another Private Individual"), false);
+});
+
+test("UI source checks: Add to my summary removed, Card/Table toggle present, no API key in client", () => {
+  const cardsSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/features/lawyers/LawyerChatCards.tsx"),
+    "utf8"
+  );
+  const panelSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/features/lawyers/FindLawyerPanel.tsx"),
+    "utf8"
+  );
+  const profileSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/app/find-a-lawyer/[slug]/page.tsx"),
+    "utf8"
+  );
+  const copySrc = fs.readFileSync(
+    path.join(process.cwd(), "src/lib/i18n/lawyer-copy.ts"),
+    "utf8"
+  );
+
+  assert.equal(cardsSrc.includes("Add to my summary"), false);
+  assert.equal(copySrc.includes("Add to my summary"), false);
+  assert.equal(cardsSrc.includes("View profile on eCourtsIndia"), false);
+  assert.equal(cardsSrc.includes("aria-pressed"), true);
+  assert.equal(cardsSrc.includes("/find-a-lawyer/"), true);
+  assert.equal(profileSrc.includes("ECOURTS_API_KEY"), false);
+  assert.equal(cardsSrc.includes("ECOURTS_API_KEY"), false);
+  assert.equal(panelSrc.includes("ECOURTS_API_KEY"), false);
+
+  // App shell integration on /find-a-lawyer/[slug]
+  assert.equal(profileSrc.includes("KyrWorkspace"), true);
+  assert.equal(profileSrc.includes('initialTab="lawyer"'), true);
+  assert.equal(profileSrc.includes("startBrowserSpeechRecognition"), false);
+  assert.equal(profileSrc.includes("startWavRecording"), false);
+
+  // RecordsPanel card & toolbar parity
+  assert.equal(cardsSrc.includes("bg-[#FAFAF9] p-4 ring-1 ring-slate-900/[0.06]"), true);
+  assert.equal(cardsSrc.includes("lawyers.length > 1 ? \"md:grid-cols-2\" : \"\""), true);
+  assert.equal(cardsSrc.includes("copyNameLabel"), true);
+  assert.equal(cardsSrc.includes("case matching your search"), true);
+  assert.equal(cardsSrc.includes("Most cases"), false);
+
+  // Profile view checks: Back to results, Year/Status filters, no Explain/Full details
+  const profileViewSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/features/lawyers/LawyerProfileView.tsx"),
+    "utf8"
+  );
+  assert.equal(profileViewSrc.includes("backToResultsLabel"), true);
+  assert.equal(profileViewSrc.includes("cases in records"), true);
+  assert.equal(profileViewSrc.includes("Full details"), false);
+  assert.equal(profileViewSrc.includes("Explain this case"), false);
+
+  // Voice integration parity with Case status & single recognizer recovery
+  assert.equal(panelSrc.includes("await pauseHandsFree?.()"), true);
+  assert.equal(panelSrc.includes("InvalidStateError"), true);
+  assert.equal(panelSrc.includes("onVoiceStateChange?.(\"listening\")"), true);
+  assert.equal(panelSrc.includes("[lawyer-voice]"), true);
+  const workspaceSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/components/KyrWorkspace.tsx"),
+    "utf8"
+  );
+  assert.equal(workspaceSrc.includes("lawyerVoiceHandlerRef.current?.onWake()"), true);
+  assert.equal(workspaceSrc.includes("activeTabRef.current === \"lawyer\""), true);
+  assert.equal(workspaceSrc.includes("onVoiceStateChange={setVoiceState}"), true);
 });
 
 test("intent router classifies LAWYER_SEARCH accurately", () => {

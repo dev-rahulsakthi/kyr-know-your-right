@@ -12,6 +12,11 @@ import { LANGUAGES, LanguageCode } from "@/lib/types";
 import { useLanguage } from "@/components/LanguageProvider";
 import { ScoredMicrophoneCandidate } from "@/lib/mic-select";
 import { isBluetoothDeviceLabel } from "@/lib/mic-devices";
+import { AUDIO_UI_COPY } from "@/lib/i18n/audio-copy";
+import {
+  getAudioProcessingEnabled,
+  setAudioProcessingEnabled,
+} from "@/lib/audio-recorder";
 import { WakeEngineTier } from "@/lib/wake-engine";
 import { getWakeEngineLabelKey, WakeEngineStatus } from "@/lib/voice-countdown";
 import { SpeakResult } from "@/lib/speech-client";
@@ -65,6 +70,10 @@ export default function SettingsPanel({
   const [sampleNote, setSampleNote] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [audioProcOn, setAudioProcOn] = useState(() => getAudioProcessingEnabled());
+  const isDebugMode =
+    typeof window !== "undefined" && window.location.search.includes("debug=1");
+  const systemDefaultCand = scoredCandidates.find((c) => c.isSystemDefault);
 
   const handsFreeUnsupported = wakeEngineTier === "none";
   const selectedCand = selectedMicId
@@ -383,7 +392,7 @@ export default function SettingsPanel({
                       ariaLabelledBy="settings-mic-label"
                       value={manualMicOverrideId || ""}
                       options={[
-                        { value: "", label: t("results.statusAny") },
+                        { value: "", label: AUDIO_UI_COPY.systemDefaultLabel },
                         ...scoredCandidates.map((c) => ({
                           value: c.deviceId,
                           label: c.label,
@@ -426,6 +435,29 @@ export default function SettingsPanel({
                       </div>
                     )}
                   </div>
+
+                  <p className="text-[13px] leading-relaxed text-[#475569]">
+                    {AUDIO_UI_COPY.browserWakeNote}
+                    {systemDefaultCand ? `: ${systemDefaultCand.label}. ` : ". "}
+                    {AUDIO_UI_COPY.browserWakeHowTo}
+                  </p>
+
+                  {isDebugMode && (
+                    <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#475569]">
+                      <input
+                        type="checkbox"
+                        checked={audioProcOn}
+                        onChange={(e) => {
+                          const next = e.target.checked;
+                          setAudioProcOn(next);
+                          setAudioProcessingEnabled(next);
+                          console.info("[audio-debug] audioProcessing:", next);
+                        }}
+                        className="h-4 w-4 accent-[#1F3A8A]"
+                      />
+                      <span>{AUDIO_UI_COPY.debugProcessingToggle}</span>
+                    </label>
+                  )}
 
                   {isBt && null}
                 </div>

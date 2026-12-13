@@ -5,9 +5,9 @@ import {
   clearLawyerCache,
   getCachedLawyerSearch,
   logEcourtsLawyerStartupStatus,
-  parseLawyerResultsFromApi,
   resolveIndianState,
   setCachedLawyerSearch,
+  splitLawyerResultsByCourt,
   type LawyerSearchResponse,
 } from "@/lib/lawyers";
 
@@ -104,8 +104,8 @@ export async function POST(req: Request) {
 
   const params = new URLSearchParams();
   params.set("query", searchTerms || stateName || "advocate");
-  if (stateCode) params.set("state", stateCode);
-  params.set("pageSize", "20");
+  if (stateCode) params.set("stateCodes", stateCode);
+  params.set("pageSize", "30");
 
   try {
     const res = await fetch(`${ECOURTS_PARTNER_SEARCH_URL}?${params.toString()}`, {
@@ -154,15 +154,20 @@ export async function POST(req: Request) {
     }
 
     const raw = (await res.json()) as unknown;
-    const lawyers = parseLawyerResultsFromApi(raw, stateCode);
+    const { lawyers, otherCourtLawyers } = splitLawyerResultsByCourt(
+      raw,
+      stateCode,
+      body.location
+    );
 
-    if (lawyers.length === 0) {
+    if (lawyers.length === 0 && otherCourtLawyers.length === 0) {
       return NextResponse.json({
         mode: "api",
         stateCode,
         stateName,
         deepLinkUrl,
         lawyers: [],
+        otherCourtLawyers: [],
         reason: "empty",
         error: "No matching lawyer records were returned for these filters.",
       } satisfies LawyerSearchResponse);
@@ -174,6 +179,7 @@ export async function POST(req: Request) {
       stateName,
       deepLinkUrl,
       lawyers,
+      otherCourtLawyers,
     };
     setCachedLawyerSearch(cacheKey, result);
     return NextResponse.json(result);
