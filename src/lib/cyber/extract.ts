@@ -196,6 +196,24 @@ export function extractDateAndTime(
     }
   }
 
+  // "20 minutes ago", "2 hours ago", "an hour ago", "20 मिनट पहले": date and clock time from now.
+  let relativeTime = "";
+  if (!date) {
+    const rel =
+      src.match(/\b(\d{1,3}|an?)\s*(minutes?|mins?|hours?|hrs?)\s+ago\b/i) ||
+      src.match(/(\d{1,3})\s*(मिनट|मिनिट|घंटे|घंटा|तास|நிமிட|மணி|মিনিট|ঘণ্টা)/);
+    if (rel) {
+      const n = /^an?$/i.test(rel[1]) ? 1 : Number(rel[1]);
+      const isHours = /^(?:hours?|hrs?|घंटे|घंटा|तास|மணி|ঘণ্টা)$/i.test(rel[2]);
+      if (n > 0 && n <= (isHours ? 23 : 600)) {
+        const at = new Date(today.getTime() - n * (isHours ? 3_600_000 : 60_000));
+        const pad = (v: number) => String(v).padStart(2, "0");
+        date = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+        relativeTime = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+      }
+    }
+  }
+
   if (!date) {
     const daysAgo = src.match(/\b(\d+)\s+days?\s+ago\b/i);
     if (daysAgo) {
@@ -215,9 +233,9 @@ export function extractDateAndTime(
     }
   }
 
-  let time = "";
+  let time = relativeTime;
   const timeMatch = src.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|बजे)?\b/i);
-  if (timeMatch && (timeMatch[2] || timeMatch[3])) {
+  if (!time && timeMatch && (timeMatch[2] || timeMatch[3])) {
     let hh = Number(timeMatch[1]);
     const mm = Number(timeMatch[2] || "0");
     const mer = (timeMatch[3] || "").toLowerCase();

@@ -42,6 +42,20 @@ const EXTRA_CYBER_PATTERNS = [
   /(প্রতারণা|জালিয়াতি|হ্যাক|ভুয়া\s*লিঙ্ক)/,
 ];
 
+/**
+ * Plain-language loss stories with no "fraud"/"scam" word. Skipped for questions
+ * about the law itself ("punishment for sharing an OTP"), which belong in chat.
+ */
+const LOSS_STORY_PATTERNS = [
+  // "shared an OTP", "gave him my OTP", "told the OTP" — OTP handed over in any word order.
+  /\b(?:shar(?:e|ed|ing)|gave|give|giving|told|tell|sent|send)\b[^.?!]{0,25}\bo\.?t\.?p\b/i,
+  // "tricked me … stole ₹25,000 from my UPI": deceit or theft plus a digital-money word.
+  /^(?=[\s\S]*\b(?:tricked|duped|conned|fooled|stole|stolen|stealing|looted|siphoned)\b)(?=[\s\S]*(?:\b(?:otp|upi|bank|account|card|wallet|paytm|phonepe|gpay|google\s*pay|online|link|app)\b|₹|\brs\.?\s?\d))/i,
+];
+
+const LAW_QUESTION_WORDS =
+  /\b(?:punishment|penalty|section|sections|what is the law|which law|ipc|bns|it act)\b|सजा|धारा|कलम|தண்டனை|பிரிவு|শাস্তি|ধারা/i;
+
 const AMBIGUOUS_FRAUD_HINTS = [
   /\b(weird\s*call|suspicious\s*call|someone\s*called|lost\s*money|money\s*gone|account\s*problem|received\s*a\s*link|unknown\s*message)\b/i,
 ];
@@ -62,7 +76,9 @@ export function classifyChatIntent(rawText: string): IntentClassification {
   }
 
   const cyberBase = detectCyberFraudIntent(text);
-  const cyberExtra = EXTRA_CYBER_PATTERNS.some((re) => re.test(text));
+  const cyberExtra =
+    EXTRA_CYBER_PATTERNS.some((re) => re.test(text)) ||
+    (!LAW_QUESTION_WORDS.test(text) && LOSS_STORY_PATTERNS.some((re) => re.test(text)));
   if (cyberBase || cyberExtra) {
     return { intent: "CYBER_FRAUD", confidence: 0.9, reason: "cyber_fraud_signal" };
   }

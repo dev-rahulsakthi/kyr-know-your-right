@@ -118,3 +118,24 @@ test("isRecentLossText detects recent-loss phrasing", () => {
   assert.equal(isRecentLossText("I lost money in the last few hours"), true);
   assert.equal(isRecentLossText("It happened last month"), false);
 });
+
+test("demo questions: OTP theft opens the fraud flow; salary and defective-phone questions stay in chat", () => {
+  const otp =
+    "Someone tricked me into sharing an OTP and stole ₹25,000 from my UPI account 20 minutes ago. What should I do?";
+  assert.equal(classifyChatIntent(otp).intent, "CYBER_FRAUD");
+  assert.equal(classifyChatIntent("I gave my OTP to a caller and money went from my bank").intent, "CYBER_FRAUD");
+  assert.equal(classifyChatIntent("He stole Rs 5000 through a fake payment link").intent, "CYBER_FRAUD");
+
+  const turn = handleCyberChatTurn(initialCyberChatState(), otp, "en-IN");
+  assert.equal(turn.action, "handled");
+  assert.equal(turn.replies[0].kind, "urgency_1930");
+
+  for (const q of [
+    "My employer has not paid my salary for 3 months, and terminated me yesterday. What are my rights?",
+    "An online seller sold me a defective phone and refuses to repair or refund it. What can I do?",
+    "My neighbour stole my bicycle. Can I file an FIR?",
+    "What is the punishment for sharing someone's OTP under the IT Act?",
+  ]) {
+    assert.notEqual(classifyChatIntent(q).intent, "CYBER_FRAUD", q);
+  }
+});

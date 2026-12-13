@@ -632,10 +632,10 @@ export function extractFieldsFromText(
   if (draft.incidentDate) {
     // Only auto-mark date answered if the text explicitly mentioned a date/time word
     if (
-      /\b(today|yesterday|days?\s+ago|last\s+night|this\s+morning|few\s+hours|\d{1,2}[/-]\d{1,2})\b/i.test(
+      /\b(today|yesterday|days?\s+ago|(?:minutes?|mins?|hours?|hrs?)\s+ago|last\s+night|this\s+morning|few\s+hours|just\s+now|\d{1,2}[/-]\d{1,2})\b/i.test(
         clean
       ) ||
-      /(आज|कल|परसों|अभी|இன்று|நேற்று|आज|काल|আজ|গতকাল)/.test(clean)
+      /(आज|कल|परसों|अभी|இன்று|நேற்று|आज|काल|আজ|গতকাল|मिनट पहले|घंटे पहले|मिनिटांपूर्वी|तासांपूर्वी|நிமிடங்களுக்கு முன்|மணி நேரத்திற்கு முன்|মিনিট আগে|ঘণ্টা আগে)/.test(clean)
     ) {
       answers.incidentDate = {
         field: "incidentDate",

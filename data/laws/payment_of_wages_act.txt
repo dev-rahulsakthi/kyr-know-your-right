@@ -1,28 +1,25 @@
-Title: Payment of Wages Act, 1936
-Source-URL: https://www.indiacode.nic.in
-Last-Verified: 2026-12-06
+Title: Unpaid Wages and Termination (Code on Wages, 2019; Industrial Relations Code, 2020)
+Source-URL: https://prsindia.org/billtrack/the-code-on-wages-2019
+Last-Verified: 2026-12-13
 Review-Status: draft_unreviewed
-Tags: wages, salary, pay, employer, deductions, labour, samadhan
+Tags: wages, salary, pay, employer, deductions, labour, samadhan, terminated, termination, fired, retrenchment, notice pay, unpaid
 
-PAYMENT OF WAGES ACT (INDIA) - PLAIN LANGUAGE SUMMARY
+UNPAID WAGES AND TERMINATION - PLAIN LANGUAGE SUMMARY
 
-What this law covers:
-- Protects workers and employees against delayed payment of wages or unlawful deductions from salary/wages.
-- Applies to factories, shops, establishments, contractors, and notified workplaces.
+Which law applies: since 21 November 2025 the Code on Wages, 2019 replaced the Payment of Wages Act, 1936, and the Industrial Relations Code, 2020 replaced the Industrial Disputes Act, 1947. Some state rules are still being notified; the local Labour Department can confirm the procedure.
 
-Your key rights regarding wages:
-1. Timely Payment:
-   - If the workplace has fewer than 1,000 workers, wages must be paid before the 7th day after the end of the wage period (month).
-   - If the workplace has 1,000 or more workers, wages must be paid before the 10th day.
-   - If you are terminated or leave, earned wages must be paid within 2 working days of termination.
-2. Full Payment Without Illegal Cuts:
-   - Employers cannot deduct money arbitrarily. Only legally permitted deductions (like PF, ESI, income tax, or authorized advances) are allowed.
-3. Equal and Minimum Wages:
-   - You are entitled to at least the notified minimum wage for your state and work category.
+Wages (Code on Wages, 2019):
+- Monthly wages must be paid before the end of the 7th day of the next month (s.17(1)).
+- If you are removed, dismissed, retrenched or resign, all wages due must be paid within 2 working days (s.17(2)).
+- Only deductions allowed by law (PF, ESI, income tax, authorised advances) may be cut. You are entitled to at least the notified minimum wage.
+- Claim (s.45): you, your trade union or the Inspector-cum-Facilitator can file a claim before the government-appointed authority within 3 years. It can order the dues plus compensation up to ten times the claim, aims to decide in 3 months, and unpaid amounts are recovered through the District Collector.
 
-General steps people usually take for unpaid wages:
-1. Gather proof of employment and unpaid work: appointment letter, ID card, attendance register photos, salary slips, bank statements showing previous salary, or WhatsApp/SMS messages with the employer or contractor.
-2. Send a polite written request (message, email, or registered letter) to the employer asking for the pending wages and keeping a copy.
-3. Approach the local Labour Commissioner / Labour Department office in your district or state, or file a grievance on the central Samadhan portal (samadhan.labour.gov.in).
-4. A Labour Inspector or Authority under the Payment of Wages Act can direct the employer to pay pending wages plus compensation.
-5. Contact NALSA Free Legal Aid at 15100 (industrial workers and low-income workers are eligible for free legal help).
+Termination (Industrial Relations Code, 2020, s.70):
+- For a worker with at least 1 year of continuous service who is retrenched (let go for reasons other than punishment for misconduct), the employer must give 1 month's written notice with reasons or a month's wages instead, and pay compensation of 15 days' average pay for each completed year (or part above 6 months).
+- Whether a termination counts as retrenchment depends on the facts; a Labour Department officer or legal aid lawyer can check.
+
+Steps:
+1. Keep proof: appointment letter, ID card, attendance, salary slips, bank statements, the termination message, and chats with the employer.
+2. Ask for the dues in writing and keep a copy.
+3. Approach the district Labour Commissioner, or file on SAMADHAN (samadhan.labour.gov.in).
+4. Call NALSA Free Legal Aid at 15100 for a free lawyer.

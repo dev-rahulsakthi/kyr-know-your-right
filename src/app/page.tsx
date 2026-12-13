@@ -153,6 +153,7 @@ import type { RecordMatchCard } from "@/lib/records-search";
 import { PUBLIC_DEMO_URL } from "@/lib/brand";
 import { EMERGENCY_HELPLINES } from "@/lib/helplines";
 import { humanReasonForSarvamFailure } from "@/lib/sarvam";
+import { inferTopicFromQuestion } from "@/lib/topic-infer";
 import PrintableChecklistButton from "@/components/PrintableChecklistButton";
 
 type AppTab = "voice" | "case" | "records" | "help" | "privacy" | "settings";
@@ -355,6 +356,9 @@ function KyrWorkspace() {
   const [cyberChat, setCyberChat] = useState<CyberChatState>(initialCyberChatState);
   const [cyberDrawerOpen, setCyberDrawerOpen] = useState(false);
   const [activeTopic, setActiveTopic] = useState<TopicId>("general");
+  // Topic guessed from a question asked on the general screen; it may be re-guessed
+  // by the next question. A topic the user picked is never overridden.
+  const autoTopicRef = useRef<TopicId | null>(null);
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
@@ -758,7 +762,10 @@ function KyrWorkspace() {
   const startNewChat = (topic: TopicId = activeTopic) => {
     stopSpeaking();
     setActiveTab("voice");
-    setActiveTopic(topic);
+    // A new chat from an auto-guessed topic starts back on the general screen.
+    const nextTopic = autoTopicRef.current === topic ? "general" : topic;
+    autoTopicRef.current = null;
+    setActiveTopic(nextTopic);
     setMessages([]);
     setActiveChatId(null);
     setLoadedCase(null);
@@ -780,6 +787,7 @@ function KyrWorkspace() {
   const loadSessionChat = (chat: SessionChat) => {
     stopSpeaking();
     setActiveTab("voice");
+    autoTopicRef.current = null;
     setActiveTopic(chat.topic);
     setMessages(chat.messages);
     setLoadedCase(chat.loadedCase);
@@ -1094,7 +1102,16 @@ function KyrWorkspace() {
       chatLanguage,
       languageCode
     );
-    const effectiveTopic = options?.topicOverride ?? activeTopic;
+    const canInferTopic =
+      !options?.topicOverride &&
+      !options?.caseExplain &&
+      (activeTopic === "general" || autoTopicRef.current === activeTopic);
+    const inferredTopic = canInferTopic ? inferTopicFromQuestion(trimmed) : null;
+    if (inferredTopic && inferredTopic !== activeTopic) {
+      autoTopicRef.current = inferredTopic;
+      setActiveTopic(inferredTopic);
+    }
+    const effectiveTopic = options?.topicOverride ?? inferredTopic ?? activeTopic;
     const effectiveCase =
       options?.caseContextOverride !== undefined
         ? options.caseContextOverride
