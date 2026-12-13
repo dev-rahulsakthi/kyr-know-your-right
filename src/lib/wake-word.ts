@@ -43,6 +43,8 @@ export const WAKE_PHRASES: readonly string[] = [
   "hey kuraal",
   "hey kyr",
   "ok kyr",
+  "hi kural",
+  "kural",
   "a kural",
   "eh kural",
   "he kural",
@@ -92,6 +94,10 @@ export const INDIC_WAKE_PHRASES: readonly string[] = [
   "এ কুরাল",
   "হে কোরাল",
   "ওকে কুরাল",
+  "ಹೇ ಕುರಲ್",
+  "ಹೇ ಕುರಾಲ್",
+  "ಹಾಯ್ ಕುರಲ್",
+  "ಓಕೆ ಕುರಲ್",
 ];
 
 const GREETING_TOKENS = new Set([
@@ -155,7 +161,7 @@ export const WAKE_IDLE_RESTART_MS = 45_000;
 export interface SpeechRecognitionResultLike {
   isFinal?: boolean;
   length?: number;
-  [index: number]: { transcript?: string } | undefined;
+  [index: number]: { transcript?: string; confidence?: number } | undefined;
 }
 
 export interface SpeechRecognitionEventLike {
@@ -172,6 +178,7 @@ export interface SpeechRecognitionInstanceLike {
   interimResults: boolean;
   lang: string;
   maxAlternatives: number;
+  onstart?: (() => void) | null;
   onresult: ((e: SpeechRecognitionEventLike) => void) | null;
   onerror: ((e: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
@@ -377,12 +384,24 @@ export interface WakeWordMatchContext {
   isFinal: boolean;
 }
 
+export interface WakeDebugLogEntry {
+  type: "start" | "ready" | "result" | "wake" | "end" | "error";
+  timestamp: number;
+  rawTranscript?: string;
+  alternatives?: string[];
+  confidence?: number;
+  matched?: string | null;
+  latencyMs?: number;
+}
+
 export interface WakeWordControllerOptions {
   onWake: (matchedPhrase: string, context?: WakeWordMatchContext) => void;
   onPermissionDenied: (message: string) => void;
   onNetworkPaused: (message: string) => void;
   onAudioCaptureError: (message: string) => void;
   onEvent?: (eventName: string) => void;
+  onReady?: () => void;
+  debugLog?: (entry: WakeDebugLogEntry) => void;
   isSpeaking?: () => boolean;
   lang?: string;
   phrases?: readonly string[];
@@ -399,6 +418,7 @@ export interface WakeWordController {
   stop: () => void;
   abortAndWaitForEnd: (timeoutMs?: number) => Promise<void>;
   isRunning: () => boolean;
+  isReady?: () => boolean;
 }
 
 function defaultRecognitionFactory(): SpeechRecognitionInstanceLike | null {
@@ -429,6 +449,8 @@ export function createWakeWordController(
   const recognitionLang = options.lang || "en-IN";
 
   let active = false;
+  let ready = false;
+  let startAt = 0;
   let recognition: SpeechRecognitionInstanceLike | null = null;
   let restartTimer: ReturnType<typeof setTimeout> | null = null;
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -467,7 +489,9 @@ export function createWakeWordController(
   };
 
   const cleanupInstance = () => {
+    ready = false;
     if (!recognition) return;
+    recognition.onstart = null;
     recognition.onresult = null;
     recognition.onerror = null;
     recognition.onend = null;
@@ -509,6 +533,21 @@ export function createWakeWordController(
     instance.interimResults = true;
     instance.lang = recognitionLang;
     instance.maxAlternatives = 5;
+
+    startAt = Date.now();
+    options.debugLog?.({ type: "start", timestamp: startAt });
+
+    instance.onstart = () => {
+      ready = true;
+      const now = Date.now();
+      options.onEvent?.("ready");
+      options.onReady?.();
+      options.debugLog?.({
+        type: "ready",
+        timestamp: now,
+        latencyMs: now - startAt,
+      });
+    };
 
     let sessionHadError = false;
     instance.onresult = (event) => {
@@ -554,6 +593,14 @@ export function createWakeWordController(
           }
           if (matched) {
             const now = Date.now();
+            options.debugLog?.({
+              type: "wake",
+              timestamp: now,
+              rawTranscript: transcript,
+              confidence: result[alt]?.confidence,
+              matched,
+              latencyMs: startAt ? now - startAt : undefined,
+            });
             if (now - lastWakeAt < debounceMs) {
               return;
             }
@@ -565,6 +612,17 @@ export function createWakeWordController(
             });
             return;
           }
+        }
+        const firstText = result[0]?.transcript || "";
+        if (firstText) {
+          options.debugLog?.({
+            type: "result",
+            timestamp: Date.now(),
+            rawTranscript: firstText,
+            alternatives: Array.from({ length: altCount }, (_, k) => result[k]?.transcript || "").filter(Boolean),
+            confidence: result[0]?.confidence,
+            matched: null,
+          });
         }
       }
     };
@@ -704,5 +762,6 @@ export function createWakeWordController(
     stop,
     abortAndWaitForEnd,
     isRunning: () => active,
+    isReady: () => active && ready,
   };
 }

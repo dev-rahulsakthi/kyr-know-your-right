@@ -2,7 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { speakText, stopSpeaking } from "../src/lib/speech-client";
+import {
+  resetSpokenMessageDedupe,
+  speakText,
+  startBrowserSpeechRecognition,
+  stopSpeaking,
+} from "../src/lib/speech-client";
 import { createHandsFreeMachine } from "../src/lib/hands-free-machine";
 import { translate } from "../src/lib/i18n/index";
 import { LanguageCode } from "../src/lib/types";
@@ -100,4 +105,132 @@ test("Escape, new question, new chat, typing, and voice replies off stop speakin
     assert.ok(translate(lang, "chat.stopSpeaking").length > 0);
     assert.ok(translate(lang, "chat.stoppedAnnouncement").length > 0);
   }
+});
+
+test("speakText dedupes by messageId so one reply is spoken exactly once", async () => {
+  resetSpokenMessageDedupe();
+  const prevWindow = (globalThis as Record<string, unknown>).window;
+  const prevUtt = (globalThis as Record<string, unknown>).SpeechSynthesisUtterance;
+  let speakCalls = 0;
+
+  class FakeUtt {
+    lang = "";
+    voice: unknown = null;
+    rate = 1;
+    onend: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor(public text: string) {}
+  }
+
+  (globalThis as Record<string, unknown>).SpeechSynthesisUtterance = FakeUtt;
+  (globalThis as Record<string, unknown>).window = {
+    speechSynthesis: {
+      cancel: () => {},
+      resume: () => {},
+      getVoices: () => [{ lang: "en-IN", name: "TestVoice", voiceURI: "v1" }],
+      speak: (u: { onend?: () => void }) => {
+        speakCalls++;
+        setTimeout(() => u.onend?.(), 5);
+      },
+    },
+    SpeechSynthesisUtterance: FakeUtt,
+  };
+
+  try {
+    await speakText("Hello", "en-IN", false, "female", 1.0, undefined, "msg-1");
+    await speakText("Hello", "en-IN", false, "female", 1.0, undefined, "msg-1");
+    assert.equal(speakCalls, 1);
+  } finally {
+    (globalThis as Record<string, unknown>).window = prevWindow;
+    (globalThis as Record<string, unknown>).SpeechSynthesisUtterance = prevUtt;
+  }
+});
+
+test("new speakText cancels previous in-flight utterance via generation token", async () => {
+  resetSpokenMessageDedupe();
+  const prevWindow = (globalThis as Record<string, unknown>).window;
+  const prevUtt = (globalThis as Record<string, unknown>).SpeechSynthesisUtterance;
+  const spokenTexts: string[] = [];
+  let cancelCount = 0;
+
+  class FakeUtt {
+    lang = "";
+    voice: unknown = null;
+    rate = 1;
+    onend: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor(public text: string) {}
+  }
+
+  (globalThis as Record<string, unknown>).SpeechSynthesisUtterance = FakeUtt;
+  (globalThis as Record<string, unknown>).window = {
+    speechSynthesis: {
+      cancel: () => {
+        cancelCount++;
+      },
+      resume: () => {},
+      getVoices: () => [{ lang: "en-IN", name: "TestVoice", voiceURI: "v1" }],
+      speak: (u: { text: string; onend?: () => void }) => {
+        spokenTexts.push(u.text);
+        setTimeout(() => u.onend?.(), 20);
+      },
+    },
+    SpeechSynthesisUtterance: FakeUtt,
+  };
+
+  try {
+    const p1 = speakText("First reply", "en-IN", false, "female", 1.0, undefined, "m-a");
+    const p2 = speakText("Second reply", "en-IN", false, "female", 1.0, undefined, "m-b");
+    await Promise.all([p1, p2]);
+    assert.ok(cancelCount >= 2);
+    assert.deepEqual(spokenTexts, ["First reply", "Second reply"]);
+  } finally {
+    (globalThis as Record<string, unknown>).window = prevWindow;
+    (globalThis as Record<string, unknown>).SpeechSynthesisUtterance = prevUtt;
+  }
+});
+
+test("startBrowserSpeechRecognition enforces single active instance", () => {
+  const prevWindow = (globalThis as Record<string, unknown>).window;
+  let activeCount = 0;
+  let stopCalls = 0;
+
+  class FakeRecognition {
+    lang = "";
+    interimResults = false;
+    maxAlternatives = 1;
+    onresult: unknown = null;
+    onerror: unknown = null;
+    onend: unknown = null;
+    start() {
+      activeCount++;
+    }
+    stop() {
+      stopCalls++;
+      activeCount = Math.max(0, activeCount - 1);
+    }
+  }
+
+  (globalThis as Record<string, unknown>).window = {
+    SpeechRecognition: FakeRecognition,
+  };
+
+  try {
+    const h1 = startBrowserSpeechRecognition("en-IN", () => {}, () => {});
+    const h2 = startBrowserSpeechRecognition("en-IN", () => {}, () => {});
+    assert.equal(stopCalls, 1);
+    assert.equal(activeCount, 1);
+    h2.stop();
+    h1.stop();
+  } finally {
+    (globalThis as Record<string, unknown>).window = prevWindow;
+  }
+});
+
+test("cyber handled branch in page.tsx guards TTS with !options?.fromHandsFree", () => {
+  const pageSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/app/page.tsx"),
+    "utf8"
+  );
+  assert.match(pageSrc, /if \(!options\?\.fromHandsFree && settings\.voiceReplies && speakLine\.trim\(\)\)/);
 });

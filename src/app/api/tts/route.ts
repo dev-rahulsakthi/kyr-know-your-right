@@ -6,9 +6,18 @@ import {
 } from "@/lib/voices";
 import { HttpClientError, outboundFetch } from "@/lib/http";
 import { recordCounterEvent } from "@/lib/counters";
+import {
+  SARVAM_TTS_ENDPOINT,
+  SARVAM_TTS_MAX_CHARS,
+  SARVAM_TTS_MODEL,
+  classifySarvamHttpStatus,
+  logSarvamStartupStatus,
+  mapToSarvamLanguageCode,
+  sanitizeBodyForLog,
+} from "@/lib/sarvam";
 
-const SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech";
-const MAX_CHARS = 2500;
+const SARVAM_TTS_URL = SARVAM_TTS_ENDPOINT;
+const MAX_CHARS = SARVAM_TTS_MAX_CHARS;
 
 function splitBySentence(text: string): string[] {
   const cleaned = text
@@ -50,11 +59,14 @@ function splitBySentence(text: string): string[] {
 }
 
 export async function POST(req: NextRequest) {
+  logSarvamStartupStatus();
   const apiKey = process.env.SARVAM_API_KEY?.trim();
   if (!apiKey) {
+    console.error("[sarvam:tts] missing SARVAM_API_KEY");
     return NextResponse.json(
       {
         error: "SARVAM_API_KEY is not configured. Use browser speechSynthesis.",
+        reason: "missing_key",
         fallback: true,
       },
       { status: 503 }
@@ -64,13 +76,13 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
       text?: string;
-      target_language_code?: LanguageCode;
+      target_language_code?: LanguageCode | string;
       speaker?: string;
       pace?: number;
     };
 
     const text = body.text?.trim() || "";
-    const targetLanguageCode: LanguageCode = body.target_language_code || "en-IN";
+    const targetLanguageCode = mapToSarvamLanguageCode(body.target_language_code);
     const requestedSpeaker =
       typeof body.speaker === "string" ? body.speaker.trim().toLowerCase() : "";
     const speaker = CONFIRMED_BULBUL_V3_SPEAKER_SET.has(requestedSpeaker)
@@ -101,7 +113,7 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify({
           text: chunk,
           target_language_code: targetLanguageCode,
-          model: "bulbul:v3",
+          model: SARVAM_TTS_MODEL,
           speaker,
           pace,
         }),
@@ -109,6 +121,11 @@ export async function POST(req: NextRequest) {
       });
 
       if (!response.ok) {
+        const errBody = sanitizeBodyForLog(await response.text().catch(() => ""));
+        const reason = classifySarvamHttpStatus(response.status);
+        console.error(
+          `[sarvam:tts] HTTP ${response.status} reason=${reason} lang=${targetLanguageCode} speaker=${speaker} body="${errBody}"`
+        );
         const isQuotaOrAuth =
           response.status === 401 ||
           response.status === 402 ||
@@ -119,34 +136,54 @@ export async function POST(req: NextRequest) {
             error: isQuotaOrAuth
               ? "Sarvam TTS quota or auth error. Falling back to browser speech."
               : "Text-to-speech service returned an error. Please try again.",
-            fallback: isQuotaOrAuth,
+            reason,
+            status: response.status,
+            fallback: true,
           },
-          { status: isQuotaOrAuth ? response.status : 502 }
+          { status: isQuotaOrAuth || response.status === 400 ? response.status : 502 }
         );
       }
 
-      const data = (await response.json()) as { audios?: string[] };
-      if (Array.isArray(data.audios)) {
-        audios.push(...data.audios);
+      const data = (await response.json()) as { audios?: unknown };
+      if (
+        !Array.isArray(data.audios) ||
+        data.audios.length === 0 ||
+        typeof data.audios[0] !== "string"
+      ) {
+        console.error("[sarvam:tts] decode_failure: empty or invalid audios array");
+        return NextResponse.json(
+          {
+            error: "Sarvam TTS returned invalid audio data.",
+            reason: "decode_failure",
+            fallback: true,
+          },
+          { status: 502 }
+        );
       }
+      audios.push(...(data.audios as string[]));
     }
 
     recordCounterEvent("tts_request");
     return NextResponse.json({ audios });
   } catch (err) {
     recordCounterEvent("error_5xx");
+    const msg = err instanceof Error ? err.message : String(err);
+    const isTimeout = err instanceof Error && (err.name === "AbortError" || /timeout/i.test(msg));
+    const reason = isTimeout ? "timeout" : "network";
+    console.error(`[sarvam:tts] exception reason=${reason} msg="${msg}"`);
     if (err instanceof HttpClientError) {
       return NextResponse.json(
         {
           error: "Sarvam TTS is temporarily unavailable. Falling back to device speech.",
+          reason,
           fallback: true,
         },
         { status: err.status }
       );
     }
     return NextResponse.json(
-      { error: "Could not generate speech. Please try again.", fallback: true },
-      { status: 500 }
+      { error: "Could not generate speech. Please try again.", reason, fallback: true },
+      { status: isTimeout ? 504 : 502 }
     );
   }
 }

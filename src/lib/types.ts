@@ -147,12 +147,15 @@ export interface ChatAttachmentMeta {
   size: number;
 }
 
+import type { CyberChatBotReply } from "@/features/cyber/chat-cyber-flow";
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
-  kind?: "text" | "case-card";
+  kind?: "text" | "case-card" | "cyber-card";
   text: string;
   caseCard?: CaseRecord;
+  cyberCard?: CyberChatBotReply;
   caseExplain?: boolean;
   attachment?: ChatAttachmentMeta;
   provider?: "groq" | "gemini" | "claude" | "local";

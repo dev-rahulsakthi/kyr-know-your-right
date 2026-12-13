@@ -2,6 +2,10 @@ import { LanguageCode } from "./types";
 import { getCapabilities } from "./capabilities";
 import { VoiceGender, clampSpeechRate } from "./settings";
 import {
+  classifySarvamHttpStatus,
+  type SarvamFailureReason,
+} from "./sarvam";
+import {
   SAMPLE_SENTENCES,
   getSarvamSpeakerForGender,
   pickBrowserVoice,
@@ -9,14 +13,22 @@ import {
 
 let currentAudio: HTMLAudioElement | null = null;
 let playbackCancelled = false;
+let speakGeneration = 0;
 let audioUnlocked = false;
 let activeTtsAbort: AbortController | null = null;
 let activePlaybackResolve: (() => void) | null = null;
+let activeBrowserRecognition: { stop: () => void } | null = null;
+const spokenMessageIds = new Set<string>();
 const sampleAudioCache = new Map<string, string[]>();
+
+export function resetSpokenMessageDedupe(): void {
+  spokenMessageIds.clear();
+}
 
 export interface SpeakResult {
   usedFallback: boolean;
   permanentFallback?: boolean;
+  sarvamErrorReason?: SarvamFailureReason;
   noDeviceVoice?: boolean;
   playbackBlocked?: boolean;
   genderMismatch?: boolean;
@@ -55,6 +67,7 @@ export function unlockAudioPlayback(): void {
 }
 
 export function stopSpeaking(): void {
+  speakGeneration++;
   playbackCancelled = true;
   if (activeTtsAbort) {
     activeTtsAbort.abort();
@@ -153,15 +166,26 @@ export async function speakWithBrowser(
   text: string,
   languageCode: LanguageCode,
   gender: VoiceGender = "female",
-  speechRate = 1.0
+  speechRate = 1.0,
+  expectedGen?: number
 ): Promise<{ noDeviceVoice: boolean; genderMismatch: boolean }> {
-  if (!getCapabilities().speechSynthesis || playbackCancelled) {
+  if (
+    !getCapabilities().speechSynthesis ||
+    playbackCancelled ||
+    (expectedGen !== undefined && expectedGen !== speakGeneration)
+  ) {
     return { noDeviceVoice: true, genderMismatch: false };
   }
 
   const existingVoices = window.speechSynthesis.getVoices();
   const voices =
     existingVoices.length > 0 ? existingVoices : await waitForVoices(1500);
+  if (
+    playbackCancelled ||
+    (expectedGen !== undefined && expectedGen !== speakGeneration)
+  ) {
+    return { noDeviceVoice: false, genderMismatch: false };
+  }
   let matchedVoice: SpeechSynthesisVoice | undefined;
   let genderMismatch = false;
 
@@ -216,6 +240,7 @@ export async function speakWithBrowser(
     utterance.onend = () => finish(false);
     utterance.onerror = () => finish(playbackCancelled ? false : true);
     try {
+      window.speechSynthesis.cancel();
       window.speechSynthesis.resume();
     } catch {
       // ignore resume errors
@@ -329,6 +354,7 @@ async function fetchSarvamTtsChunks(
 ): Promise<{
   ok: boolean;
   permanentFallback?: boolean;
+  reason?: SarvamFailureReason;
   audios?: string[];
 }> {
   activeTtsAbort = new AbortController();
@@ -346,21 +372,37 @@ async function fetchSarvamTtsChunks(
     });
     activeTtsAbort = null;
     if (!res.ok) {
+      const errJson = (await res.json().catch(() => null)) as {
+        reason?: SarvamFailureReason;
+      } | null;
+      const reason =
+        errJson?.reason ??
+        (res.status === 503 ? "missing_key" : classifySarvamHttpStatus(res.status));
       const permanentFallback =
         res.status === 401 ||
         res.status === 402 ||
         res.status === 403 ||
         res.status === 503;
-      return { ok: false, permanentFallback };
+      return { ok: false, permanentFallback, reason };
     }
-    const data = (await res.json()) as { audios?: string[] };
-    if (!Array.isArray(data.audios) || data.audios.length === 0) {
-      return { ok: false };
+    const data = (await res.json().catch(() => null)) as { audios?: unknown } | null;
+    if (
+      !data ||
+      !Array.isArray(data.audios) ||
+      data.audios.length === 0 ||
+      typeof data.audios[0] !== "string"
+    ) {
+      return { ok: false, reason: "decode_failure" };
     }
-    return { ok: true, audios: data.audios };
-  } catch {
+    return { ok: true, audios: data.audios as string[] };
+  } catch (err) {
     activeTtsAbort = null;
-    return { ok: false };
+    const isAbort = err instanceof Error && err.name === "AbortError";
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    return {
+      ok: false,
+      reason: isAbort ? "timeout" : offline ? "network" : "network",
+    };
   }
 }
 
@@ -370,10 +412,22 @@ export async function speakText(
   useSarvam: boolean,
   gender: VoiceGender = "female",
   speechRate = 1.0,
-  onFirstAudio?: () => void
+  onFirstAudio?: () => void,
+  messageId?: string
 ): Promise<SpeakResult> {
+  if (messageId && spokenMessageIds.has(messageId)) {
+    return { usedFallback: false };
+  }
   stopSpeaking();
+  const myGen = ++speakGeneration;
   playbackCancelled = false;
+  if (messageId) {
+    if (spokenMessageIds.size >= 200) {
+      const oldest = spokenMessageIds.values().next().value;
+      if (oldest) spokenMessageIds.delete(oldest);
+    }
+    spokenMessageIds.add(messageId);
+  }
   const rate = clampSpeechRate(speechRate);
   let firstAudioFired = false;
   const markFirstAudio = () => {
@@ -385,7 +439,7 @@ export async function speakText(
 
   if (!useSarvam) {
     markFirstAudio();
-    const res = await speakWithBrowser(text, languageCode, gender, rate);
+    const res = await speakWithBrowser(text, languageCode, gender, rate, myGen);
     return {
       usedFallback: true,
       noDeviceVoice: res.noDeviceVoice,
@@ -402,33 +456,39 @@ export async function speakText(
     let pendingFetch: Promise<{
       ok: boolean;
       permanentFallback?: boolean;
+      reason?: SarvamFailureReason;
       audios?: string[];
     }> = fetchSarvamTtsChunks(sentences[0], languageCode, gender, rate);
 
     for (let idx = 0; idx < sentences.length; idx++) {
       const fetched = await pendingFetch;
-      if (playbackCancelled) {
+      if (playbackCancelled || myGen !== speakGeneration) {
         return { usedFallback: false };
       }
 
       if (!fetched.ok || !fetched.audios) {
+        if (firstAudioFired) {
+          return { usedFallback: false, sarvamErrorReason: fetched.reason };
+        }
         const remainingText = sentences.slice(idx).join(" ");
         markFirstAudio();
         const browserRes = await speakWithBrowser(
           remainingText,
           languageCode,
           gender,
-          rate
+          rate,
+          myGen
         );
         return {
           usedFallback: true,
           permanentFallback: fetched.permanentFallback,
+          sarvamErrorReason: fetched.reason,
           noDeviceVoice: browserRes.noDeviceVoice,
           genderMismatch: browserRes.genderMismatch,
         };
       }
 
-      if (idx + 1 < sentences.length && !playbackCancelled) {
+      if (idx + 1 < sentences.length && !playbackCancelled && myGen === speakGeneration) {
         pendingFetch = fetchSarvamTtsChunks(
           sentences[idx + 1],
           languageCode,
@@ -438,9 +498,12 @@ export async function speakText(
       }
 
       for (const chunk of fetched.audios) {
-        if (playbackCancelled) break;
+        if (playbackCancelled || myGen !== speakGeneration) break;
         markFirstAudio();
         const playRes = await playSingleBase64Wav(chunk);
+        if (playbackCancelled || myGen !== speakGeneration) {
+          return { usedFallback: false };
+        }
         if (playRes.blocked) {
           return { usedFallback: false, playbackBlocked: true };
         }
@@ -620,6 +683,15 @@ export function startBrowserSpeechRecognition(
     return { stop: () => {} };
   }
 
+  if (activeBrowserRecognition) {
+    try {
+      activeBrowserRecognition.stop();
+    } catch {
+      // ignore
+    }
+    activeBrowserRecognition = null;
+  }
+
   const recognition = new Recognition();
   recognition.lang = languageCode;
   recognition.interimResults = false;
@@ -628,25 +700,30 @@ export function startBrowserSpeechRecognition(
   let handled = false;
   recognition.onresult = (event) => {
     handled = true;
+    activeBrowserRecognition = null;
     const transcript = event.results?.[0]?.[0]?.transcript?.trim() || "";
     onResult(transcript);
   };
   recognition.onerror = () => {
     if (!handled) {
       handled = true;
+      activeBrowserRecognition = null;
       onError("Could not hear clearly. Please try speaking again or type your question.");
     }
   };
   recognition.onend = () => {
     if (!handled) {
       handled = true;
+      activeBrowserRecognition = null;
       onResult("");
     }
   };
 
-  recognition.start();
-  return {
+  const handle: BrowserSpeechHandle = {
     stop: () => {
+      if (activeBrowserRecognition === handle) {
+        activeBrowserRecognition = null;
+      }
       try {
         recognition.stop();
       } catch {
@@ -654,4 +731,7 @@ export function startBrowserSpeechRecognition(
       }
     },
   };
+  activeBrowserRecognition = handle;
+  recognition.start();
+  return handle;
 }

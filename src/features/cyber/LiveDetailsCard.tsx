@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertCircle, CheckCircle2, CircleDashed, Edit3 } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, CircleDashed, Edit3 } from "lucide-react";
 import type { CyberCaseDraft } from "@/features/cyber/types";
 import type { CyberEditableVoiceField } from "@/lib/cyber/builders";
 import { formatInr } from "@/lib/cyber/builders";
@@ -28,6 +28,10 @@ interface LiveDetailsCardProps {
       scammerUpi: string;
       scammerContact: string;
     };
+    hints?: {
+      utr?: string;
+      scammerUpi?: string;
+    };
   };
   onEditField: (field: CyberEditableVoiceField, value: string) => void;
 }
@@ -39,6 +43,7 @@ export default function LiveDetailsCard({
 }: LiveDetailsCardProps) {
   const [editingKey, setEditingKey] = useState<CyberEditableVoiceField | null>(null);
   const [editingVal, setEditingVal] = useState("");
+  const [manualExpand, setManualExpand] = useState(false);
 
   const primaryTx = draft?.transactions[0];
   const rawUtr = draft?.transactions.find((t) => t.utr)?.utr || "";
@@ -121,6 +126,7 @@ export default function LiveDetailsCard({
   const progressText = labels.progress
     .replace("{filled}", String(filled))
     .replace("{total}", String(rows.length));
+  const expanded = filled > 0 || manualExpand;
 
   return (
     <aside
@@ -129,15 +135,25 @@ export default function LiveDetailsCard({
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[18px] font-bold text-[#0F172A]">{labels.title}</h3>
-        <span
-          className="rounded-full bg-[#E8EDF9] px-3 py-1 text-[12px] font-semibold text-[#1F3A8A]"
+        <button
+          type="button"
+          onClick={() => setManualExpand((v) => !v)}
+          aria-expanded={expanded}
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#E8EDF9] px-3 py-1 text-[12px] font-semibold text-[#1F3A8A]"
           aria-live="polite"
         >
-          {progressText}
-        </span>
+          <span>{progressText}</span>
+          {filled === 0 && (
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
+              aria-hidden="true"
+            />
+          )}
+        </button>
       </div>
 
-      <ul className="mt-3 divide-y divide-slate-200/80" aria-live="polite">
+      {expanded && (
+        <ul className="mt-3 divide-y divide-slate-200/80" aria-live="polite">
         {rows.map((row) => {
           const isEditing = editingKey === row.key;
           const badgeCls =
@@ -147,12 +163,19 @@ export default function LiveDetailsCard({
               ? "bg-amber-50 text-amber-900"
               : "bg-slate-100 text-slate-600";
           const statusText = labels[row.status];
+          const hint =
+            row.key === "utr"
+              ? labels.hints?.utr
+              : row.key === "upi"
+              ? labels.hints?.scammerUpi
+              : undefined;
 
           return (
             <li key={row.key} className="py-2.5 motion-safe:transition-colors">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-[12px] font-semibold text-[#64748B]">{row.label}</p>
+                  {hint && <p className="text-[11px] text-[#64748B]">{hint}</p>}
                   {isEditing ? (
                     <form
                       className="mt-1 flex items-center gap-2"
@@ -220,7 +243,8 @@ export default function LiveDetailsCard({
             </li>
           );
         })}
-      </ul>
+        </ul>
+      )}
     </aside>
   );
 }

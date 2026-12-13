@@ -46,6 +46,7 @@ export interface HandsFreeDebugInfo {
   noiseFloor: number | null;
   threshold: number | null;
   wakeEngine: WakeEngineTier;
+  wakeReady?: boolean;
 }
 
 export interface HandsFreeSnapshot {
@@ -314,6 +315,7 @@ export function createHandsFreeMachine(
   let pendingCleanup: Promise<void> | null = null;
   let consecutiveEmptyCaptures = 0;
   let wakeController: WakeWordController | null = null;
+  let wakeReady = false;
   let activeRecorder: MediaRecorderVadHandle | null = null;
   let manualMicPaused = false;
 
@@ -335,11 +337,13 @@ export function createHandsFreeMachine(
         noiseFloor: noiseFloor !== null ? Number(noiseFloor.toFixed(4)) : null,
         threshold: threshold !== null ? Number(threshold.toFixed(4)) : null,
         wakeEngine: activeWakeEngine,
+        wakeReady,
       },
     });
   };
 
   const stopWake = async (useAbort: boolean) => {
+    wakeReady = false;
     const ctrl = wakeController;
     wakeController = null;
     if (!ctrl) return;
@@ -407,7 +411,13 @@ export function createHandsFreeMachine(
       const mkWake = deps.createWakeController ?? createWakeWordController;
       ctrl = mkWake({
         recognitionFactory: deps.recognitionFactory,
+        lang: deps.getLanguageCode(),
         isSpeaking: () => state === "SPEAKING",
+        onReady: () => {
+          if (gen !== generation) return;
+          wakeReady = true;
+          emit();
+        },
         onEvent: (ev) => {
           if (gen !== generation) return;
           lastEvent = ev;
@@ -462,10 +472,9 @@ export function createHandsFreeMachine(
     deps.onWakeDing?.();
 
     // Handover step (a): abort recognizer, wait for its "end" event, then start recorder immediately
+    // Play chime in parallel so it never eats the first 150-250ms of the user's question
+    void playChime();
     await stopWake(true);
-    if (gen !== generation || state !== "WAKE_HEARD") return;
-
-    await playChime();
     if (gen !== generation || state !== "WAKE_HEARD") return;
 
     if (preRecordDelayMs > 0) {
@@ -669,7 +678,7 @@ export function createHandsFreeMachine(
   };
 
   const sendAndSpeakText = async (transcript: string, expectedGen: number) => {
-    if (expectedGen !== generation) return;
+    if (expectedGen !== generation || state === "SPEAKING") return;
     const gen = ++generation;
     state = "SENDING";
     statusMessage = "Thinking...";

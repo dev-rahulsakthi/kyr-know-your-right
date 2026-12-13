@@ -3,8 +3,16 @@ import { LanguageCode } from "../../../lib/types";
 import { isSupportedVoiceLanguage } from "../../../lib/voice-language";
 import { HttpClientError, outboundFetch } from "../../../lib/http";
 import { recordCounterEvent } from "../../../lib/counters";
+import {
+  SARVAM_STT_ENDPOINT,
+  SARVAM_STT_MODEL,
+  classifySarvamHttpStatus,
+  logSarvamStartupStatus,
+  mapToSarvamLanguageCode,
+  sanitizeBodyForLog,
+} from "../../../lib/sarvam";
 
-const SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text";
+const SARVAM_STT_URL = SARVAM_STT_ENDPOINT;
 const DEFAULT_WISPR_FLOW_STT_URL =
   "https://platform-api.wisprflow.ai/api/v1/dash/api";
 
@@ -140,11 +148,14 @@ export async function POST(req: NextRequest) {
     return handleWisprFlowStt(req);
   }
 
+  logSarvamStartupStatus();
   const apiKey = process.env.SARVAM_API_KEY?.trim();
   if (!apiKey) {
+    console.error("[sarvam:stt] missing SARVAM_API_KEY");
     return NextResponse.json(
       {
         error: "SARVAM_API_KEY is not configured. Use browser Web Speech API.",
+        reason: "missing_key",
         fallback: true,
       },
       { status: 503 }
@@ -156,18 +167,18 @@ export async function POST(req: NextRequest) {
     const file = incomingForm.get("file");
     const rawLang = ((incomingForm.get("language_code") as string) || "en-IN").trim();
     const isAutoDetect = rawLang === "unknown" || rawLang === "auto";
-    const languageCode = isAutoDetect ? "unknown" : rawLang;
+    const languageCode = isAutoDetect ? "unknown" : mapToSarvamLanguageCode(rawLang);
 
     if (!file || !(file instanceof Blob)) {
       return NextResponse.json(
-        { error: "Audio file is required." },
+        { error: "Audio file is required.", reason: "invalid_params" },
         { status: 400 }
       );
     }
 
     const sarvamForm = new FormData();
     sarvamForm.append("file", file, "recording.wav");
-    sarvamForm.append("model", "saaras:v3");
+    sarvamForm.append("model", SARVAM_STT_MODEL);
     sarvamForm.append("mode", "transcribe");
     sarvamForm.append("language_code", languageCode);
 
@@ -181,6 +192,11 @@ export async function POST(req: NextRequest) {
     });
 
     if (!response.ok) {
+      const errBody = sanitizeBodyForLog(await response.text().catch(() => ""));
+      const reason = classifySarvamHttpStatus(response.status);
+      console.error(
+        `[sarvam:stt] HTTP ${response.status} reason=${reason} lang=${languageCode} body="${errBody}"`
+      );
       const isQuotaOrAuth =
         response.status === 401 ||
         response.status === 402 ||
@@ -191,9 +207,11 @@ export async function POST(req: NextRequest) {
           error: isQuotaOrAuth
             ? "Sarvam voice quota or auth error. Falling back to browser speech."
             : "Speech-to-text service returned an error. Please try again.",
-          fallback: isQuotaOrAuth,
+          reason,
+          status: response.status,
+          fallback: true,
         },
-        { status: isQuotaOrAuth ? response.status : 502 }
+        { status: isQuotaOrAuth || response.status === 400 ? response.status : 502 }
       );
     }
 

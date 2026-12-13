@@ -120,8 +120,16 @@ import CaseDetailsCard, {
   CaseDetailsCardSkeleton,
 } from "@/components/CaseDetailsCard";
 import CaseStatusPanel from "@/components/CaseStatusPanel";
-import CyberFraudPanel from "@/features/cyber/CyberFraudPanel";
-import { detectCyberFraudIntent } from "@/lib/cyber/extract";
+import CapturedDrawer from "@/features/cyber/CapturedDrawer";
+import CyberChatCards from "@/features/cyber/CyberChatCards";
+import {
+  commitCyberAnswerInState,
+  getCyberCapturedList,
+  getCyberChatProgress,
+  handleCyberChatTurn,
+  initialCyberChatState,
+  type CyberChatState,
+} from "@/features/cyber/chat-cyber-flow";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import HelpPanel from "@/components/HelpPanel";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -144,9 +152,10 @@ import {
 import type { RecordMatchCard } from "@/lib/records-search";
 import { PUBLIC_DEMO_URL } from "@/lib/brand";
 import { EMERGENCY_HELPLINES } from "@/lib/helplines";
+import { humanReasonForSarvamFailure } from "@/lib/sarvam";
 import PrintableChecklistButton from "@/components/PrintableChecklistButton";
 
-type AppTab = "voice" | "case" | "records" | "cyber" | "help" | "privacy" | "settings";
+type AppTab = "voice" | "case" | "records" | "help" | "privacy" | "settings";
 type VoiceState = "idle" | "listening" | "thinking" | "speaking";
 
 interface TopicConfig {
@@ -343,10 +352,8 @@ function KyrWorkspace() {
   const [activeTab, setActiveTab] = useState<AppTab>("voice");
   const activeTabRef = useRef<AppTab>("voice");
   const caseVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
-  const cyberVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
-  const [cyberPrefill, setCyberPrefill] = useState<{ id: number; text: string } | null>(null);
-  const [cyberHandoffText, setCyberHandoffText] = useState<string | null>(null);
-  const partnerParam = searchParams.get("partner");
+  const [cyberChat, setCyberChat] = useState<CyberChatState>(initialCyberChatState);
+  const [cyberDrawerOpen, setCyberDrawerOpen] = useState(false);
   const [activeTopic, setActiveTopic] = useState<TopicId>("general");
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -382,6 +389,10 @@ function KyrWorkspace() {
   const [voiceFallbackNote, setVoiceFallbackNote] = useState<string | null>(
     null
   );
+  const lastSarvamRetryRef = useRef<{
+    text: string;
+    lang: LanguageCode;
+  } | null>(null);
   const [forceBrowserVoice, setForceBrowserVoice] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [recordsClearSignal, setRecordsClearSignal] = useState(0);
@@ -552,12 +563,13 @@ function KyrWorkspace() {
   };
 
   useEffect(() => {
-    const tabParam = searchParams.get("tab") as AppTab | null;
-    if (
+    const tabParam = searchParams.get("tab") as string | null;
+    if (tabParam === "cyber") {
+      setActiveTab("voice");
+    } else if (
       tabParam === "voice" ||
       tabParam === "case" ||
       tabParam === "records" ||
-      tabParam === "cyber" ||
       tabParam === "help" ||
       tabParam === "privacy" ||
       tabParam === "settings"
@@ -760,6 +772,8 @@ function KyrWorkspace() {
     setLastFailedQuestion(null);
     setTextInput("");
     setVoiceState("idle");
+    setCyberChat(initialCyberChatState());
+    setCyberDrawerOpen(false);
     setDrawerOpen(false);
   };
 
@@ -827,6 +841,8 @@ function KyrWorkspace() {
     setLastFailedQuestion(null);
     setTextInput("");
     setVoiceState("idle");
+    setCyberChat(initialCyberChatState());
+    setCyberDrawerOpen(false);
     setDrawerOpen(false);
 
     if (isFresh && cached) {
@@ -963,6 +979,8 @@ function KyrWorkspace() {
     setLastFailedQuestion(null);
     setTextInput("");
     setVoiceState("idle");
+    setCyberChat(initialCyberChatState());
+    setCyberDrawerOpen(false);
     setDrawerOpen(false);
     syncSessionChat(chatId, "records", [cardMsg], sanitized, hiddenJson);
     void askQuestion("Explain this case", [cardMsg], {
@@ -1028,15 +1046,23 @@ function KyrWorkspace() {
           const ms = Math.round(performance.now() - answerReadyAt);
           setDebugTimings((prev) => ({ ...prev, answerToFirstAudioMs: ms }));
         }
-      }
+      },
+      messageId
     );
     if (result.playbackBlocked) {
       setBlockedReplyText(text);
     } else if (result.noDeviceVoice) {
       setVoiceFallbackNote(translate(targetLang, "toasts.noDeviceVoice"));
-    } else if (result.permanentFallback && health.sarvamConfigured) {
-      setForceBrowserVoice(true);
-      setVoiceFallbackNote(t("errors.TTS_FALLBACK"));
+    } else if (result.usedFallback && health.sarvamConfigured) {
+      lastSarvamRetryRef.current = { text, lang: targetLang };
+      if (result.permanentFallback) {
+        setForceBrowserVoice(true);
+      }
+      setVoiceFallbackNote(humanReasonForSarvamFailure(result.sarvamErrorReason));
+    } else if (!result.usedFallback) {
+      lastSarvamRetryRef.current = null;
+      setForceBrowserVoice(false);
+      setVoiceFallbackNote(null);
     }
     setSpeakingMessageId(null);
     setVoiceState("idle");
@@ -1086,25 +1112,7 @@ function KyrWorkspace() {
     setErrorMsg(null);
     setServiceDownNotice(null);
     setLastFailedQuestion(null);
-    setCyberHandoffText(null);
     stopSpeaking();
-
-    if (
-      trimmed &&
-      !pendingAttachment &&
-      !options?.caseExplain &&
-      effectiveTopic !== "records" &&
-      detectCyberFraudIntent(trimmed)
-    ) {
-      if (options?.fromHandsFree) {
-        stopSpeaking();
-        setActiveTab("cyber");
-        setDrawerOpen(false);
-        setCyberPrefill({ id: Date.now(), text: trimmed });
-        return { ok: true };
-      }
-      setCyberHandoffText(trimmed);
-    }
 
     const chatId = options?.chatIdOverride || activeChatId || `chat-${Date.now()}`;
     if (options?.chatIdOverride || !activeChatId) setActiveChatId(chatId);
@@ -1153,6 +1161,36 @@ function KyrWorkspace() {
       effectiveCase,
       effectiveHiddenCtx
     );
+
+    if (!pendingAttachment && !options?.caseExplain && effectiveTopic !== "records") {
+      const cyberRes = handleCyberChatTurn(cyberChat, trimmed, languageCode);
+      if (cyberRes.credentialWarning) {
+        showToast(t("cyber.credentialWarning"));
+      }
+      if (cyberRes.action === "handled") {
+        setCyberChat(cyberRes.nextState);
+        const botMsgs: ChatMessage[] = cyberRes.replies.map((rep, i) => ({
+          id: `${Date.now()}-cy-${i}`,
+          role: "assistant",
+          kind: "cyber-card",
+          text: rep.text,
+          cyberCard: rep,
+          replyLanguage: languageCode,
+          timestamp: Date.now() + i,
+        }));
+        const nextList = [...withUser, ...botMsgs];
+        setMessages(nextList);
+        syncSessionChat(chatId, effectiveTopic, nextList, effectiveCase, effectiveHiddenCtx);
+        const speakLine = cyberRes.replies.map((r) => r.text).join(" ");
+        if (!options?.fromHandsFree && settings.voiceReplies && speakLine.trim()) {
+          await handleSpeak(speakLine, languageCode, botMsgs[botMsgs.length - 1]?.id);
+        }
+        return { ok: true, reply: speakLine, replyLanguage: languageCode };
+      }
+      if (cyberRes.action === "switch_topic") {
+        setCyberChat(cyberRes.nextState);
+      }
+    }
     setVoiceState("thinking");
 
     try {
@@ -1509,9 +1547,6 @@ function KyrWorkspace() {
       if (activeTabRef.current === "case") {
         return caseVoiceHandlerRef.current?.onWake() ?? null;
       }
-      if (activeTabRef.current === "cyber") {
-        return cyberVoiceHandlerRef.current?.onWake() ?? null;
-      }
       return null;
     },
   });
@@ -1519,7 +1554,6 @@ function KyrWorkspace() {
   useEffect(() => {
     activeTabRef.current = activeTab;
     caseVoiceHandlerRef.current?.cancel();
-    cyberVoiceHandlerRef.current?.cancel();
     stopSpeaking();
     void handsFree.cancelActiveTurnToWaiting();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1895,6 +1929,8 @@ function KyrWorkspace() {
     }
     setMessages([]);
     setSessionChats([]);
+    setCyberChat(initialCyberChatState());
+    setCyberDrawerOpen(false);
     setActiveChatId(null);
     setLoadedCase(null);
     setHiddenCaseContext(null);
@@ -2073,8 +2109,6 @@ function KyrWorkspace() {
       ? ui.caseStatus
       : activeTab === "records"
       ? ui.checkMyRecords
-      : activeTab === "cyber"
-      ? t("cyber.navLabel")
       : activeTab === "help"
       ? ui.help
       : activeTab === "privacy"
@@ -2089,8 +2123,6 @@ function KyrWorkspace() {
       ? "case_status"
       : activeTab === "records"
       ? "records"
-      : activeTab === "cyber"
-      ? "cyber"
       : activeTab === "help"
       ? "help"
       : activeTab === "privacy"
@@ -2168,21 +2200,6 @@ function KyrWorkspace() {
               }`}
             >
               <SearchCheck className="h-5 w-5" strokeWidth={1.75} />
-            </button>
-
-            <button
-              type="button"
-              aria-label={t("cyber.navLabel")}
-              title={t("cyber.navLabel")}
-              aria-current={activeKey === "cyber" ? "page" : undefined}
-              onClick={() => setActiveTab("cyber")}
-              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
-                activeKey === "cyber"
-                  ? "bg-[#E8EDF9] text-[#1F3A8A]"
-                  : "text-[#475569] hover:bg-[#E7E4DD]/50 hover:text-[#0F172A]"
-              }`}
-            >
-              <Shield className="h-5 w-5" strokeWidth={1.75} />
             </button>
 
             <button
@@ -2342,21 +2359,6 @@ function KyrWorkspace() {
             >
               <SearchCheck className="h-5 w-5 shrink-0" strokeWidth={1.75} />
               <span className="truncate">{ui.checkMyRecords}</span>
-            </button>
-
-            <button
-              type="button"
-              aria-current={activeKey === "cyber" ? "page" : undefined}
-              onClick={() => {
-                setActiveTab("cyber");
-                setDrawerOpen(false);
-              }}
-              className={`${rowBase} ${
-                activeKey === "cyber" ? rowActive : rowIdle
-              }`}
-            >
-              <Shield className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-              <span className="truncate">{t("cyber.navLabel")}</span>
             </button>
 
             <button
@@ -2598,32 +2600,6 @@ function KyrWorkspace() {
               >
                 <Paperclip className="h-5 w-5" strokeWidth={1.75} />
               </button>
-
-              <div className="relative order-3 inline-flex shrink-0 items-center sm:order-2">
-                <span id="composer-language-label" className="sr-only">
-                  {t("nav.selectLanguage")}
-                </span>
-                <Select
-                  id="composer-language-select"
-                  ariaLabel={t("nav.selectLanguage")}
-                  ariaLabelledBy="composer-language-label"
-                  value={languageCode}
-                  lang={languageCode}
-                  icon={<Globe className="h-3.5 w-3.5 text-[#1F3A8A]" strokeWidth={1.75} />}
-                  chevronClassName="h-3.5 w-3.5"
-                  options={LANGUAGES.map((lang) => ({
-                    value: lang.code,
-                    label: lang.nativeLabel,
-                    hint: lang.label !== lang.nativeLabel ? lang.label : undefined,
-                  }))}
-                  onChange={(val) => {
-                    const nextLang = val as LanguageCode;
-                    setLanguageCode(nextLang);
-                    updateSettings({ uiLanguage: nextLang });
-                  }}
-                  triggerClassName="min-h-[44px] sm:min-h-0 sm:h-9 rounded-full border border-slate-200 bg-[#F8FAFC] py-1 px-3 text-[13px] font-medium text-[#0F172A] hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
-                />
-              </div>
 
               <motion.button
                 whileHover={{ scale: 1.04 }}
@@ -2930,33 +2906,6 @@ function KyrWorkspace() {
             >
               <Paperclip className="h-5 w-5" strokeWidth={1.75} />
             </button>
-
-            <div className="relative inline-flex items-center">
-              <span id="composer-language-label" className="sr-only">
-                {t("nav.selectLanguage")}
-              </span>
-              <Select
-                id="composer-language-select"
-                ariaLabel={t("nav.selectLanguage")}
-                ariaLabelledBy="composer-language-label"
-                value={languageCode}
-                lang={languageCode}
-                compactLabel={languageCode.split("-")[0].toUpperCase()}
-                icon={<Globe className="h-3.5 w-3.5 text-[#1F3A8A]" strokeWidth={1.75} />}
-                chevronClassName="h-3.5 w-3.5"
-                options={LANGUAGES.map((lang) => ({
-                  value: lang.code,
-                  label: lang.nativeLabel,
-                  hint: lang.label !== lang.nativeLabel ? lang.label : undefined,
-                }))}
-                onChange={(val) => {
-                  const nextLang = val as LanguageCode;
-                  setLanguageCode(nextLang);
-                  updateSettings({ uiLanguage: nextLang });
-                }}
-                triggerClassName="min-h-[44px] sm:min-h-[36px] rounded-full bg-[#FAFAF9] py-1 px-2.5 sm:px-3 text-[13px] sm:text-[14px] font-medium text-[#0F172A] ring-1 ring-slate-900/10 hover:bg-[#E8EDF9] hover:text-[#1F3A8A]"
-              />
-            </div>
           </div>
 
           <div className="flex shrink-0 flex-nowrap items-center gap-2">
@@ -3167,22 +3116,28 @@ function KyrWorkspace() {
                   </div>
                 ) : (
                   <div className="relative flex min-w-0 max-w-full flex-1 items-center">
-                    <span id="topbar-topic-label" className="sr-only">
-                      {t("chat.selectTopicLabel")}
+                    <span id="topbar-language-label" className="sr-only">
+                      {t("nav.selectLanguage")}
                     </span>
                     <Select
-                      id="topbar-topic-select"
-                      ariaLabel={t("chat.selectTopicLabel")}
-                      ariaLabelledBy="topbar-topic-label"
-                      value={activeTopic}
+                      id="topbar-language-select"
+                      ariaLabel={t("nav.selectLanguage")}
+                      ariaLabelledBy="topbar-language-label"
+                      value={languageCode}
                       lang={languageCode}
-                      chevronClassName="h-4 w-4"
-                      options={TOPICS.map((topic) => ({
-                        value: topic.id,
-                        label: ui.topics[topic.id],
+                      icon={<Globe className="h-3.5 w-3.5 text-[#1F3A8A]" strokeWidth={1.75} />}
+                      chevronClassName="h-3.5 w-3.5"
+                      options={LANGUAGES.map((lang) => ({
+                        value: lang.code,
+                        label: lang.nativeLabel,
+                        hint: lang.label !== lang.nativeLabel ? lang.label : undefined,
                       }))}
-                      onChange={(val) => setActiveTopic(val as TopicId)}
-                      triggerClassName={`min-h-[44px] md:min-h-[36px] max-w-full min-w-0 rounded-lg bg-transparent py-1 px-1.5 sm:px-2 text-[14px] font-medium text-[#0F172A] hover:bg-[#F3F1EB] ${
+                      onChange={(val) => {
+                        const nextLang = val as LanguageCode;
+                        setLanguageCode(nextLang);
+                        updateSettings({ uiLanguage: nextLang });
+                      }}
+                      triggerClassName={`min-h-[44px] md:min-h-[36px] max-w-full min-w-0 rounded-full border border-slate-200 bg-[#F8FAFC] py-1 px-3 text-[13px] font-medium text-[#0F172A] hover:bg-[#E8EDF9] hover:text-[#1F3A8A] ${
                         isIndic ? "tracking-normal" : ""
                       }`}
                     />
@@ -3215,10 +3170,10 @@ function KyrWorkspace() {
                   aria-label={t("nav.settings")}
                   className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:hidden"
                 >
-                  <MoreVertical className="h-4 w-4" strokeWidth={1.75} />
-                </button>
+                    <MoreVertical className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
 
-                <div className="hidden items-center gap-2 md:flex">
+                  <div className="hidden items-center gap-2 md:flex">
                   {activeTopic === "records" &&
                     (loadedCase ||
                       messages.some((m) => m.kind === "case-card")) && (
@@ -3343,6 +3298,74 @@ function KyrWorkspace() {
                   {messages.length === 0 ? (
                     <div className="flex flex-1 flex-col justify-between pb-6 pt-2">
                       <div className="space-y-4">
+                        {cyberChat.active && (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-2.5 shadow-2xs ring-1 ring-slate-900/[0.06]">
+                              {(() => {
+                                const prog = getCyberChatProgress(cyberChat);
+                                return (
+                                  <span className="text-[14px] font-bold text-[#1F3A8A]">
+                                    {t("cyber.guided.capturedProgress", {
+                                      answered: String(prog.answered),
+                                      total: String(prog.total),
+                                    })}
+                                  </span>
+                                );
+                              })()}
+                              <button
+                                type="button"
+                                onClick={() => setCyberDrawerOpen((v) => !v)}
+                                className="min-h-[44px] rounded-full bg-[#E8EDF9] px-3.5 text-[14px] font-semibold text-[#1F3A8A]"
+                              >
+                                {t("cyber.guided.capturedTitle")}
+                              </button>
+                            </div>
+                            {cyberDrawerOpen && (
+                              <CapturedDrawer
+                                answeredCount={getCyberChatProgress(cyberChat).answered}
+                                totalCount={getCyberChatProgress(cyberChat).total}
+                                items={getCyberCapturedList(cyberChat)}
+                                labels={{
+                                  title: t("cyber.guided.capturedTitle"),
+                                  progress: t("cyber.guided.capturedProgress", {
+                                    answered: String(getCyberChatProgress(cyberChat).answered),
+                                    total: String(getCyberChatProgress(cyberChat).total),
+                                  }),
+                                  empty: t("cyber.guided.capturedEmpty"),
+                                  save: t("cyber.guided.saveBtn"),
+                                }}
+                                onEditItem={(field, val) => {
+                                  const existing = cyberChat.answers[field];
+                                  const res = commitCyberAnswerInState(
+                                    cyberChat,
+                                    field,
+                                    existing?.label ?? field,
+                                    val,
+                                    "answered"
+                                  );
+                                  setCyberChat(res.nextState);
+                                  showToast(`${existing?.label ?? field}: ${val}`);
+                                }}
+                              />
+                            )}
+                          </div>
+                        )}
+
+                        {cyberChat.pausedForTopicSwitch && (
+                          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#1F3A8A]/20 bg-[#E8EDF9]/60 px-4 py-2.5">
+                            <span className="text-[14px] font-medium text-[#0F172A]">
+                              {t("cyber.pauseBtn")}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void askQuestion("Continue fraud details")}
+                              className="min-h-[44px] rounded-full bg-[#1F3A8A] px-4 text-[14px] font-semibold text-white"
+                            >
+                              {t("cyber.flowActions.resume")}
+                            </button>
+                          </div>
+                        )}
+
                         {loadedCase && (
                           <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-[14px] shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
                             <div className="min-w-0">
@@ -3367,9 +3390,26 @@ function KyrWorkspace() {
                         {voiceFallbackNote && (
                           <div
                             role="status"
-                            className="rounded-2xl bg-[#FFFBEB] px-4 py-3 text-[14px] font-medium text-[#92400E] ring-1 ring-amber-900/10"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FFFBEB] px-4 py-3 text-[14px] font-medium text-[#92400E] ring-1 ring-amber-900/10"
                           >
-                            {voiceFallbackNote}
+                            <span>{voiceFallbackNote}</span>
+                            {lastSarvamRetryRef.current && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const retry = lastSarvamRetryRef.current;
+                                  setForceBrowserVoice(false);
+                                  setVoiceFallbackNote(null);
+                                  if (retry) {
+                                    void handleSpeak(retry.text, retry.lang);
+                                  }
+                                }}
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-white px-3 text-[13px] font-semibold text-[#1F3A8A] ring-1 ring-amber-900/15 hover:bg-amber-100"
+                              >
+                                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                                {t("chat.retry")}
+                              </button>
+                            )}
                           </div>
                         )}
 
@@ -3650,54 +3690,6 @@ function KyrWorkspace() {
                           );
                         })()}
 
-                        {/* 3 Feature / Trust Pills */}
-                        <div className="kyr-landscape-compact-gap mt-5 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
-                          <button
-                            type="button"
-                            aria-pressed={autoSpeak}
-                            onClick={() => setAutoSpeak((prev) => !prev)}
-                            lang={languageCode}
-                            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] md:min-h-[36px] md:px-4 ${
-                              isIndic ? "tracking-normal" : ""
-                            } ${
-                              autoSpeak
-                                ? "bg-[#E8EDF9] text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
-                                : "bg-white text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] hover:bg-[#F3F1EB]"
-                            }`}
-                          >
-                            <Headphones
-                              className="h-4 w-4 shrink-0 text-[#1F3A8A]"
-                              strokeWidth={1.75}
-                            />
-                            <span>{ui.featureVoice}</span>
-                          </button>
-
-                          <span
-                            lang={languageCode}
-                            className={`inline-flex min-h-[38px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] md:min-h-[36px] md:px-4 ${
-                              isIndic ? "tracking-normal" : ""
-                            }`}
-                          >
-                            <Zap
-                              className="h-4 w-4 shrink-0 text-[#1F3A8A]"
-                              strokeWidth={1.75}
-                            />
-                            <span>{ui.featureFast}</span>
-                          </span>
-
-                          <span
-                            lang={languageCode}
-                            className={`inline-flex min-h-[38px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] md:min-h-[36px] md:px-4 ${
-                              isIndic ? "tracking-normal" : ""
-                            }`}
-                          >
-                            <ShieldCheck
-                              className="h-4 w-4 shrink-0 text-[#1F3A8A]"
-                              strokeWidth={1.75}
-                            />
-                            <span>{ui.featureReliable}</span>
-                          </span>
-                        </div>
                       </motion.div>
 
                       {renderComposerAndNotice(false)}
@@ -3706,6 +3698,74 @@ function KyrWorkspace() {
                     /* Active Conversation */
                     <div className="flex flex-1 flex-col justify-between gap-4 pt-2">
                       <div className="space-y-6 pb-24">
+                        {cyberChat.active && (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-2.5 shadow-2xs ring-1 ring-slate-900/[0.06]">
+                              {(() => {
+                                const prog = getCyberChatProgress(cyberChat);
+                                return (
+                                  <span className="text-[14px] font-bold text-[#1F3A8A]">
+                                    {t("cyber.guided.capturedProgress", {
+                                      answered: String(prog.answered),
+                                      total: String(prog.total),
+                                    })}
+                                  </span>
+                                );
+                              })()}
+                              <button
+                                type="button"
+                                onClick={() => setCyberDrawerOpen((v) => !v)}
+                                className="min-h-[44px] rounded-full bg-[#E8EDF9] px-3.5 text-[14px] font-semibold text-[#1F3A8A]"
+                              >
+                                {t("cyber.guided.capturedTitle")}
+                              </button>
+                            </div>
+                            {cyberDrawerOpen && (
+                              <CapturedDrawer
+                                answeredCount={getCyberChatProgress(cyberChat).answered}
+                                totalCount={getCyberChatProgress(cyberChat).total}
+                                items={getCyberCapturedList(cyberChat)}
+                                labels={{
+                                  title: t("cyber.guided.capturedTitle"),
+                                  progress: t("cyber.guided.capturedProgress", {
+                                    answered: String(getCyberChatProgress(cyberChat).answered),
+                                    total: String(getCyberChatProgress(cyberChat).total),
+                                  }),
+                                  empty: t("cyber.guided.capturedEmpty"),
+                                  save: t("cyber.guided.saveBtn"),
+                                }}
+                                onEditItem={(field, val) => {
+                                  const existing = cyberChat.answers[field];
+                                  const res = commitCyberAnswerInState(
+                                    cyberChat,
+                                    field,
+                                    existing?.label ?? field,
+                                    val,
+                                    "answered"
+                                  );
+                                  setCyberChat(res.nextState);
+                                  showToast(`${existing?.label ?? field}: ${val}`);
+                                }}
+                              />
+                            )}
+                          </div>
+                        )}
+
+                        {cyberChat.pausedForTopicSwitch && (
+                          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#1F3A8A]/20 bg-[#E8EDF9]/60 px-4 py-2.5">
+                            <span className="text-[14px] font-medium text-[#0F172A]">
+                              {t("cyber.pauseBtn")}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void askQuestion("Continue fraud details")}
+                              className="min-h-[44px] rounded-full bg-[#1F3A8A] px-4 text-[14px] font-semibold text-white"
+                            >
+                              {t("cyber.flowActions.resume")}
+                            </button>
+                          </div>
+                        )}
+
                         {loadedCase && (
                           <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-[14px] shadow-[0_2px_12px_rgb(0,0,0,0.03)] ring-1 ring-slate-900/[0.05]">
                             <div className="min-w-0">
@@ -3730,9 +3790,26 @@ function KyrWorkspace() {
                         {voiceFallbackNote && (
                           <div
                             role="status"
-                            className="rounded-2xl bg-[#FFFBEB] px-4 py-3 text-[14px] font-medium text-[#92400E] ring-1 ring-amber-900/10"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FFFBEB] px-4 py-3 text-[14px] font-medium text-[#92400E] ring-1 ring-amber-900/10"
                           >
-                            {voiceFallbackNote}
+                            <span>{voiceFallbackNote}</span>
+                            {lastSarvamRetryRef.current && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const retry = lastSarvamRetryRef.current;
+                                  setForceBrowserVoice(false);
+                                  setVoiceFallbackNote(null);
+                                  if (retry) {
+                                    void handleSpeak(retry.text, retry.lang);
+                                  }
+                                }}
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-white px-3 text-[13px] font-semibold text-[#1F3A8A] ring-1 ring-amber-900/15 hover:bg-amber-100"
+                              >
+                                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                                {t("chat.retry")}
+                              </button>
+                            )}
                           </div>
                         )}
 
@@ -3766,6 +3843,38 @@ function KyrWorkspace() {
                           className="space-y-6"
                         >
                           {messages.map((msg, msgIndex) => {
+                            if (msg.kind === "cyber-card" && msg.cyberCard) {
+                              const isLatestCyber = msgIndex === messages.length - 1;
+                              return (
+                                <div key={msg.id} className="flex justify-start">
+                                  <div className="w-full max-w-[92%] rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.04)] ring-1 ring-slate-900/[0.06] sm:max-w-[85%]">
+                                    <CyberChatCards
+                                      reply={msg.cyberCard}
+                                      isLatest={isLatestCyber}
+                                      onSelectChip={(chip) => void askQuestion(chip)}
+                                      onEditCaptured={(field, val) => {
+                                        const existing = cyberChat.answers[field];
+                                        const res = commitCyberAnswerInState(
+                                          cyberChat,
+                                          field,
+                                          existing?.label ?? field,
+                                          val,
+                                          "answered"
+                                        );
+                                        setCyberChat(res.nextState);
+                                        showToast(`${existing?.label ?? field}: ${val}`);
+                                      }}
+                                      onSpeakText={(txt) => handleSpeak(txt, languageCode, msg.id)}
+                                      onCopyText={(txt) => {
+                                        void navigator.clipboard?.writeText(txt);
+                                        showToast(t("cyber.copied"));
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            }
+
                             if (msg.kind === "case-card") {
                               const userTurns = messages.filter(
                                 (m) => m.role === "user"
@@ -4606,29 +4715,6 @@ function KyrWorkspace() {
                             </div>
                           )}
 
-                          {cyberHandoffText && (
-                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#1F3A8A]/20 bg-[#E8EDF9]/60 p-4">
-                              <div className="flex items-center gap-2.5">
-                                <Shield className="h-5 w-5 shrink-0 text-[#1F3A8A]" aria-hidden="true" />
-                                <p className="text-[14px] font-semibold text-[#0F172A]">
-                                  {t("cyber.handoff.banner")}
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const text = cyberHandoffText;
-                                  setCyberHandoffText(null);
-                                  setActiveTab("cyber");
-                                  setCyberPrefill({ id: Date.now(), text });
-                                }}
-                                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#1F3A8A] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#172D6B]"
-                              >
-                                {t("cyber.handoff.openBtn")}
-                              </button>
-                            </div>
-                          )}
-
                           <div ref={chatEndRef} />
                         </section>
                       </div>
@@ -4760,25 +4846,6 @@ function KyrWorkspace() {
                     }
                   }}
                   onOpenCaseChat={openCaseChatFromRecords}
-                />
-              </div>
-
-              <div
-                className={activeTab === "cyber" ? "py-4" : "hidden"}
-                aria-hidden={activeTab !== "cyber"}
-              >
-                <CyberFraudPanel
-                  languageCode={languageCode}
-                  sarvamConfigured={health.sarvamConfigured}
-                  clearSignal={recordsClearSignal}
-                  onShowToast={showToast}
-                  onSpeakText={handleSpeak}
-                  pauseHandsFree={handsFree.pauseForManualMic}
-                  resumeHandsFree={handsFree.resumeAfterManualMic}
-                  voiceRepliesEnabled={settings.voiceReplies}
-                  prefill={cyberPrefill}
-                  partnerId={partnerParam}
-                  voiceHandlerRef={cyberVoiceHandlerRef}
                 />
               </div>
 

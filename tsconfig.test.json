@@ -28,6 +28,9 @@
     "tests/voice-guided.test.ts",
     "tests/cyber-extract.test.ts",
     "tests/spoken-numbers.test.ts",
-    "tests/cyber-builders.test.ts"
+    "tests/cyber-builders.test.ts",
+    "tests/cyber-flow.test.ts",
+    "tests/cyber-question-engine.test.ts",
+    "tests/sarvam-tts.test.ts"
   ]
 }

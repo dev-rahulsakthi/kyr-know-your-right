@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createWakeWordController,
+  filterHandsFreeTranscript,
   matchesWakePhraseFuzzy,
   SpeechRecognitionInstanceLike,
+  type WakeDebugLogEntry,
 } from "../src/lib/wake-word";
 import { createHandsFreeMachine } from "../src/lib/hands-free-machine";
 
@@ -383,4 +385,111 @@ test("wake recognition handles fused/split Hey Kural, multi-word cross-result bo
   assert.equal(sentText, "what are my consumer rights");
   assert.equal(recordedAfterOneBreath, false);
   await machine.turnOff();
+});
+
+test("first-attempt wake variants (including hi kural, kural, Kannada) and one-breath fraud question", () => {
+  for (const variant of [
+    "hey kural",
+    "he kural",
+    "hey cural",
+    "hey coral",
+    "hey choral",
+    "hey kurral",
+    "hey gural",
+    "hey rural",
+    "ok kural",
+    "hi kural",
+    "kural",
+    "हे कुरल",
+    "ஹே குறள்",
+    "ಹೇ ಕುರಲ್",
+  ]) {
+    assert.ok(
+      matchesWakePhraseFuzzy(variant) !== null,
+      `Expected first-attempt match for "${variant}"`
+    );
+  }
+
+  const stripped = filterHandsFreeTranscript(
+    "Hey Kural, someone called pretending to be my bank"
+  );
+  assert.equal(stripped.accepted, true);
+  assert.equal(stripped.cleaned, "someone called pretending to be my bank");
+});
+
+test("wake works on first interim result, emits ready + debugLog, and keeps single instance across restarts", async () => {
+  const logs: WakeDebugLogEntry[] = [];
+  let activeCount = 0;
+  let maxConcurrent = 0;
+  let currentInst: SpeechRecognitionInstanceLike | null = null;
+  let wakeCount = 0;
+
+  const ctrl = createWakeWordController({
+    recognitionFactory: () => {
+      const inst: SpeechRecognitionInstanceLike = {
+        continuous: true,
+        interimResults: true,
+        lang: "en-IN",
+        maxAlternatives: 5,
+        onstart: null,
+        onresult: null,
+        onerror: null,
+        onend: null,
+        start: () => {
+          activeCount++;
+          maxConcurrent = Math.max(maxConcurrent, activeCount);
+          currentInst = inst;
+          inst.onstart?.();
+        },
+        stop: () => {
+          activeCount = Math.max(0, activeCount - 1);
+        },
+        abort: () => {
+          activeCount = Math.max(0, activeCount - 1);
+        },
+      };
+      return inst;
+    },
+    onWake: () => {
+      wakeCount++;
+    },
+    onPermissionDenied: () => {},
+    onAudioCaptureError: () => {},
+    onNetworkPaused: () => {},
+    debugLog: (e) => logs.push(e),
+    restartBaseMs: 10,
+    debounceMs: 0,
+  });
+
+  ctrl.start();
+  assert.equal(ctrl.isReady?.(), true);
+  assert.equal(maxConcurrent, 1);
+
+  // First-attempt interim result (isFinal: false)
+  currentInst!.onresult?.({
+    resultIndex: 0,
+    results: [
+      Object.assign([{ transcript: "hey kural", confidence: 0.9 }], {
+        isFinal: false,
+        length: 1,
+      }),
+    ],
+  });
+  assert.equal(wakeCount, 1);
+  assert.ok(logs.some((l) => l.type === "ready"));
+  assert.ok(logs.some((l) => l.type === "wake" && l.matched === "hey kural"));
+
+  // Simulate recognition end & restart (< 200ms), then wake again
+  currentInst!.onend?.();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(ctrl.isReady?.(), true);
+  assert.equal(maxConcurrent, 1);
+  currentInst!.onresult?.({
+    resultIndex: 0,
+    results: [
+      Object.assign([{ transcript: "hi kural" }], { isFinal: true, length: 1 }),
+    ],
+  });
+  assert.equal(wakeCount, 2);
+  ctrl.stop();
 });
