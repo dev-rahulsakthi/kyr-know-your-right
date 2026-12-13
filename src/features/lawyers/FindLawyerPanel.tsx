@@ -516,9 +516,6 @@ export default function FindLawyerPanel({
     return [];
   }, [activeMissingField, cityOptions, formState.stateCode]);
 
-  const fieldTriggerClass =
-    "min-h-[48px] rounded-[8px] border-[#E7E4DD] bg-[#FBFAF7] text-[16px] text-[#1B1A17] focus:border-[#1F3A8A] focus:bg-white";
-
   return (
     <div className="space-y-6">
       {/* Card 2: Form card matching CaseStatusPanel CNR card */}
@@ -605,7 +602,6 @@ export default function FindLawyerPanel({
               options={PROBLEM_TYPE_OPTIONS}
               placeholder={LAWYER_UI_COPY.problemPlaceholder}
               onChange={(val) => handleFormFieldChange("problem", val)}
-              triggerClassName={fieldTriggerClass}
             />
           </div>
 
@@ -629,7 +625,6 @@ export default function FindLawyerPanel({
               placeholder={LAWYER_UI_COPY.statePlaceholder}
               searchPlaceholder={LAWYER_UI_COPY.statePlaceholder}
               onChange={(val) => handleFormFieldChange("stateCode", val)}
-              triggerClassName={fieldTriggerClass}
             />
           </div>
 
@@ -651,15 +646,11 @@ export default function FindLawyerPanel({
               value={formState.city}
               options={cityOptions}
               disabled={!formState.stateCode}
-              disabledHint={LAWYER_UI_COPY.cityDisabledHint}
+              disabledHint={!formState.stateCode ? LAWYER_UI_COPY.cityDisabledHint : undefined}
               placeholder={LAWYER_UI_COPY.cityPlaceholder}
               searchPlaceholder={LAWYER_UI_COPY.cityPlaceholder}
               onChange={(val) => handleFormFieldChange("city", val)}
-              triggerClassName={fieldTriggerClass}
             />
-            {!formState.stateCode && (
-              <p className="mt-1 text-[13px] text-[#6B6860]">{LAWYER_UI_COPY.cityDisabledHint}</p>
-            )}
           </div>
 
           <div
@@ -679,7 +670,6 @@ export default function FindLawyerPanel({
               value={formState.courtLevel}
               options={COURT_LEVEL_OPTIONS}
               onChange={(val) => handleFormFieldChange("courtLevel", val)}
-              triggerClassName={fieldTriggerClass}
             />
           </div>
 
