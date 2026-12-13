@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { resolveVertexLiveSilenceMs } from "../server/vertex-live-settings.mjs";
 import {
   DEFAULT_VERTEX_LIVE_LOCATION,
   DEFAULT_VERTEX_LIVE_MODEL,
@@ -13,6 +14,17 @@ import {
   pcm16Base64ToFloat32,
   pickVertexLiveVoice,
 } from "../src/lib/vertex-live";
+
+test("relay keeps its 1400 ms default and clamps a 2400 ms override to the Vertex limit", () => {
+  assert.equal(resolveVertexLiveSilenceMs(), 1400);
+  assert.equal(resolveVertexLiveSilenceMs(" 1500 "), 1500);
+  assert.equal(resolveVertexLiveSilenceMs("2000"), 2000);
+  assert.equal(resolveVertexLiveSilenceMs("2400"), 2000);
+  assert.equal(resolveVertexLiveSilenceMs("0"), 0);
+  for (const invalid of ["-1", "1400.5", "two seconds"]) {
+    assert.equal(resolveVertexLiveSilenceMs(invalid), 1400);
+  }
+});
 
 test("getVertexLiveConfig returns unconfigured defaults when GOOGLE_CLOUD_PROJECT is unset", () => {
   const cfg = getVertexLiveConfig({});

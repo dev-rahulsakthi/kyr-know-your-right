@@ -28,6 +28,7 @@ Set the following in `.env.local` (see `.env.example`):
 - `GOOGLE_CLOUD_LOCATION` — Vertex AI region (default: `us-central1`).
 - `VERTEX_LIVE_MODEL` — Live audio model ID (default: `gemini-live-2.5-flash-native-audio`).
 - `VERTEX_LIVE_WS_PORT` — Local relay WebSocket port (default: `3001`).
+- `VERTEX_LIVE_SILENCE_MS` — Trailing silence before Vertex ends a turn (default: `1400`). The relay caps this at `2000` ms and reports the effective value as `silenceDurationMs` on `/health`.
 - `NEXT_PUBLIC_VERTEX_LIVE_WS_URL` — Optional public `wss://...` URL when deploying the WebSocket relay behind a reverse proxy or separate host.
 
 ## 4. Run Locally

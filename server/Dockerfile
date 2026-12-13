@@ -2,7 +2,7 @@ FROM node:20-alpine
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev
-COPY vertex-live-proxy.mjs ./
+COPY vertex-live-proxy.mjs vertex-live-settings.mjs ./
 ENV NODE_ENV=production
 ENV PORT=8080
 EXPOSE 8080

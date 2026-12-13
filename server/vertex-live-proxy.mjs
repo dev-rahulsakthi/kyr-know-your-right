@@ -8,6 +8,7 @@ import {
   StartSensitivity,
 } from "@google/genai";
 import { WebSocketServer } from "ws";
+import { resolveVertexLiveSilenceMs } from "./vertex-live-settings.mjs";
 
 const DEFAULT_LOCATION = "us-central1";
 const DEFAULT_MODEL = "gemini-live-2.5-flash-native-audio";
@@ -88,6 +89,7 @@ delete process.env.GOOGLE_API_KEY;
 const project = process.env.GOOGLE_CLOUD_PROJECT?.trim() || "";
 const location = process.env.GOOGLE_CLOUD_LOCATION?.trim() || DEFAULT_LOCATION;
 const model = process.env.VERTEX_LIVE_MODEL?.trim() || DEFAULT_MODEL;
+const silenceDurationMs = resolveVertexLiveSilenceMs(process.env.VERTEX_LIVE_SILENCE_MS);
 const parsedPort = Number(process.env.PORT?.trim() || process.env.VERTEX_LIVE_WS_PORT?.trim());
 const port =
   Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort <= 65535
@@ -103,6 +105,7 @@ const server = http.createServer((req, res) => {
         configured: Boolean(project),
         location,
         model,
+        silenceDurationMs,
         wsPath: WS_PATH,
       })
     );
@@ -234,7 +237,7 @@ wss.on("connection", (ws) => {
                   StartSensitivity.START_SENSITIVITY_LOW,
                 endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
                 prefixPaddingMs: 300,
-                silenceDurationMs: 1400,
+                silenceDurationMs,
               },
             },
           },
