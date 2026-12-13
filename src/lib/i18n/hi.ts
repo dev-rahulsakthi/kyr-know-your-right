@@ -12,6 +12,7 @@ export const hiCatalog: TranslationCatalog = {
     newChat: "नई चैट",
     caseStatus: "केस स्थिति",
     checkMyRecords: "मेरे रिकॉर्ड जांचें",
+    findLawyer: "वकील खोजें",
     help: "सहायता",
     recent: "हाल की चैट",
     recentEmpty: "इस सत्र की आपकी चैट यहाँ दिखेंगी।",

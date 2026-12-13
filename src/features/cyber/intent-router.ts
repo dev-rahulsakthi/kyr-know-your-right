@@ -2,6 +2,7 @@ import { detectCyberFraudIntent } from "../../lib/cyber/extract";
 
 export type ChatIntent =
   | "CYBER_FRAUD"
+  | "LAWYER_SEARCH"
   | "CASE_STATUS"
   | "CHECK_RECORDS"
   | "HELP"
@@ -15,6 +16,13 @@ export interface IntentClassification {
 }
 
 const CNR_PATTERN = /\b[A-Z]{4}\d{12}\b/i;
+
+const LAWYER_SEARCH_PATTERNS = [
+  /\b(find\s+(?:me\s+)?(?:a|an)?\s*(?:lawyer|advocate|vakil)|(?:need|want|looking\s+for|hire|search(?:\s+for)?)\s+(?:a|an)?\s*(?:lawyer|advocate|vakil)|(?:lawyer|advocate)\s+(?:in|near|for)\b)/i,
+  /(वकील\s*(चाहिए|खोजें|ढूंढ)|अधिवक्ता)/,
+  /(வழக்கறிஞர்\s*(தேவை|தேடு))/,
+  /(আইনজীবী\s*(দরকার|খুঁজুন)|উকিল\s*(দরকার|খুঁজুন))/,
+];
 
 const CASE_STATUS_PATTERNS = [
   /\b(case\s*status|next\s*hearing|hearing\s*date|next\s*date|cnr\b|court\s*case|check\s*my\s*case)\b/i,
@@ -66,6 +74,10 @@ const AMBIGUOUS_FRAUD_HINTS = [
 export function classifyChatIntent(rawText: string): IntentClassification {
   const text = rawText.trim();
   if (!text) return { intent: "GENERAL", confidence: 0, reason: "empty" };
+
+  if (LAWYER_SEARCH_PATTERNS.some((re) => re.test(text))) {
+    return { intent: "LAWYER_SEARCH", confidence: 0.94, reason: "lawyer_search_keyword" };
+  }
 
   if (CNR_PATTERN.test(text) || CASE_STATUS_PATTERNS.some((re) => re.test(text))) {
     return { intent: "CASE_STATUS", confidence: 0.92, reason: "case_status_keyword_or_cnr" };

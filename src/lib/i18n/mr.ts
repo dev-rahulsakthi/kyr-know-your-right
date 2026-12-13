@@ -12,6 +12,7 @@ export const mrCatalog: TranslationCatalog = {
     newChat: "नवीन चॅट",
     caseStatus: "खटल्याची स्थिती",
     checkMyRecords: "माझ्या नोंदी तपासा",
+    findLawyer: "वकील शोधा",
     help: "मदत",
     recent: "अलीकडील चॅट",
     recentEmpty: "या सत्रातील तुमचे चॅट येथे दिसतील.",

@@ -18,6 +18,7 @@ export interface TranslationCatalog {
     newChat: string;
     caseStatus: string;
     checkMyRecords: string;
+    findLawyer: string;
     help: string;
     recent: string;
     recentEmpty: string;

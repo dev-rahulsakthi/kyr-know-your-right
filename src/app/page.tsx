@@ -122,6 +122,26 @@ import CaseDetailsCard, {
 import CaseStatusPanel from "@/components/CaseStatusPanel";
 import CapturedDrawer from "@/features/cyber/CapturedDrawer";
 import CyberChatCards from "@/features/cyber/CyberChatCards";
+import { classifyChatIntent } from "@/features/cyber/intent-router";
+import { LawyerChatCards } from "@/features/lawyers/LawyerChatCards";
+import FindLawyerPanel from "@/features/lawyers/FindLawyerPanel";
+import {
+  applyLawyerAnswer,
+  applyVoiceTranscriptToForm,
+  buildDeepLinkFallbackResult,
+  buildFirstMeetingSummary,
+  createEmptyLawyerForm,
+  createInitialLawyerSession,
+  extractLawyerDraftFromText,
+  formatLawyerConfirmationLine,
+  getLawyerQuestionConfig,
+  type LawyerChatBotReply,
+  type LawyerFlowDraft,
+  type LawyerFlowSession,
+  type LawyerFormState,
+} from "@/features/lawyers/lawyer-flow";
+import { LAWYER_UI_COPY } from "@/lib/i18n/lawyer-copy";
+import type { LawyerSearchResponse } from "@/lib/lawyers";
 import {
   commitCyberAnswerInState,
   getCyberCapturedList,
@@ -156,7 +176,7 @@ import { humanReasonForSarvamFailure } from "@/lib/sarvam";
 import { inferTopicFromQuestion } from "@/lib/topic-infer";
 import PrintableChecklistButton from "@/components/PrintableChecklistButton";
 
-type AppTab = "voice" | "case" | "records" | "help" | "privacy" | "settings";
+type AppTab = "voice" | "case" | "records" | "lawyer" | "help" | "privacy" | "settings";
 type VoiceState = "idle" | "listening" | "thinking" | "speaking";
 
 interface TopicConfig {
@@ -353,8 +373,14 @@ function KyrWorkspace() {
   const [activeTab, setActiveTab] = useState<AppTab>("voice");
   const activeTabRef = useRef<AppTab>("voice");
   const caseVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
+  const lawyerVoiceHandlerRef = useRef<ScreenVoiceHandler | null>(null);
+  const [lawyerPrefill, setLawyerPrefill] = useState<Partial<LawyerFormState> | null>(null);
+  const [lawyerAutoListenSignal, setLawyerAutoListenSignal] = useState(0);
+  const [lawyerClearSignal, setLawyerClearSignal] = useState(0);
   const [cyberChat, setCyberChat] = useState<CyberChatState>(initialCyberChatState);
   const [cyberDrawerOpen, setCyberDrawerOpen] = useState(false);
+  const [lawyerSession, setLawyerSession] = useState<LawyerFlowSession | null>(null);
+  const [lawyerOfferDismissed, setLawyerOfferDismissed] = useState(false);
   const [activeTopic, setActiveTopic] = useState<TopicId>("general");
   // Topic guessed from a question asked on the general screen; it may be re-guessed
   // by the next question. A topic the user picked is never overridden.
@@ -781,7 +807,44 @@ function KyrWorkspace() {
     setVoiceState("idle");
     setCyberChat(initialCyberChatState());
     setCyberDrawerOpen(false);
+    setLawyerSession(null);
+    setLawyerOfferDismissed(false);
     setDrawerOpen(false);
+  };
+
+  const startLawyerFlow = (
+    seedText?: string,
+    seedDraft?: LawyerFlowDraft,
+    autoListen = false
+  ) => {
+    stopSpeaking();
+    setDrawerOpen(false);
+    setCyberDrawerOpen(false);
+
+    const baseForm = createEmptyLawyerForm();
+    if (seedDraft?.problem) baseForm.problem = seedDraft.problem;
+    if (seedDraft?.stateCode) baseForm.stateCode = seedDraft.stateCode;
+    if (seedDraft?.stateName) baseForm.stateName = seedDraft.stateName;
+    if (seedDraft?.location) baseForm.city = seedDraft.location;
+    if (seedDraft?.courtLevel) baseForm.courtLevel = seedDraft.courtLevel;
+
+    const contextText = [
+      seedText || "",
+      cyberChat.active ? "cyber fraud" : "",
+      ...messages.slice(-4).map((m) => m.text),
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    const extracted = contextText.trim()
+      ? applyVoiceTranscriptToForm(contextText, baseForm).nextForm
+      : baseForm;
+
+    setLawyerPrefill({ ...extracted });
+    setActiveTab("lawyer");
+    if (autoListen) {
+      setLawyerAutoListenSignal((n) => n + 1);
+    }
   };
 
   const loadSessionChat = (chat: SessionChat) => {
@@ -851,6 +914,9 @@ function KyrWorkspace() {
     setVoiceState("idle");
     setCyberChat(initialCyberChatState());
     setCyberDrawerOpen(false);
+    setLawyerSession(null);
+    setLawyerOfferDismissed(false);
+    void fetch("/api/lawyers/search", { method: "DELETE" }).catch(() => {});
     setDrawerOpen(false);
 
     if (isFresh && cached) {
@@ -989,6 +1055,9 @@ function KyrWorkspace() {
     setVoiceState("idle");
     setCyberChat(initialCyberChatState());
     setCyberDrawerOpen(false);
+    setLawyerSession(null);
+    setLawyerOfferDismissed(false);
+    void fetch("/api/lawyers/search", { method: "DELETE" }).catch(() => {});
     setDrawerOpen(false);
     syncSessionChat(chatId, "records", [cardMsg], sanitized, hiddenJson);
     void askQuestion("Explain this case", [cardMsg], {
@@ -1180,6 +1249,133 @@ function KyrWorkspace() {
     );
 
     if (!pendingAttachment && !options?.caseExplain && effectiveTopic !== "records") {
+      const intentRes = classifyChatIntent(trimmed);
+      if (!lawyerSession?.active && intentRes.intent === "LAWYER_SEARCH") {
+        startLawyerFlow(trimmed, undefined, Boolean(options?.fromHandsFree));
+        return { ok: true, reply: LAWYER_UI_COPY.screenTitle, replyLanguage: languageCode };
+      }
+
+      if (lawyerSession?.active || intentRes.intent === "LAWYER_SEARCH") {
+        let activeLawSession = lawyerSession;
+        let flowOutcome: ReturnType<typeof applyLawyerAnswer> | null = null;
+
+        if (!activeLawSession?.active) {
+          const seedDraft = extractLawyerDraftFromText(
+            trimmed,
+            cyberChat.active ? { problem: "Criminal / cyber fraud" } : {}
+          );
+          activeLawSession = createInitialLawyerSession(seedDraft);
+          if (activeLawSession.stage === "free_aid") {
+            flowOutcome = { nextSession: activeLawSession, action: "free_aid" };
+          } else if (activeLawSession.stage === "confirming") {
+            flowOutcome = {
+              nextSession: activeLawSession,
+              action: "confirm",
+              confirmText: formatLawyerConfirmationLine(activeLawSession.draft),
+            };
+          } else {
+            flowOutcome = {
+              nextSession: activeLawSession,
+              action: "ask",
+              question: getLawyerQuestionConfig(activeLawSession.currentQuestionId || "problem"),
+            };
+          }
+        } else {
+          flowOutcome = applyLawyerAnswer(activeLawSession, trimmed);
+        }
+
+        if (flowOutcome.action === "search") {
+          setLawyerSession({ ...flowOutcome.nextSession, active: false });
+          setVoiceState("thinking");
+          let searchResult: LawyerSearchResponse;
+          try {
+            const lawRes = await fetch("/api/lawyers/search", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(flowOutcome.nextSession.draft),
+            });
+            searchResult = (await lawRes.json()) as LawyerSearchResponse;
+          } catch {
+            searchResult = buildDeepLinkFallbackResult(
+              flowOutcome.nextSession.draft,
+              "upstream",
+              "Could not reach the lawyer search route. Using direct directory link mode."
+            );
+          }
+          setVoiceState("idle");
+          const resultSummaryText =
+            searchResult.lawyers.length > 0
+              ? `Found ${searchResult.lawyers.length} advocate profiles from eCourtsIndia court records. Please review the disclaimer and free legal aid options below.`
+              : `Here is your eCourtsIndia directory link along with free legal aid options and a checklist for choosing a lawyer.`;
+          const botMsg: ChatMessage = {
+            id: `${Date.now()}-law-res`,
+            role: "assistant",
+            kind: "lawyer-card",
+            text: resultSummaryText,
+            lawyerCard: {
+              kind: "results",
+              draft: flowOutcome.nextSession.draft,
+              searchResult,
+              meetingSummary: buildFirstMeetingSummary(flowOutcome.nextSession.draft),
+            },
+            replyLanguage: languageCode,
+            timestamp: Date.now(),
+          };
+          const nextList = [...withUser, botMsg];
+          setMessages(nextList);
+          syncSessionChat(chatId, effectiveTopic, nextList, effectiveCase, effectiveHiddenCtx);
+          if (!options?.fromHandsFree && settings.voiceReplies) {
+            await handleSpeak(resultSummaryText, languageCode, botMsg.id);
+          }
+          return { ok: true, reply: resultSummaryText, replyLanguage: languageCode };
+        }
+
+        const isFreeAid = flowOutcome.action === "free_aid";
+        setLawyerSession(
+          isFreeAid ? { ...flowOutcome.nextSession, active: false } : flowOutcome.nextSession
+        );
+        const botText = isFreeAid
+          ? LAWYER_UI_COPY.freeHelpSubtitle
+          : flowOutcome.action === "confirm"
+          ? flowOutcome.confirmText || formatLawyerConfirmationLine(flowOutcome.nextSession.draft)
+          : flowOutcome.question?.prompt || "";
+        const botCard: LawyerChatBotReply = isFreeAid
+          ? {
+              kind: "free_aid",
+              draft: flowOutcome.nextSession.draft,
+              meetingSummary: buildFirstMeetingSummary(flowOutcome.nextSession.draft),
+            }
+          : flowOutcome.action === "confirm"
+          ? {
+              kind: "confirm",
+              draft: flowOutcome.nextSession.draft,
+              chips: ["Yes, search", "Change details"],
+            }
+          : {
+              kind: "question",
+              draft: flowOutcome.nextSession.draft,
+              chips: flowOutcome.question?.chips || [],
+              allowSkip: true,
+            };
+
+        const botMsg: ChatMessage = {
+          id: `${Date.now()}-law`,
+          role: "assistant",
+          kind: "lawyer-card",
+          text: botText,
+          lawyerCard: botCard,
+          replyLanguage: languageCode,
+          timestamp: Date.now(),
+        };
+        const nextList = [...withUser, botMsg];
+        setMessages(nextList);
+        syncSessionChat(chatId, effectiveTopic, nextList, effectiveCase, effectiveHiddenCtx);
+        if (!options?.fromHandsFree && settings.voiceReplies && botText.trim()) {
+          await handleSpeak(botText, languageCode, botMsg.id);
+        }
+        return { ok: true, reply: botText, replyLanguage: languageCode };
+      }
+
       const cyberRes = handleCyberChatTurn(cyberChat, trimmed, languageCode);
       if (cyberRes.credentialWarning) {
         showToast(t("cyber.credentialWarning"));
@@ -1435,6 +1631,22 @@ function KyrWorkspace() {
         }
       }
 
+      if (fromHandsFree && activeTabRef.current === "lawyer") {
+        if (hasEmergencySignal(transcript)) {
+          lawyerVoiceHandlerRef.current?.cancel();
+          setActiveTab("voice");
+          return await askQuestion(transcript, undefined, {
+            fromHandsFree: true,
+            replyLanguage,
+            sttDoneAt,
+          });
+        }
+        const handler = lawyerVoiceHandlerRef.current;
+        if (handler) {
+          return await handler.onTranscript(transcript, replyLanguage);
+        }
+      }
+
       const nextChatLang = computeNextChatLanguage(replyLanguage, languageCode);
       if (nextChatLang !== chatLanguage) {
         setSwitchChipDismissed(false);
@@ -1539,6 +1751,26 @@ function KyrWorkspace() {
         }
       }
 
+      if (activeTabRef.current === "lawyer") {
+        const replyLanguage = resolveReplyLanguage(
+          transcript,
+          null,
+          null
+        ).language;
+        if (hasEmergencySignal(transcript)) {
+          lawyerVoiceHandlerRef.current?.cancel();
+          setActiveTab("voice");
+          return await askQuestion(transcript, undefined, {
+            fromHandsFree: true,
+            replyLanguage,
+          });
+        }
+        const handler = lawyerVoiceHandlerRef.current;
+        if (handler) {
+          return await handler.onTranscript(transcript, replyLanguage);
+        }
+      }
+
       const filtered = filterHandsFreeTranscript(transcript);
       if (!filtered.accepted) {
         return { ok: false, filterRejected: true };
@@ -1564,6 +1796,9 @@ function KyrWorkspace() {
       if (activeTabRef.current === "case") {
         return caseVoiceHandlerRef.current?.onWake() ?? null;
       }
+      if (activeTabRef.current === "lawyer") {
+        return lawyerVoiceHandlerRef.current?.onWake() ?? null;
+      }
       return null;
     },
   });
@@ -1571,6 +1806,7 @@ function KyrWorkspace() {
   useEffect(() => {
     activeTabRef.current = activeTab;
     caseVoiceHandlerRef.current?.cancel();
+    lawyerVoiceHandlerRef.current?.cancel();
     stopSpeaking();
     void handsFree.cancelActiveTurnToWaiting();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1934,6 +2170,9 @@ function KyrWorkspace() {
 
   const executeClearData = () => {
     setRecordsClearSignal((n) => n + 1);
+    setLawyerClearSignal((n) => n + 1);
+    setLawyerPrefill(null);
+    void fetch("/api/lawyers/search", { method: "DELETE" }).catch(() => {});
     void handsFree.turnOff();
     stopSpeaking();
     if (wavRecorderRef.current) {
@@ -1948,6 +2187,9 @@ function KyrWorkspace() {
     setSessionChats([]);
     setCyberChat(initialCyberChatState());
     setCyberDrawerOpen(false);
+    setLawyerSession(null);
+    setLawyerOfferDismissed(false);
+    void fetch("/api/lawyers/search", { method: "DELETE" }).catch(() => {});
     setActiveChatId(null);
     setLoadedCase(null);
     setHiddenCaseContext(null);
@@ -2126,6 +2368,8 @@ function KyrWorkspace() {
       ? ui.caseStatus
       : activeTab === "records"
       ? ui.checkMyRecords
+      : activeTab === "lawyer"
+      ? t("nav.findLawyer")
       : activeTab === "help"
       ? ui.help
       : activeTab === "privacy"
@@ -2140,6 +2384,8 @@ function KyrWorkspace() {
       ? "case_status"
       : activeTab === "records"
       ? "records"
+      : activeTab === "lawyer"
+      ? "lawyer"
       : activeTab === "help"
       ? "help"
       : activeTab === "privacy"
@@ -2217,6 +2463,21 @@ function KyrWorkspace() {
               }`}
             >
               <SearchCheck className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+
+            <button
+              type="button"
+              aria-label={t("nav.findLawyer")}
+              title={t("nav.findLawyer")}
+              aria-current={activeKey === "lawyer" ? "page" : undefined}
+              onClick={() => startLawyerFlow()}
+              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[8px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
+                activeKey === "lawyer"
+                  ? "bg-[#E8EDF9] text-[#1F3A8A]"
+                  : "text-[#475569] hover:bg-[#E7E4DD]/50 hover:text-[#0F172A]"
+              }`}
+            >
+              <Scale className="h-5 w-5" strokeWidth={1.75} />
             </button>
 
             <button
@@ -2376,6 +2637,18 @@ function KyrWorkspace() {
             >
               <SearchCheck className="h-5 w-5 shrink-0" strokeWidth={1.75} />
               <span className="truncate">{ui.checkMyRecords}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-current={activeKey === "lawyer" ? "page" : undefined}
+              onClick={() => startLawyerFlow()}
+              className={`${rowBase} ${
+                activeKey === "lawyer" ? rowActive : rowIdle
+              }`}
+            >
+              <Scale className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{t("nav.findLawyer")}</span>
             </button>
 
             <button
@@ -3860,6 +4133,20 @@ function KyrWorkspace() {
                           className="space-y-6"
                         >
                           {messages.map((msg, msgIndex) => {
+                            if (msg.kind === "lawyer-card" && msg.lawyerCard) {
+                              return (
+                                <div key={msg.id} className="flex justify-start">
+                                  <div className="w-full max-w-[92%] rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgb(0,0,0,0.04)] ring-1 ring-slate-900/[0.06] sm:max-w-[85%]">
+                                    <p className="text-sm leading-relaxed text-[var(--ink)]">{msg.text}</p>
+                                    <LawyerChatCards
+                                      reply={msg.lawyerCard}
+                                      onQuickReply={(txt) => void askQuestion(txt)}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            }
+
                             if (msg.kind === "cyber-card" && msg.cyberCard) {
                               const isLatestCyber = msgIndex === messages.length - 1;
                               return (
@@ -3887,6 +4174,33 @@ function KyrWorkspace() {
                                         showToast(t("cyber.copied"));
                                       }}
                                     />
+                                    {isLatestCyber &&
+                                      msg.cyberCard.kind === "summary_checklist" &&
+                                      !lawyerOfferDismissed && (
+                                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3 text-xs">
+                                          <span className="font-medium text-[var(--ink)]">
+                                            {LAWYER_UI_COPY.offerPrompt}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              startLawyerFlow(undefined, {
+                                                problem: "Criminal / cyber fraud",
+                                              })
+                                            }
+                                            className="rounded-full bg-[var(--accent)] px-3 py-1 font-medium text-white hover:opacity-95"
+                                          >
+                                            {LAWYER_UI_COPY.offerYes}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setLawyerOfferDismissed(true)}
+                                            className="rounded-full border border-[var(--border)] bg-white px-3 py-1 text-[var(--muted)] hover:text-[var(--ink)]"
+                                          >
+                                            {LAWYER_UI_COPY.offerNo}
+                                          </button>
+                                        </div>
+                                      )}
                                   </div>
                                 </div>
                               );
@@ -4635,6 +4949,38 @@ function KyrWorkspace() {
                                 </motion.article>
 
                                 {msgIndex === messages.length - 1 &&
+                                  !lawyerOfferDismissed &&
+                                  !msg.caseExplain &&
+                                  activeTopic !== "records" && (
+                                    <div className="mt-2 inline-flex max-w-full flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-white px-3.5 py-2 text-xs shadow-2xs">
+                                      <span className="font-medium text-[var(--ink)]">
+                                        {LAWYER_UI_COPY.offerPrompt}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          startLawyerFlow(
+                                            messages
+                                              .slice(-2)
+                                              .map((m) => m.text)
+                                              .join(" ")
+                                          )
+                                        }
+                                        className="rounded-full bg-[var(--accent)] px-3 py-1 font-medium text-white hover:opacity-95"
+                                      >
+                                        {LAWYER_UI_COPY.offerYes}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setLawyerOfferDismissed(true)}
+                                        className="rounded-full border border-[var(--border)] bg-white px-3 py-1 text-[var(--muted)] hover:text-[var(--ink)]"
+                                      >
+                                        {LAWYER_UI_COPY.offerNo}
+                                      </button>
+                                    </div>
+                                  )}
+
+                                {msgIndex === messages.length - 1 &&
                                   chatLanguage &&
                                   chatLanguage !== languageCode &&
                                   !switchChipDismissed && (
@@ -4839,6 +5185,112 @@ function KyrWorkspace() {
                     voiceHandlerRef={caseVoiceHandlerRef}
                     pauseHandsFree={handsFree.pauseForManualMic}
                     resumeHandsFree={handsFree.resumeAfterManualMic}
+                  />
+                </div>
+              )}
+
+              {activeTab === "lawyer" && (
+                <div className="space-y-4 py-4">
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E7E4DD] bg-white/80 px-4 py-5 text-center shadow-2xs">
+                    <div className="flex items-center justify-center gap-5 sm:gap-6">
+                      {renderWaveformBars([12, 22, 34, 48, 34, 22, 12], "lwl")}
+                      <div className="relative flex items-center justify-center">
+                        {voiceUiState === "listening" && (
+                          <motion.span
+                            aria-hidden="true"
+                            initial={{ scale: 1, opacity: 0.55 }}
+                            animate={{ scale: 1.45, opacity: 0 }}
+                            transition={{
+                              repeat: Infinity,
+                              duration: 1.25,
+                              ease: "easeOut",
+                            }}
+                            className="absolute inset-0 rounded-full bg-[#B42318]/25"
+                          />
+                        )}
+                        {voiceUiState === "idle" && (
+                          <span
+                            aria-hidden="true"
+                            className="kyr-calm-idle absolute inset-0 rounded-full bg-[#1F3A8A]/25"
+                          />
+                        )}
+                        <motion.button
+                          whileHover={{ scale: 1.04 }}
+                          whileTap={{ scale: 0.96 }}
+                          type="button"
+                          onClick={() => lawyerVoiceHandlerRef.current?.onTapOrb?.()}
+                          disabled={voiceUiState === "thinking"}
+                          aria-label={
+                            voiceUiState === "listening"
+                              ? "Listening, tap to stop"
+                              : voiceUiState === "speaking"
+                              ? "Stop speaking"
+                              : ui.tapToSpeak
+                          }
+                          style={{
+                            boxShadow:
+                              voiceUiState === "listening"
+                                ? "0 0 0 12px #FEE2E2, 0 12px 30px rgba(180,35,24,0.28)"
+                                : voiceUiState === "thinking"
+                                ? "0 0 0 12px #F1F5F9, 0 12px 30px rgba(15,23,42,0.12)"
+                                : "0 0 0 12px #E8EDF9, 0 12px 30px rgba(31,58,138,0.28)",
+                          }}
+                          className={`kyr-orb-size relative flex items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1F3A8A] disabled:opacity-80 ${
+                            voiceUiState === "listening"
+                              ? "bg-[#B42318] text-white hover:bg-[#911B12]"
+                              : voiceUiState === "thinking"
+                              ? "bg-[#E2E8F0] text-[#0F172A]"
+                              : "bg-[#1F3A8A] text-white hover:bg-[#172D6B]"
+                          }`}
+                        >
+                          {voiceUiState === "listening" ? (
+                            <Square className="h-7 w-7 fill-current sm:h-8 sm:w-8" strokeWidth={1.75} />
+                          ) : voiceUiState === "thinking" ? (
+                            <Loader2 className="h-8 w-8 animate-spin sm:h-9 sm:w-9" strokeWidth={1.75} />
+                          ) : voiceUiState === "speaking" ? (
+                            <Volume2 className="h-8 w-8 animate-pulse sm:h-9 sm:w-9" strokeWidth={1.75} />
+                          ) : (
+                            <Mic className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.75} />
+                          )}
+                        </motion.button>
+                      </div>
+                      {renderWaveformBars([12, 22, 34, 48, 34, 22, 12], "lwr")}
+                    </div>
+                    <div
+                      aria-live="polite"
+                      lang={languageCode}
+                      className="mt-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06]"
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          voiceUiState !== "idle"
+                            ? "animate-pulse bg-[#1F3A8A]"
+                            : handsFree.snapshot.enabled &&
+                              handsFree.snapshot.state === "WAITING_FOR_WAKE"
+                            ? "animate-pulse bg-[#16A34A]"
+                            : "bg-[#2563EB]"
+                        }`}
+                      />
+                      {renderHandsFreeStatusContent(ui.tapToSpeak)}
+                    </div>
+                    <p className="mt-2 text-[13px] text-[#6B6860]">{LAWYER_UI_COPY.voiceExample}</p>
+                  </div>
+
+                  <FindLawyerPanel
+                    languageCode={languageCode}
+                    sarvamConfigured={health.sarvamConfigured}
+                    sttConfigured={sttConfigured}
+                    onSpeakText={async (txt, lang) => {
+                      if (settings.voiceReplies) {
+                        await handleSpeak(txt, lang || languageCode);
+                      }
+                    }}
+                    voiceHandlerRef={lawyerVoiceHandlerRef}
+                    pauseHandsFree={handsFree.pauseForManualMic}
+                    resumeHandsFree={handsFree.resumeAfterManualMic}
+                    prefill={lawyerPrefill}
+                    autoListenSignal={lawyerAutoListenSignal}
+                    clearSignal={lawyerClearSignal}
                   />
                 </div>
               )}

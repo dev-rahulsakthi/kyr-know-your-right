@@ -12,6 +12,7 @@ export const bnCatalog: TranslationCatalog = {
     newChat: "নতুন চ্যাট",
     caseStatus: "মামলার অবস্থা",
     checkMyRecords: "আমার রেকর্ড দেখুন",
+    findLawyer: "আইনজীবী খুঁজুন",
     help: "সহায়তা",
     recent: "সাম্প্রতিক",
     recentEmpty: "এই সেশনের আপনার চ্যাটগুলো এখানে দেখাবে।",

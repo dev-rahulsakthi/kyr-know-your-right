@@ -148,14 +148,16 @@ export interface ChatAttachmentMeta {
 }
 
 import type { CyberChatBotReply } from "@/features/cyber/chat-cyber-flow";
+import type { LawyerChatBotReply } from "@/features/lawyers/lawyer-flow";
 
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
-  kind?: "text" | "case-card" | "cyber-card";
+  kind?: "text" | "case-card" | "cyber-card" | "lawyer-card";
   text: string;
   caseCard?: CaseRecord;
   cyberCard?: CyberChatBotReply;
+  lawyerCard?: LawyerChatBotReply;
   caseExplain?: boolean;
   attachment?: ChatAttachmentMeta;
   provider?: "groq" | "gemini" | "claude" | "local";

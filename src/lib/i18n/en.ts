@@ -12,6 +12,7 @@ export const enCatalog: TranslationCatalog = {
     newChat: "New chat",
     caseStatus: "Case status",
     checkMyRecords: "Check my records",
+    findLawyer: "Find a lawyer",
     help: "Help",
     recent: "Recent",
     recentEmpty: "Your chats from this session appear here.",

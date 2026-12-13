@@ -12,6 +12,7 @@ export const taCatalog: TranslationCatalog = {
     newChat: "புதிய உரையாடல்",
     caseStatus: "வழக்கு நிலை",
     checkMyRecords: "என் பதிவுகளைச் சரிபார்",
+    findLawyer: "வழக்கறிஞரைத் தேடுங்கள்",
     help: "உதவி",
     recent: "சமீபத்தியவை",
     recentEmpty: "இந்த அமர்வின் உரையாடல்கள் இங்கே தோன்றும்.",
