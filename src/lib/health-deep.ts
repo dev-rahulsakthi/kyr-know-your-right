@@ -1,4 +1,3 @@
-import { getVertexLiveConfig } from "./vertex-live";
 import { outboundFetch } from "./http";
 
 export interface DeepServiceStatus {
@@ -69,12 +68,20 @@ export async function getDeepHealthStatus(opts?: {
   }
 
   const fetcher = opts?.fetcher ?? fetch;
+  const sarvamKey = process.env.SARVAM_API_KEY?.trim() || "";
+  const wisprFlowEnabled =
+    process.env.WISPR_FLOW_ENABLED?.trim().toLowerCase() === "true";
+  const wisprFlowKey = process.env.WISPR_FLOW_API_KEY?.trim() || "";
   const groqKey = process.env.GROQ_API_KEY?.trim() || "";
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || "";
   const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim() || "";
   const ecourtsKey = process.env.ECOURTS_API_KEY?.trim() || "";
 
-  const vertexLive = getVertexLiveConfig();
+  const sarvamConfigured = Boolean(sarvamKey);
+  const wisprFlowConfigured = Boolean(wisprFlowKey);
+  const sttConfigured = wisprFlowEnabled
+    ? wisprFlowConfigured
+    : sarvamConfigured;
   const groqConfigured = Boolean(groqKey);
   const geminiConfigured = Boolean(geminiKey);
   const anthropicConfigured = Boolean(anthropicKey);
@@ -88,7 +95,15 @@ export async function getDeepHealthStatus(opts?: {
     ? "claude"
     : "none";
 
-  const [groq, gemini, anthropic, ecourts] = await Promise.all([
+  const [sarvam, groq, gemini, anthropic, ecourts] = await Promise.all([
+    probeService(sarvamConfigured, () =>
+      outboundFetch("https://api.sarvam.ai/", {
+        method: "HEAD",
+        timeoutMs: 5000,
+        retryOnServerOrNetwork: false,
+        fetcher,
+      })
+    ),
     probeService(groqConfigured, () =>
       outboundFetch("https://api.groq.com/openai/v1/models", {
         method: "GET",
@@ -135,17 +150,17 @@ export async function getDeepHealthStatus(opts?: {
   ]);
 
   const payload: DeepHealthPayload = {
-    sarvamConfigured: false,
-    wisprFlowEnabled: false,
-    wisprFlowConfigured: false,
-    sttConfigured: vertexLive.configured,
+    sarvamConfigured,
+    wisprFlowEnabled,
+    wisprFlowConfigured,
+    sttConfigured,
     groqConfigured,
     geminiConfigured,
     anthropicConfigured,
     ecourtsConfigured,
     aiAvailable: activeLlm !== "none",
     activeLlm,
-    services: { sarvam: { configured: false, reachable: "not checked", latencyMs: null }, groq, gemini, anthropic, ecourts },
+    services: { sarvam, groq, gemini, anthropic, ecourts },
     checkedAt: Date.now(),
   };
 

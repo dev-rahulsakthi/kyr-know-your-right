@@ -2,9 +2,6 @@
 
 import type { VoiceGender } from "./settings";
 import type { LanguageCode } from "./types";
-import { createRmsVad, VAD_SAMPLE_INTERVAL_MS } from "./audio-recorder";
-import { createVoiceTurn, type VoiceTurn } from "./voice-turn";
-import { filterVoiceCaptureTranscript } from "./wake-word";
 import {
   DEFAULT_VERTEX_LIVE_WS_PORT,
   VERTEX_LIVE_WS_PATH,
@@ -18,7 +15,6 @@ const TARGET_INPUT_SAMPLE_RATE = 16_000;
 const OUTPUT_SAMPLE_RATE = 24_000;
 const CHUNK_SAMPLES_16K = 1600; // 100 ms at 16 kHz
 const WS_CONNECT_TIMEOUT_MS = 5000;
-const LIVE_TURN_TIMEOUT_MS = 25_000;
 
 const PCM_WORKLET_CODE = `
 class KyrLivePcmProcessor extends AudioWorkletProcessor {
@@ -50,7 +46,6 @@ registerProcessor("kyr-live-pcm-processor", KyrLivePcmProcessor);
 export type VertexLiveStatus =
   | "connecting"
   | "listening"
-  | "waiting"
   | "speaking"
   | "muted"
   | "closed";
@@ -64,8 +59,6 @@ export interface VertexLiveSessionOptions {
   wsUrl?: string | null;
   onStatusChange: (status: VertexLiveStatus) => void;
   onVolume?: (rms: number) => void;
-  onSpeechActivity?: (activity: { detected: boolean; hanging: boolean }) => void;
-  onRetry?: () => void;
   onTranscriptUpdate?: (turn: {
     userText: string;
     assistantText: string;
@@ -82,7 +75,6 @@ export interface VertexLiveSessionHandle {
   stop: () => void;
   setMuted: (muted: boolean) => void;
   sendText: (text: string) => void;
-  sendAudioTurn: () => void;
 }
 
 export function resolveVertexLiveWsUrl(
@@ -147,50 +139,6 @@ export function createVertexLiveSession(
   let muted = false;
   let ready = false;
   let fallbackTriggered = false;
-  let followUp = false;
-  let vad = createRmsVad();
-  let captureStartedAt: number | null = null;
-  let nextVadSampleAt = 0;
-  let turn: VoiceTurn | null = null;
-  let turnEnded = false;
-  let lastHanging = false;
-  let responseTimer: ReturnType<typeof setTimeout> | undefined;
-  let replyPlaying = false;
-
-  const listeningStatus = () => muted ? "muted" : "listening";
-  const reportTurnStatus = () => {
-    options.onStatusChange(replyPlaying ? "speaking" : turnEnded ? "waiting" : listeningStatus());
-  };
-
-  const markOnset = () => {
-    if (turn) return;
-    turn = createVoiceTurn(followUp ? "follow-up" : "manual");
-    turn.log("captureStart", { provider: "vertex-live" });
-    turn.log("speechOnset", { provider: "vertex-live" });
-    options.onSpeechActivity?.({ detected: true, hanging: false });
-  };
-
-  const markEndpoint = (reason: "manual" | "silence") => {
-    if (!turn || turnEnded) return;
-    turnEnded = true;
-    turn.log("endpoint", {
-      reason, audioDurationMs: Math.round(performance.now() - (captureStartedAt ?? performance.now())),
-    });
-    options.onSpeechActivity?.({ detected: false, hanging: false });
-    reportTurnStatus();
-  };
-
-  const resetActivity = () => {
-    clearTimeout(responseTimer);
-    responseTimer = undefined;
-    vad = createRmsVad({ followUp });
-    captureStartedAt = null;
-    nextVadSampleAt = 0;
-    turn = null;
-    turnEnded = false;
-    lastHanging = false;
-    options.onSpeechActivity?.({ detected: false, hanging: false });
-  };
 
   let ws: WebSocket | null = null;
   let connectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -301,7 +249,6 @@ export function createVertexLiveSession(
   const stop = () => {
     if (stopped) return;
     stopped = true;
-    clearTimeout(responseTimer);
     if (connectTimer !== null) {
       clearTimeout(connectTimer);
       connectTimer = null;
@@ -323,25 +270,16 @@ export function createVertexLiveSession(
 
   const triggerFallback = (reason: string) => {
     if (stopped || fallbackTriggered) return;
-    turn?.log("drop", { reason });
     fallbackTriggered = true;
     stop();
     options.onFallback(reason);
   };
 
-  const waitForTurn = () => {
-    clearTimeout(responseTimer);
-    responseTimer = setTimeout(() => {
-      turn?.log("sttFailure", { provider: "vertex-live", reason: "timeout" });
-      triggerFallback("turn_timeout");
-    }, LIVE_TURN_TIMEOUT_MS);
-  };
-
-  const flush16kBuffer = (flushPartial = false) => {
+  const flush16kBuffer = () => {
     if (stopped || muted || !ws || ws.readyState !== WebSocket.OPEN || !ready) {
       return;
     }
-    while (pending16kLength >= CHUNK_SAMPLES_16K || (flushPartial && pending16kLength > 0)) {
+    while (pending16kLength >= CHUNK_SAMPLES_16K) {
       const merged = new Float32Array(pending16kLength);
       let offset = 0;
       for (const piece of pending16kChunks) {
@@ -362,14 +300,6 @@ export function createVertexLiveSession(
         })
       );
     }
-  };
-
-  const sendAudioTurn = (reason: "manual" | "silence") => {
-    if (stopped || !ws || ws.readyState !== WebSocket.OPEN || !ready || !turn || turnEnded) return;
-    markEndpoint(reason);
-    waitForTurn();
-    flush16kBuffer(true);
-    ws.send(JSON.stringify({ type: "end_turn" }));
   };
 
   const handleCapturedFrame = (monoInput: Float32Array, inputRate: number) => {
@@ -402,22 +332,6 @@ export function createVertexLiveSession(
     }
 
     options.onVolume?.(rms);
-    const now = performance.now();
-    captureStartedAt ??= now;
-    if (!turnEnded && now >= nextVadSampleAt) {
-      nextVadSampleAt = now + VAD_SAMPLE_INTERVAL_MS;
-      const frame = vad.sample(rms, now - captureStartedAt);
-      if (frame.speechOnset) markOnset();
-      if (frame.hanging !== lastHanging) {
-        lastHanging = frame.hanging;
-        if (!frame.hanging) {
-          clearTimeout(responseTimer);
-          responseTimer = undefined;
-        }
-        options.onSpeechActivity?.({ detected: frame.speechDetected, hanging: frame.hanging });
-      }
-      if (frame.reason === "silence") sendAudioTurn("silence");
-    }
 
     const downsampled = downsampleFloat32(
       monoInput,
@@ -464,18 +378,13 @@ export function createVertexLiveSession(
     nextPlayTime = startAt + audioBuffer.duration;
 
     activePlaybackNodes.add(src);
-    replyPlaying = true;
-    reportTurnStatus();
+    options.onStatusChange("speaking");
 
     src.onended = () => {
       activePlaybackNodes.delete(src);
       if (!stopped && activePlaybackNodes.size === 0) {
         bargeInFrames = 0;
-        // Keep the speaking state between packets until the streamed reply finishes.
-        if (!turnEnded) {
-          replyPlaying = false;
-          reportTurnStatus();
-        }
+        options.onStatusChange(muted ? "muted" : "listening");
       }
     };
 
@@ -561,11 +470,11 @@ export function createVertexLiveSession(
       }
 
       if (!stopped) {
-        reportTurnStatus();
+        options.onStatusChange(muted ? "muted" : "listening");
       }
     } catch {
       options.onError?.("Microphone permission denied or unavailable.");
-      triggerFallback("mic_unavailable");
+      stop();
     }
   };
 
@@ -580,7 +489,6 @@ export function createVertexLiveSession(
       stop,
       setMuted: () => {},
       sendText: () => {},
-      sendAudioTurn: () => {},
     };
   }
 
@@ -624,13 +532,10 @@ export function createVertexLiveSession(
         break;
       }
       case "audio": {
-        markEndpoint("silence");
-        if (turn) waitForTurn();
         enqueuePlaybackPcm(msg.data);
         break;
       }
       case "input_transcript": {
-        markOnset();
         currentUserText = `${currentUserText}${msg.text}`;
         options.onTranscriptUpdate?.({
           userText: currentUserText.trim(),
@@ -639,8 +544,6 @@ export function createVertexLiveSession(
         break;
       }
       case "output_transcript": {
-        markEndpoint("silence");
-        if (turn) waitForTurn();
         currentAssistantText = `${currentAssistantText}${msg.text}`;
         options.onTranscriptUpdate?.({
           userText: currentUserText.trim(),
@@ -650,37 +553,35 @@ export function createVertexLiveSession(
       }
       case "interrupted": {
         clearScheduledPlayback();
-        replyPlaying = false;
         // If KYR had not produced output yet, keep accumulating into one user utterance
         if (!currentAssistantText.trim() && currentUserText.trim()) {
           currentUserText = `${currentUserText.trim()} `;
         }
-        options.onStatusChange(listeningStatus());
+        options.onStatusChange(muted ? "muted" : "listening");
         break;
       }
       case "turn_complete": {
-        const filtered = filterVoiceCaptureTranscript(currentUserText, { allowShort: true, followUp });
-        const finalizedUser = filtered.cleaned;
+        const finalizedUser = currentUserText.trim();
         const finalizedAssistant = currentAssistantText.trim();
-        markEndpoint("silence");
-        turn?.log("sttResult", { provider: "vertex-live", transcriptLength: currentUserText.trim().length });
+        // If Vertex emitted turn_complete for a pause before replying, keep user text unified
+        if (finalizedUser && !finalizedAssistant) {
+          currentUserText = `${finalizedUser} `;
+          if (activePlaybackNodes.size === 0) {
+            options.onStatusChange(muted ? "muted" : "listening");
+          }
+          break;
+        }
         currentUserText = "";
         currentAssistantText = "";
-        if (finalizedUser && finalizedAssistant) {
-          followUp = true;
+        if (finalizedUser || finalizedAssistant) {
           options.onTurnComplete?.({
             userText: finalizedUser,
             assistantText: finalizedAssistant,
           });
-        } else if (turn || finalizedUser || finalizedAssistant) {
-          followUp = false;
-          turn?.log("drop", { reason: finalizedUser ? "empty-reply" : filtered.reason });
-          clearScheduledPlayback();
-          options.onRetry?.();
         }
-        resetActivity();
-        replyPlaying = activePlaybackNodes.size > 0;
-        reportTurnStatus();
+        if (activePlaybackNodes.size === 0) {
+          options.onStatusChange(muted ? "muted" : "listening");
+        }
         break;
       }
       case "fallback": {
@@ -688,18 +589,7 @@ export function createVertexLiveSession(
         break;
       }
       case "error": {
-        if (turn) {
-          turn.log("drop", { reason: "stream-error" });
-          currentUserText = "";
-          currentAssistantText = "";
-          resetActivity();
-          clearScheduledPlayback();
-          replyPlaying = false;
-          options.onRetry?.();
-          reportTurnStatus();
-        } else {
-          options.onError?.(msg.message);
-        }
+        options.onError?.(msg.message);
         break;
       }
     }
@@ -713,17 +603,26 @@ export function createVertexLiveSession(
 
   ws.onclose = () => {
     if (!stopped && !fallbackTriggered) {
-      triggerFallback(ready ? "ws_disconnected" : "ws_closed_before_ready");
+      if (!ready) {
+        triggerFallback("ws_closed_before_ready");
+      } else {
+        stop();
+      }
     }
   };
 
   return {
     stop,
-    sendAudioTurn: () => sendAudioTurn("manual"),
     setMuted: (nextMuted: boolean) => {
-      if (nextMuted) flush16kBuffer(true);
       muted = nextMuted;
-      if (!stopped && ready) reportTurnStatus();
+      pending16kChunks = [];
+      pending16kLength = 0;
+      if (muted && ws && ws.readyState === WebSocket.OPEN && ready) {
+        ws.send(JSON.stringify({ type: "end_turn" }));
+      }
+      if (!stopped && ready && activePlaybackNodes.size === 0) {
+        options.onStatusChange(muted ? "muted" : "listening");
+      }
     },
     sendText: (text: string) => {
       const trimmed = text.trim();

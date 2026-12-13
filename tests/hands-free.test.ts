@@ -5,12 +5,10 @@ import {
   WAKE_PHRASES,
   createWakeWordController,
   filterHandsFreeTranscript,
-  filterVoiceCaptureTranscript,
   matchesWakePhrase,
   normalizeTranscript,
 } from "../src/lib/wake-word";
 import { startWavRecording } from "../src/lib/audio-recorder";
-import { transcribeVoiceTurn } from "../src/lib/voice-turn";
 import {
   HandsFreeSnapshot,
   HandsFreeState,
@@ -443,9 +441,6 @@ test("transcript filter: rejects filler/wake-only and accepts real questions", (
   const real2 = filterHandsFreeTranscript("Hey Kural how do I file an FIR");
   assert.equal(real2.accepted, true);
   assert.equal(real2.cleaned, "how do I file an FIR");
-
-  assert.equal(filterVoiceCaptureTranscript("Yes", { followUp: true }).cleaned, "Yes");
-  assert.equal(filterVoiceCaptureTranscript("Hmm", { followUp: true }).accepted, false);
 });
 
 test("voiceUiState: maps every combination of manual and hands-free state", () => {
@@ -766,7 +761,7 @@ test("2) state machine: NotReadableError pauses with busy mic message", async ()
   await machine.turnOff();
 });
 
-test("3) empty recording shows retry, and 2 failures trigger browser voice fallback", async (t) => {
+test("3) empty recording returns to WAITING_FOR_WAKE quietly, and 2 failures trigger browser voice fallback", async () => {
   const instances: MockRec[] = [];
   let lastSnap: HandsFreeSnapshot | null = null;
   let browserFallbackUsed = false;
@@ -801,8 +796,7 @@ test("3) empty recording shows retry, and 2 failures trigger browser voice fallb
   });
 
   machine.turnOn();
-  t.after(() => machine.turnOff());
-  // First wake -> empty recording -> visible retry & WAITING_FOR_WAKE
+  // First wake -> empty recording -> quiet message & WAITING_FOR_WAKE
   instances[0].onresult?.({
     resultIndex: 0,
     results: [{ isFinal: true, 0: { transcript: "hey kyr" } }],
@@ -810,7 +804,10 @@ test("3) empty recording shows retry, and 2 failures trigger browser voice fallb
   await new Promise((r) => setTimeout(r, 100));
   assert.ok(lastSnap);
   assert.equal((lastSnap as HandsFreeSnapshot).state, "WAITING_FOR_WAKE");
-  assert.equal((lastSnap as HandsFreeSnapshot).captureNotice, "retry");
+  assert.equal(
+    (lastSnap as HandsFreeSnapshot).statusMessage,
+    "I did not hear a question. Say 'Hey Kural' and ask again."
+  );
 
   // Second wake -> empty recording -> still returns to WAITING_FOR_WAKE
   instances[1].onresult?.({
@@ -828,64 +825,6 @@ test("3) empty recording shows retry, and 2 failures trigger browser voice fallb
   await new Promise((r) => setTimeout(r, 120));
   assert.equal(browserFallbackUsed, true);
   await machine.turnOff();
-});
-
-test("a server 402 switches to browser capture and an empty result shows retry", async (t) => {
-  const instances: MockRec[] = [];
-  const notices: HandsFreeSnapshot["captureNotice"][] = [];
-  let serverRequests = 0;
-  let browserRequests = 0;
-  let submissions = 0;
-  t.mock.method(globalThis, "fetch", async () => {
-    serverRequests++;
-    return Response.json({ fallback: true, reason: "payment_required" }, { status: 402 });
-  });
-
-  const machine = createHandsFreeMachine({
-    getLanguageCode: () => "en-IN",
-    recognitionFactory: () => makeMockRec(instances),
-    playChime: async () => {},
-    startRecorder: async (options) => ({
-      stop: async () => options.onComplete({
-        wavBlob: new Blob([new Uint8Array(4096)]),
-        speechDetected: true,
-        reason: "manual-stop",
-        audioDurationMs: 2000,
-      }),
-      abort: async () => {},
-    }),
-    sendAudio: async (blob, turn, signal) => {
-      const result = await transcribeVoiceTurn(blob, turn, signal);
-      return { ok: Boolean(result), needsBrowser: !result };
-    },
-    requestBrowserSpeech: async () => {
-      browserRequests++;
-      return "";
-    },
-    sendTextQuestion: async () => {
-      submissions++;
-      return { ok: true };
-    },
-    speakReply: async () => {},
-    onSnapshot: (snapshot) => notices.push(snapshot.captureNotice),
-  });
-  t.after(() => machine.turnOff());
-  machine.turnOn();
-  instances[0].onresult?.({
-    resultIndex: 0,
-    results: [{ isFinal: true, 0: { transcript: "hey kural" } }],
-  });
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(machine.getSnapshot().state, "RECORDING");
-  await machine.handleVisibilityChange(true);
-  await machine.stopRecording();
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.ok(notices.includes("repeat"));
-  assert.equal(machine.getSnapshot().captureNotice, "retry");
-  assert.equal(machine.getSnapshot().state, "WAITING_FOR_WAKE");
-  assert.equal(serverRequests, 1);
-  assert.equal(browserRequests, 1);
-  assert.equal(submissions, 0);
 });
 
 test("4) tab hidden pauses and tab visible resumes automatically when mic permission is granted", async () => {

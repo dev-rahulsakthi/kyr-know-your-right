@@ -3,7 +3,6 @@ import { test, expect } from "@playwright/test";
 test("Hands-free status pill stays visible above input box when scrolled and shows listening on wake", async ({
   page,
 }) => {
-  await page.context().grantPermissions(["microphone"]);
   await page.addInitScript(() => {
     class MockSpeechRecognition {
       continuous = true;
@@ -13,13 +12,11 @@ test("Hands-free status pill stays visible above input box when scrolled and sho
       onresult: ((e: unknown) => void) | null = null;
       onerror: ((e: unknown) => void) | null = null;
       onend: (() => void) | null = null;
-      onaudiostart: (() => void) | null = null;
       start() {
         (window as unknown as { __mockWakeRec?: MockSpeechRecognition }).__mockWakeRec = this;
-        this.onaudiostart?.();
       }
       stop() {}
-      abort() { this.onend?.(); }
+      abort() {}
     }
     (window as unknown as { SpeechRecognition: typeof MockSpeechRecognition }).SpeechRecognition =
       MockSpeechRecognition;
@@ -69,7 +66,7 @@ test("Hands-free status pill stays visible above input box when scrolled and sho
     rec?.onresult?.({
       resultIndex: 0,
       results: [
-        Object.assign([{ transcript: "hey kural" }], {
+        Object.assign([{ transcript: "hey coral" }], {
           isFinal: false,
           length: 1,
         }),
@@ -77,6 +74,5 @@ test("Hands-free status pill stays visible above input box when scrolled and sho
     });
   });
 
-  await expect(pill.getByRole("button", { name: "Send voice" })).toBeVisible();
   await expect(pill).toBeInViewport();
 });
