@@ -516,6 +516,9 @@ export default function FindLawyerPanel({
     return [];
   }, [activeMissingField, cityOptions, formState.stateCode]);
 
+  const recordsTriggerClass =
+    "min-h-[44px] w-full rounded-[10px] border border-[#E7E4DD] bg-[#FAFAF9] px-3 text-[14px] text-[#0F172A] hover:bg-white focus:border-[#1F3A8A] focus:bg-white";
+
   return (
     <div className="space-y-6">
       {/* Card 2: Form card matching CaseStatusPanel CNR card */}
@@ -602,18 +605,19 @@ export default function FindLawyerPanel({
               options={PROBLEM_TYPE_OPTIONS}
               placeholder={LAWYER_UI_COPY.problemPlaceholder}
               onChange={(val) => handleFormFieldChange("problem", val)}
+              triggerClassName={recordsTriggerClass}
             />
           </div>
 
           <div
             ref={stateContainerRef}
-            className={`rounded-[8px] transition-all ${
+            className={`min-w-0 rounded-[10px] transition-all ${
               isHighlighted("stateCode") ? "ring-2 ring-emerald-500 ring-offset-2" : ""
             }`}
           >
             <label
               htmlFor="lawyer-state"
-              className="mb-1.5 block text-[14px] font-semibold text-[#1B1A17]"
+              className="mb-1.5 block text-[14px] font-semibold text-[#0F172A]"
             >
               {LAWYER_UI_COPY.stateLabel}
             </label>
@@ -625,18 +629,19 @@ export default function FindLawyerPanel({
               placeholder={LAWYER_UI_COPY.statePlaceholder}
               searchPlaceholder={LAWYER_UI_COPY.statePlaceholder}
               onChange={(val) => handleFormFieldChange("stateCode", val)}
+              triggerClassName={recordsTriggerClass}
             />
           </div>
 
           <div
             ref={cityContainerRef}
-            className={`rounded-[8px] transition-all ${
+            className={`min-w-0 rounded-[10px] transition-all ${
               isHighlighted("city") ? "ring-2 ring-emerald-500 ring-offset-2" : ""
             }`}
           >
             <label
               htmlFor="lawyer-city"
-              className="mb-1.5 block text-[14px] font-semibold text-[#1B1A17]"
+              className="mb-1.5 block text-[14px] font-semibold text-[#0F172A]"
             >
               {LAWYER_UI_COPY.cityLabel}
             </label>
@@ -650,17 +655,18 @@ export default function FindLawyerPanel({
               placeholder={LAWYER_UI_COPY.cityPlaceholder}
               searchPlaceholder={LAWYER_UI_COPY.cityPlaceholder}
               onChange={(val) => handleFormFieldChange("city", val)}
+              triggerClassName={recordsTriggerClass}
             />
           </div>
 
           <div
-            className={`rounded-[8px] transition-all ${
+            className={`min-w-0 rounded-[10px] transition-all ${
               isHighlighted("courtLevel") ? "ring-2 ring-emerald-500 ring-offset-2" : ""
             }`}
           >
             <label
               htmlFor="lawyer-court"
-              className="mb-1.5 block text-[14px] font-semibold text-[#1B1A17]"
+              className="mb-1.5 block text-[14px] font-semibold text-[#0F172A]"
             >
               {LAWYER_UI_COPY.courtLevelLabel}
             </label>
@@ -670,6 +676,7 @@ export default function FindLawyerPanel({
               value={formState.courtLevel}
               options={COURT_LEVEL_OPTIONS}
               onChange={(val) => handleFormFieldChange("courtLevel", val)}
+              triggerClassName={recordsTriggerClass}
             />
           </div>
 
