@@ -609,54 +609,56 @@ export default function FindLawyerPanel({
             />
           </div>
 
-          <div
-            ref={stateContainerRef}
-            className={`min-w-0 rounded-[10px] transition-all ${
-              isHighlighted("stateCode") ? "ring-2 ring-emerald-500 ring-offset-2" : ""
-            }`}
-          >
-            <label
-              htmlFor="lawyer-state"
-              className="mb-1.5 block text-[14px] font-semibold text-[#0F172A]"
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div
+              ref={stateContainerRef}
+              className={`min-w-0 rounded-[10px] transition-all ${
+                isHighlighted("stateCode") ? "ring-2 ring-emerald-500 ring-offset-2" : ""
+              }`}
             >
-              {LAWYER_UI_COPY.stateLabel}
-            </label>
-            <Combobox
-              id="lawyer-state"
-              ariaLabel={LAWYER_UI_COPY.stateLabel}
-              value={formState.stateCode}
-              options={stateOptions}
-              placeholder={LAWYER_UI_COPY.statePlaceholder}
-              searchPlaceholder={LAWYER_UI_COPY.statePlaceholder}
-              onChange={(val) => handleFormFieldChange("stateCode", val)}
-              triggerClassName={recordsTriggerClass}
-            />
-          </div>
+              <label
+                htmlFor="lawyer-state"
+                className="mb-1.5 block text-[14px] font-semibold text-[#0F172A]"
+              >
+                {LAWYER_UI_COPY.stateLabel}
+              </label>
+              <Combobox
+                id="lawyer-state"
+                ariaLabel={LAWYER_UI_COPY.stateLabel}
+                value={formState.stateCode}
+                options={stateOptions}
+                placeholder={LAWYER_UI_COPY.statePlaceholder}
+                searchPlaceholder={LAWYER_UI_COPY.statePlaceholder}
+                onChange={(val) => handleFormFieldChange("stateCode", val)}
+                triggerClassName={recordsTriggerClass}
+              />
+            </div>
 
-          <div
-            ref={cityContainerRef}
-            className={`min-w-0 rounded-[10px] transition-all ${
-              isHighlighted("city") ? "ring-2 ring-emerald-500 ring-offset-2" : ""
-            }`}
-          >
-            <label
-              htmlFor="lawyer-city"
-              className="mb-1.5 block text-[14px] font-semibold text-[#0F172A]"
+            <div
+              ref={cityContainerRef}
+              className={`min-w-0 rounded-[10px] transition-all ${
+                isHighlighted("city") ? "ring-2 ring-emerald-500 ring-offset-2" : ""
+              }`}
             >
-              {LAWYER_UI_COPY.cityLabel}
-            </label>
-            <Combobox
-              id="lawyer-city"
-              ariaLabel={LAWYER_UI_COPY.cityLabel}
-              value={formState.city}
-              options={cityOptions}
-              disabled={!formState.stateCode}
-              disabledHint={!formState.stateCode ? LAWYER_UI_COPY.cityDisabledHint : undefined}
-              placeholder={LAWYER_UI_COPY.cityPlaceholder}
-              searchPlaceholder={LAWYER_UI_COPY.cityPlaceholder}
-              onChange={(val) => handleFormFieldChange("city", val)}
-              triggerClassName={recordsTriggerClass}
-            />
+              <label
+                htmlFor="lawyer-city"
+                className="mb-1.5 block text-[14px] font-semibold text-[#0F172A]"
+              >
+                {LAWYER_UI_COPY.cityLabel}
+              </label>
+              <Combobox
+                id="lawyer-city"
+                ariaLabel={LAWYER_UI_COPY.cityLabel}
+                value={formState.city}
+                options={cityOptions}
+                disabled={!formState.stateCode}
+                disabledHint={!formState.stateCode ? LAWYER_UI_COPY.cityDisabledHint : undefined}
+                placeholder={LAWYER_UI_COPY.cityPlaceholder}
+                searchPlaceholder={LAWYER_UI_COPY.cityPlaceholder}
+                onChange={(val) => handleFormFieldChange("city", val)}
+                triggerClassName={recordsTriggerClass}
+              />
+            </div>
           </div>
 
           <div
