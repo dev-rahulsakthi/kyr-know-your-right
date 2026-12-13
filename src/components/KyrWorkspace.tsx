@@ -28,6 +28,7 @@ import {
   Menu,
   MessageSquare,
   Mic,
+  MicOff,
   MoreVertical,
   Paperclip,
   Pencil,
@@ -161,6 +162,11 @@ import { usePwaInstall } from "@/components/PwaShell";
 import { useVisualViewport } from "@/lib/use-visual-viewport";
 import RecordsPanel from "@/components/RecordsPanel";
 import SettingsPanel from "@/components/SettingsPanel";
+import {
+  createVertexLiveSession,
+  type VertexLiveSessionHandle,
+  type VertexLiveStatus,
+} from "@/lib/vertex-live-client";
 import { getCatalog, translate } from "@/lib/i18n/index";
 import {
   computeNextChatLanguage,
@@ -445,6 +451,8 @@ export default function KyrWorkspace({
   const latestAssistantRef = useRef<HTMLElement | null>(null);
   const [sessionChats, setSessionChats] = useState<SessionChat[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const activeChatIdRef = useRef<string | null>(null);
+  activeChatIdRef.current = activeChatId;
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastFailedQuestion, setLastFailedQuestion] = useState<string | null>(
     null
@@ -548,7 +556,22 @@ export default function KyrWorkspace({
     ecourtsConfigured: false,
     aiAvailable: false,
     activeLlm: "none",
+    vertexLiveConfigured: false,
+    vertexLiveWsUrl: null,
   });
+  const [healthLoaded, setHealthLoaded] = useState(false);
+  const [vertexLiveActive, setVertexLiveActive] = useState(false);
+  const [vertexLiveStatus, setVertexLiveStatus] =
+    useState<VertexLiveStatus>("closed");
+  const [vertexLiveMuted, setVertexLiveMuted] = useState(false);
+  const [vertexLiveVolume, setVertexLiveVolume] = useState(0);
+  const [vertexLiveUserText, setVertexLiveUserText] = useState("");
+  const [vertexLiveAssistantText, setVertexLiveAssistantText] = useState("");
+  const [vertexLiveFallbackNotice, setVertexLiveFallbackNotice] = useState<
+    string | null
+  >(null);
+  const vertexLiveSessionRef = useRef<VertexLiveSessionHandle | null>(null);
+  const vertexLiveOpeningRef = useRef(false);
 
   const wavRecorderRef = useRef<RecorderHandle | null>(null);
   const browserSpeechRef = useRef<BrowserSpeechHandle | null>(null);
@@ -563,6 +586,11 @@ export default function KyrWorkspace({
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const sttConfigured = health.sttConfigured ?? health.sarvamConfigured;
+  const useVertexHandsFree = Boolean(
+    health.vertexLiveConfigured &&
+      !vertexLiveFallbackNotice &&
+      !forceBrowserVoice
+  );
   const currentTopic =
     TOPICS.find((tItem) => tItem.id === activeTopic) ||
     TOPICS[TOPICS.length - 1];
@@ -658,12 +686,15 @@ export default function KyrWorkspace({
       .then((data: HealthStatus) => setHealth(data))
       .catch(() => {
         // keep safe defaults
+      })
+      .finally(() => {
+        setHealthLoaded(true);
       });
   }, []);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, voiceState]);
+  }, [messages, voiceState, vertexLiveUserText, vertexLiveAssistantText]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -680,6 +711,16 @@ export default function KyrWorkspace({
     setShowDebugOverlay(searchParams.get("debug") === "1");
 
     const picovoiceKey = process.env.NEXT_PUBLIC_PICOVOICE_ACCESS_KEY;
+    if (!picovoiceKey?.trim()) {
+      const tier = selectWakeEngineTier({
+        capabilities: caps,
+        picovoiceKey,
+        hasKeywordFile: false,
+      });
+      setWakeEngineTier(tier);
+      return;
+    }
+
     void checkPorcupineFilesAvailable().then((hasKeywordFile) => {
       const tier = selectWakeEngineTier({
         capabilities: caps,
@@ -1140,11 +1181,16 @@ export default function KyrWorkspace({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.key === "Escape" &&
-        (voiceState === "speaking" || handsFree.snapshot.state === "SPEAKING")
-      ) {
-        handleStopSpeaking();
+      if (e.key === "Escape") {
+        if (vertexLiveActive) {
+          handleCloseVertexLive();
+        }
+        if (
+          voiceState === "speaking" ||
+          handsFree.snapshot.state === "SPEAKING"
+        ) {
+          handleStopSpeaking();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -1152,6 +1198,20 @@ export default function KyrWorkspace({
   });
 
   useEffect(() => {
+    return () => {
+      vertexLiveSessionRef.current?.stop();
+      vertexLiveSessionRef.current = null;
+    };
+  }, []);
+
+  const prevLangRef = useRef(languageCode);
+
+  useEffect(() => {
+    const langChanged = prevLangRef.current !== languageCode;
+    prevLangRef.current = languageCode;
+    if (vertexLiveActive && (activeTab !== "voice" || langChanged)) {
+      handleCloseVertexLive();
+    }
     if (voiceState === "speaking" || handsFree.snapshot.state === "SPEAKING") {
       handleStopSpeaking();
     }
@@ -1169,11 +1229,13 @@ export default function KyrWorkspace({
     setSpeakingMessageId(messageId ?? null);
     setVoiceState("speaking");
     const targetLang = overrideLanguage ?? languageCode;
-    const useSarvam = health.sarvamConfigured && !forceBrowserVoice;
+    const useServerTts =
+      (health.vertexLiveConfigured || health.sarvamConfigured) &&
+      !forceBrowserVoice;
     const result = await speakText(
       text,
       targetLang,
-      useSarvam,
+      useServerTts,
       voiceGenderRef.current,
       speechRateRef.current,
       () => {
@@ -1188,7 +1250,10 @@ export default function KyrWorkspace({
       setBlockedReplyText(text);
     } else if (result.noDeviceVoice) {
       setVoiceFallbackNote(translate(targetLang, "toasts.noDeviceVoice"));
-    } else if (result.usedFallback && health.sarvamConfigured) {
+    } else if (
+      result.usedFallback &&
+      (health.vertexLiveConfigured || health.sarvamConfigured)
+    ) {
       lastSarvamRetryRef.current = { text, lang: targetLang };
       if (result.permanentFallback) {
         setForceBrowserVoice(true);
@@ -1256,6 +1321,9 @@ export default function KyrWorkspace({
     setErrorMsg(null);
     setServiceDownNotice(null);
     setLastFailedQuestion(null);
+    if (vertexLiveActive) {
+      handleCloseVertexLive();
+    }
     stopSpeaking();
 
     const chatId = options?.chatIdOverride || activeChatId || `chat-${Date.now()}`;
@@ -1895,10 +1963,19 @@ export default function KyrWorkspace({
   };
 
   useEffect(() => {
-    if (!settingsLoaded || wakeEngineTier === null || startupCheckedRef.current) {
+    if (
+      !settingsLoaded ||
+      !healthLoaded ||
+      wakeEngineTier === null ||
+      startupCheckedRef.current
+    ) {
       return;
     }
     startupCheckedRef.current = true;
+
+    if (health.vertexLiveConfigured) {
+      return;
+    }
 
     const runStartup = async () => {
       let micPermission: "granted" | "denied" | "prompt" | "unknown" =
@@ -1943,10 +2020,10 @@ export default function KyrWorkspace({
 
     void runStartup();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settingsLoaded, wakeEngineTier, isSecureContextOk]);
+  }, [settingsLoaded, healthLoaded, wakeEngineTier, isSecureContextOk]);
 
   useEffect(() => {
-    if (!awaitingFirstGesture) return;
+    if (!awaitingFirstGesture || health.vertexLiveConfigured) return;
 
     const onFirstGesture = () => {
       unlockAudioPlayback();
@@ -2020,7 +2097,30 @@ export default function KyrWorkspace({
       setErrorMsg("Microphone needs a secure connection (HTTPS)");
       return;
     }
+    if (useVertexHandsFree) {
+      if (handsFree.snapshot.enabled) {
+        void handsFree.turnOff();
+      }
+      if (vertexLiveActive) {
+        handleCloseVertexLive();
+      } else {
+        if (activeTab !== "voice") {
+          setActiveTab("voice");
+        }
+        void handleOpenVertexLive();
+      }
+      return;
+    }
     if (handsFree.snapshot.enabled) {
+      if (vertexLiveActive) {
+        if (vertexLiveSessionRef.current) {
+          vertexLiveSessionRef.current.stop();
+          vertexLiveSessionRef.current = null;
+        }
+        vertexLiveOpeningRef.current = false;
+        manualModeActiveRef.current = false;
+        resetVertexLiveUi();
+      }
       void handsFree.turnOff();
       return;
     }
@@ -2126,12 +2226,226 @@ export default function KyrWorkspace({
     cleanup();
   };
 
+  const resetVertexLiveUi = () => {
+    setVertexLiveActive(false);
+    setVertexLiveStatus("closed");
+    setVertexLiveMuted(false);
+    setVertexLiveVolume(0);
+    setVertexLiveUserText("");
+    setVertexLiveAssistantText("");
+  };
+
+  const handleCloseVertexLive = () => {
+    vertexLiveOpeningRef.current = false;
+    if (vertexLiveSessionRef.current) {
+      const s = vertexLiveSessionRef.current;
+      vertexLiveSessionRef.current = null;
+      s.stop();
+    }
+    resetVertexLiveUi();
+    if (manualModeActiveRef.current) {
+      manualModeActiveRef.current = false;
+      handsFree.resumeAfterManualMic();
+    }
+  };
+
+  const handleToggleVertexLiveMute = () => {
+    const nextMuted = !vertexLiveMuted;
+    setVertexLiveMuted(nextMuted);
+    vertexLiveSessionRef.current?.setMuted(nextMuted);
+  };
+
+  const handleVertexLiveTurnComplete = ({
+    userText,
+    assistantText,
+  }: {
+    userText: string;
+    assistantText: string;
+  }) => {
+    const cleanUser = userText.trim();
+    const cleanAssistant = assistantText.trim();
+    setVertexLiveUserText("");
+    setVertexLiveAssistantText("");
+    if (!cleanUser && !cleanAssistant) return;
+
+    const chatId = activeChatIdRef.current || `chat-${Date.now()}`;
+    if (!activeChatIdRef.current) {
+      activeChatIdRef.current = chatId;
+      setActiveChatId(chatId);
+    }
+
+    const now = Date.now();
+    setMessages((prev) => {
+      const next = [...prev];
+      const last = next[next.length - 1];
+      if (cleanUser) {
+        if (last && last.role === "user" && last.kind !== "case-card") {
+          const mergedText = `${last.text.trim()} ${cleanUser}`.trim();
+          next[next.length - 1] = {
+            ...last,
+            text: mergedText,
+            emergency: Boolean(last.emergency || hasEmergencySignal(mergedText)),
+          };
+        } else {
+          next.push({
+            id: `${now}-u`,
+            role: "user",
+            text: cleanUser,
+            emergency: hasEmergencySignal(cleanUser),
+            timestamp: now,
+          });
+        }
+      }
+      if (cleanAssistant) {
+        next.push({
+          id: `${now + 1}-a`,
+          role: "assistant",
+          text: cleanAssistant,
+          provider: "gemini",
+          emergency: hasEmergencySignal(`${cleanUser} ${cleanAssistant}`),
+          replyLanguage: languageCode,
+          timestamp: now + 1,
+        });
+      }
+      syncSessionChat(
+        chatId,
+        activeTopic,
+        next,
+        loadedCase,
+        hiddenCaseContext
+      );
+      return next;
+    });
+  };
+
+  const vertexLiveTurnCompleteRef = useRef(handleVertexLiveTurnComplete);
+  vertexLiveTurnCompleteRef.current = handleVertexLiveTurnComplete;
+
+  const handleVertexLiveFallback = () => {
+    vertexLiveOpeningRef.current = false;
+    if (vertexLiveSessionRef.current) {
+      const s = vertexLiveSessionRef.current;
+      vertexLiveSessionRef.current = null;
+      s.stop();
+    }
+    resetVertexLiveUi();
+    setVertexLiveFallbackNotice(t("liveVoice.fallbackNotice"));
+    if (manualModeActiveRef.current) {
+      manualModeActiveRef.current = false;
+      handsFree.resumeAfterManualMic();
+    }
+  };
+
+  const handleOpenVertexLive = async () => {
+    if (vertexLiveOpeningRef.current || vertexLiveSessionRef.current) {
+      return;
+    }
+    vertexLiveOpeningRef.current = true;
+    unlockAudioPlayback();
+    setErrorMsg(null);
+    setVertexLiveFallbackNotice(null);
+
+    if (!isSecureContextOk) {
+      vertexLiveOpeningRef.current = false;
+      setErrorMsg("Microphone needs a secure connection (HTTPS)");
+      return;
+    }
+
+    if (handsFree.snapshot.enabled) {
+      manualModeActiveRef.current = true;
+      await handsFree.cancelActiveTurnToWaiting();
+      await handsFree.pauseForManualMic();
+    }
+
+    if (voiceState === "speaking" || handsFree.snapshot.state === "SPEAKING") {
+      handleStopSpeaking();
+    } else {
+      stopSpeaking();
+    }
+
+    setVertexLiveActive(true);
+    setVertexLiveStatus("connecting");
+    setVertexLiveMuted(false);
+    setVertexLiveVolume(0);
+    setVertexLiveUserText("");
+    setVertexLiveAssistantText("");
+
+    const recentHistory = messages
+      .filter((m) => m.kind !== "case-card" && m.text.trim().length > 0)
+      .slice(-8)
+      .map((m) => ({ role: m.role, text: m.text }));
+
+    const handle = createVertexLiveSession({
+      languageCode,
+      voiceGender: settings.voiceGender,
+      topic: activeTopic,
+      history: recentHistory,
+      deviceId: selectedMicId,
+      wsUrl: health.vertexLiveWsUrl,
+      onStatusChange: (nextStatus) => {
+        setVertexLiveStatus(nextStatus);
+        if (nextStatus === "closed") {
+          vertexLiveOpeningRef.current = false;
+          vertexLiveSessionRef.current = null;
+          resetVertexLiveUi();
+          if (manualModeActiveRef.current) {
+            manualModeActiveRef.current = false;
+            handsFree.resumeAfterManualMic();
+          }
+        }
+      },
+      onVolume: (rms) => {
+        setVertexLiveVolume(Math.min(1, rms * 6));
+      },
+      onTranscriptUpdate: ({ userText, assistantText }) => {
+        setVertexLiveUserText(userText);
+        setVertexLiveAssistantText(assistantText);
+      },
+      onTurnComplete: ({ userText, assistantText }) => {
+        vertexLiveTurnCompleteRef.current({ userText, assistantText });
+      },
+      onFallback: () => {
+        handleVertexLiveFallback();
+      },
+      onError: () => {
+        setErrorMsg(t("liveVoice.micError"));
+      },
+    });
+
+    vertexLiveSessionRef.current = handle;
+    vertexLiveOpeningRef.current = false;
+  };
+
+  useEffect(() => {
+    if (
+      handsFree.snapshot.state === "WAKE_HEARD" &&
+      health.vertexLiveConfigured &&
+      activeTab === "voice" &&
+      !vertexLiveActive &&
+      !vertexLiveFallbackNotice
+    ) {
+      void handleOpenVertexLive();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    handsFree.snapshot.state,
+    health.vertexLiveConfigured,
+    activeTab,
+    vertexLiveActive,
+    vertexLiveFallbackNotice,
+  ]);
+
   const handleMicToggle = async () => {
     unlockAudioPlayback();
     setErrorMsg(null);
 
     if (!isSecureContextOk) {
       setErrorMsg("Microphone needs a secure connection (HTTPS)");
+      return;
+    }
+
+    if (vertexLiveActive) {
+      handleCloseVertexLive();
       return;
     }
 
@@ -2171,6 +2485,16 @@ export default function KyrWorkspace({
     }
 
     if (voiceState === "thinking") return;
+
+    if (
+      activeTab === "voice" &&
+      health.vertexLiveConfigured &&
+      !vertexLiveFallbackNotice &&
+      !forceBrowserVoice
+    ) {
+      await handleOpenVertexLive();
+      return;
+    }
 
     if (handsFree.snapshot.enabled) {
       manualModeActiveRef.current = true;
@@ -2294,7 +2618,28 @@ export default function KyrWorkspace({
   };
 
   const prefersReducedMotion = useReducedMotion();
-  const voiceUiState = deriveVoiceUiState(voiceState, handsFree.snapshot.state);
+  const effectiveHandsFreeOn = useVertexHandsFree
+    ? vertexLiveActive
+    : handsFree.snapshot.enabled;
+  const baseVoiceUiState = deriveVoiceUiState(
+    voiceState,
+    handsFree.snapshot.state
+  );
+  const voiceUiState = vertexLiveActive
+    ? vertexLiveStatus === "speaking"
+      ? "speaking"
+      : vertexLiveStatus === "connecting"
+      ? "thinking"
+      : "listening"
+    : baseVoiceUiState;
+  const vertexLiveStatusLabel =
+    vertexLiveStatus === "connecting"
+      ? t("liveVoice.connecting")
+      : vertexLiveStatus === "speaking"
+      ? t("liveVoice.speaking")
+      : vertexLiveStatus === "muted" || vertexLiveMuted
+      ? t("liveVoice.muted")
+      : t("liveVoice.listening");
   const isHandsFreeRecording =
     handsFree.snapshot.state === "RECORDING" ||
     handsFree.snapshot.state === "FOLLOW_UP";
@@ -2303,6 +2648,9 @@ export default function KyrWorkspace({
     : secondsElapsed;
 
   const voiceStatusLabel = () => {
+    if (vertexLiveActive) {
+      return vertexLiveStatusLabel;
+    }
     switch (voiceUiState) {
       case "listening":
         return (sttConfigured && !forceBrowserVoice) ||
@@ -2325,12 +2673,11 @@ export default function KyrWorkspace({
       voiceUiState === "listening" || voiceUiState === "speaking";
     const useLiveVol =
       voiceUiState === "listening" &&
-      isHandsFreeRecording &&
+      (isHandsFreeRecording || (vertexLiveActive && !vertexLiveMuted)) &&
       !prefersReducedMotion;
-    const liveGain = Math.min(
-      1,
-      0.28 + handsFree.snapshot.debug.volumeLevel * 12
-    );
+    const liveGain = vertexLiveActive
+      ? Math.min(1, 0.25 + vertexLiveVolume * 1.1)
+      : Math.min(1, 0.28 + handsFree.snapshot.debug.volumeLevel * 12);
 
     return (
       <div className="hidden items-center gap-1 min-[360px]:flex sm:gap-1.5" aria-hidden="true">
@@ -3046,8 +3393,10 @@ export default function KyrWorkspace({
 
     return (
       <div className="sticky bottom-0 z-10 bg-[#FAFAF9]/95 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-xs">
-      {(handsFree.snapshot.enabled ||
-        Boolean(handsFree.snapshot.statusMessage)) && (
+      {!vertexLiveActive &&
+        !useVertexHandsFree &&
+        (handsFree.snapshot.enabled ||
+          Boolean(handsFree.snapshot.statusMessage)) && (
         <div
           data-testid="hands-free-status-pill"
           aria-live="polite"
@@ -3171,6 +3520,24 @@ export default function KyrWorkspace({
           {speechStoppedAnnouncement}
         </span>
 
+        {vertexLiveFallbackNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-2 flex items-center justify-between gap-2 rounded-2xl bg-[#FFFBEB] px-3.5 py-2 text-[13px] font-medium text-[#92400E] ring-1 ring-amber-900/15"
+          >
+            <span>{vertexLiveFallbackNotice}</span>
+            <button
+              type="button"
+              onClick={() => setVertexLiveFallbackNotice(null)}
+              aria-label={t("dropdown.close")}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#92400E] hover:bg-amber-900/10"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         {serviceDownNotice && (
           <div
             role="status"
@@ -3195,7 +3562,7 @@ export default function KyrWorkspace({
           </div>
         )}
 
-        {voiceState === "listening" && (
+        {(voiceState === "listening" || vertexLiveActive) && (
           <div
             aria-live="polite"
             className="sticky bottom-0 z-20 mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[#E8EDF9] px-3.5 py-2 text-[14px] font-semibold text-[#1F3A8A]"
@@ -3222,7 +3589,30 @@ export default function KyrWorkspace({
               <span>{voiceStatusLabel()}</span>
             </div>
 
-            {voiceUiState === "listening" &&
+            {vertexLiveActive ? (
+              <button
+                type="button"
+                onClick={handleToggleVertexLiveMute}
+                aria-label={
+                  vertexLiveMuted
+                    ? t("liveVoice.unmute")
+                    : t("liveVoice.mute")
+                }
+                title={
+                  vertexLiveMuted
+                    ? t("liveVoice.unmute")
+                    : t("liveVoice.mute")
+                }
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#1F3A8A] ring-1 ring-[#1F3A8A]/20 hover:bg-slate-50"
+              >
+                {vertexLiveMuted ? (
+                  <MicOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Mic className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            ) : (
+              voiceUiState === "listening" &&
               (() => {
                 const cd = getCountdownState(
                   activeSecondsElapsed,
@@ -3246,7 +3636,8 @@ export default function KyrWorkspace({
                     </div>
                   </div>
                 );
-              })()}
+              })()
+            )}
           </div>
         )}
 
@@ -3336,9 +3727,11 @@ export default function KyrWorkspace({
                   whileTap={{ scale: 0.95 }}
                   type="button"
                   onClick={() => void handleMicToggle()}
-                  disabled={voiceUiState === "thinking"}
+                  disabled={voiceUiState === "thinking" && !vertexLiveActive}
                   aria-label={
-                    voiceUiState === "listening"
+                    vertexLiveActive
+                      ? t("liveVoice.endSession")
+                      : voiceUiState === "listening"
                       ? t("chat.listeningStatus")
                       : voiceUiState === "speaking"
                       ? t("chat.stopSpeaking")
@@ -3605,20 +3998,21 @@ export default function KyrWorkspace({
                         </span>
                       </button>
                     )}
-                  {wakeEngineTier !== null && wakeEngineTier !== "none" && (
+                  {(useVertexHandsFree ||
+                    (wakeEngineTier !== null && wakeEngineTier !== "none")) && (
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={handsFree.snapshot.enabled}
+                      aria-checked={effectiveHandsFreeOn}
                       onClick={handleHandsFreeToggle}
                       title={ui.handsFreeTooltip}
                       className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] ${
-                        handsFree.snapshot.enabled
+                        effectiveHandsFreeOn
                           ? "bg-[#E8EDF9] text-[#1F3A8A] ring-1 ring-[#1F3A8A]/25"
                           : "bg-white text-[#475569] ring-1 ring-slate-900/10 hover:bg-[#F3F1EB] hover:text-[#0F172A]"
                       }`}
                     >
-                      {handsFree.snapshot.enabled && (
+                      {effectiveHandsFreeOn && (
                         <span
                           className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#B42318]"
                           aria-hidden="true"
@@ -3626,14 +4020,14 @@ export default function KyrWorkspace({
                       )}
                       <Mic className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                       <span className="whitespace-nowrap">
-                        {handsFree.snapshot.enabled
+                        {effectiveHandsFreeOn
                           ? t("chat.handsFreeOn")
                           : t("chat.handsFreeOff")}
                       </span>
                     </button>
                   )}
 
-                  {wakeEngineTier === "none" && (
+                  {!useVertexHandsFree && wakeEngineTier === "none" && (
                     <span className="hidden text-[12px] text-[#475569] md:inline">
                       {t("chat.handsFreeUnavailableBar")}
                     </span>
@@ -3899,9 +4293,11 @@ export default function KyrWorkspace({
                               whileTap={{ scale: 0.96 }}
                               type="button"
                               onClick={() => void handleMicToggle()}
-                              disabled={voiceUiState === "thinking"}
+                              disabled={voiceUiState === "thinking" && !vertexLiveActive}
                               aria-label={
-                                voiceUiState === "listening"
+                                vertexLiveActive
+                                  ? t("liveVoice.endSession")
+                                  : voiceUiState === "listening"
                                   ? "Listening, tap to stop"
                                   : voiceUiState === "speaking"
                                   ? "Stop speaking"
@@ -3951,38 +4347,92 @@ export default function KyrWorkspace({
                         </div>
 
                         {/* Status Pill */}
-                        <div
-                          aria-live="polite"
-                          lang={languageCode}
-                          className={`kyr-landscape-compact-gap mt-6 inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] ${
-                            isIndic ? "tracking-normal" : ""
-                          }`}
-                        >
-                          <span
-                            className={`h-2 w-2 rounded-full ${
-                              voiceUiState === "listening"
-                                ? "animate-pulse bg-[#B42318]"
-                                : voiceUiState === "thinking"
-                                ? "animate-pulse bg-[#1F3A8A]"
-                                : voiceUiState === "speaking"
-                                ? "animate-pulse bg-[#1F3A8A]"
-                                : handsFree.snapshot.enabled &&
-                                  handsFree.snapshot.state ===
-                                    "WAITING_FOR_WAKE" &&
-                                  Boolean(handsFree.snapshot.debug.wakeReady)
-                                ? "animate-pulse bg-[#16A34A]"
-                                : "bg-[#2563EB]"
+                        <div className="kyr-landscape-compact-gap mt-6 flex max-w-full flex-wrap items-center justify-center gap-2">
+                          <div
+                            aria-live="polite"
+                            lang={languageCode}
+                            className={`inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-[#0F172A] shadow-2xs ring-1 ring-slate-900/[0.06] ${
+                              isIndic ? "tracking-normal" : ""
                             }`}
-                          />
-                          {renderHandsFreeStatusContent(ui.tapToSpeak)}
-                          <span aria-live="polite" className="sr-only">
-                            {voiceUiState === "listening"
-                              ? t("chat.micStateListening")
-                              : t("chat.micStateStopped")}
-                          </span>
+                          >
+                            <span
+                              className={`h-2 w-2 rounded-full ${
+                                vertexLiveActive && vertexLiveMuted
+                                  ? "bg-slate-400"
+                                  : voiceUiState === "listening"
+                                  ? "animate-pulse bg-[#B42318]"
+                                  : voiceUiState === "thinking"
+                                  ? "animate-pulse bg-[#1F3A8A]"
+                                  : voiceUiState === "speaking"
+                                  ? "animate-pulse bg-[#1F3A8A]"
+                                  : handsFree.snapshot.enabled &&
+                                    handsFree.snapshot.state ===
+                                      "WAITING_FOR_WAKE" &&
+                                    Boolean(handsFree.snapshot.debug.wakeReady)
+                                  ? "animate-pulse bg-[#16A34A]"
+                                  : "bg-[#2563EB]"
+                              }`}
+                            />
+                            {vertexLiveActive ? (
+                              <span>{vertexLiveStatusLabel}</span>
+                            ) : (
+                              renderHandsFreeStatusContent(ui.tapToSpeak)
+                            )}
+                            <span aria-live="polite" className="sr-only">
+                              {voiceUiState === "listening"
+                                ? t("chat.micStateListening")
+                                : t("chat.micStateStopped")}
+                            </span>
+                          </div>
+
+                          {vertexLiveActive && (
+                            <button
+                              type="button"
+                              onClick={handleToggleVertexLiveMute}
+                              aria-label={
+                                vertexLiveMuted
+                                  ? t("liveVoice.unmute")
+                                  : t("liveVoice.mute")
+                              }
+                              title={
+                                vertexLiveMuted
+                                  ? t("liveVoice.unmute")
+                                  : t("liveVoice.mute")
+                              }
+                              className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#1F3A8A] shadow-2xs ring-1 ring-slate-900/10 hover:bg-[#E8EDF9]"
+                            >
+                              {vertexLiveMuted ? (
+                                <MicOff className="h-4 w-4" aria-hidden="true" />
+                              ) : (
+                                <Mic className="h-4 w-4" aria-hidden="true" />
+                              )}
+                            </button>
+                          )}
                         </div>
 
-                        {wakeEngineTier === "none" && (
+                        {vertexLiveActive &&
+                          (vertexLiveUserText || vertexLiveAssistantText) && (
+                            <div className="mt-4 w-full max-w-md space-y-2 rounded-2xl bg-white/95 p-3.5 text-left text-[14px] shadow-xs ring-1 ring-slate-900/[0.06]">
+                              {vertexLiveUserText && (
+                                <p className="text-[#0F172A]">
+                                  <span className="mr-1.5 font-semibold text-[#1F3A8A]">
+                                    {t("liveVoice.youSaid")}:
+                                  </span>
+                                  {vertexLiveUserText}
+                                </p>
+                              )}
+                              {vertexLiveAssistantText && (
+                                <p className="text-[#0F172A]">
+                                  <span className="mr-1.5 font-semibold text-[#15803D]">
+                                    {t("liveVoice.assistantSaid")}:
+                                  </span>
+                                  {vertexLiveAssistantText}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                        {!useVertexHandsFree && wakeEngineTier === "none" && (
                           <p className="mt-2 text-center text-[12px] text-[#475569] md:hidden">
                             {t("chat.handsFreeUnavailableBar")}
                           </p>
@@ -5203,6 +5653,37 @@ export default function KyrWorkspace({
                             </div>
                           )}
 
+                          {vertexLiveActive &&
+                            (vertexLiveUserText || vertexLiveAssistantText) && (
+                              <div className="space-y-4">
+                                {vertexLiveUserText && (
+                                  <div className="flex w-full justify-end">
+                                    <div className="ml-auto flex max-w-[85%] flex-col items-end gap-1 md:max-w-[70%]">
+                                      <div
+                                        lang={languageCode}
+                                        className={`kyr-break-anywhere flex w-full items-start gap-2 rounded-2xl bg-[#E8EDF9] px-4 py-3 text-[16px] text-[#0F172A] shadow-2xs ${
+                                          isIndic ? "indic-reading" : ""
+                                        }`}
+                                      >
+                                        <span
+                                          aria-hidden="true"
+                                          className="mt-2 h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#1F3A8A]"
+                                        />
+                                        <span>{vertexLiveUserText}</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+                                {vertexLiveAssistantText && (
+                                  <div className="flex w-full justify-start">
+                                    <div className="max-w-[90%] rounded-2xl rounded-bl-xs bg-white px-4 py-3 text-[15px] text-[#0F172A] shadow-xs ring-1 ring-slate-900/[0.06] sm:max-w-[82%]">
+                                      {vertexLiveAssistantText}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
                           <div ref={chatEndRef} />
                         </section>
                       </div>
@@ -5496,7 +5977,8 @@ export default function KyrWorkspace({
                     ui={ui}
                     settings={settings}
                     wakeEngineTier={wakeEngineTier}
-                    handsFreeActive={handsFree.snapshot.enabled}
+                    vertexLiveConfigured={useVertexHandsFree}
+                    handsFreeActive={effectiveHandsFreeOn}
                     onToggleSpokenReplies={() =>
                       updateSettings({ voiceReplies: !settings.voiceReplies })
                     }
@@ -5508,11 +5990,13 @@ export default function KyrWorkspace({
                     }
                     onPlaySample={async () => {
                       unlockAudioPlayback();
-                      const useSarvam =
-                        health.sarvamConfigured && !forceBrowserVoice;
+                      const useServerTts =
+                        (health.vertexLiveConfigured ||
+                          health.sarvamConfigured) &&
+                        !forceBrowserVoice;
                       return await playSampleVoice(
                         languageCode,
-                        useSarvam,
+                        useServerTts,
                         settings.voiceGender,
                         settings.speechRate
                       );
@@ -5698,7 +6182,8 @@ export default function KyrWorkspace({
               className="kyr-safe-bottom max-h-[85dvh] w-full max-w-sm space-y-2 overflow-y-auto rounded-2xl bg-white p-4 shadow-xl ring-1 ring-slate-900/10"
               onClick={(e) => e.stopPropagation()}
             >
-              {wakeEngineTier !== null && wakeEngineTier !== "none" && (
+              {(useVertexHandsFree ||
+                (wakeEngineTier !== null && wakeEngineTier !== "none")) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -5709,7 +6194,7 @@ export default function KyrWorkspace({
                 >
                   <span>{t("chat.handsFreeShort")}</span>
                   <span className="font-semibold text-[#1F3A8A]">
-                    {handsFree.snapshot.enabled ? "On" : "Off"}
+                    {effectiveHandsFreeOn ? "On" : "Off"}
                   </span>
                 </button>
               )}

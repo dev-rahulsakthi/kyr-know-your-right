@@ -88,9 +88,9 @@ test("hands-free machine cancelSpeakingToWaiting returns to WAITING_FOR_WAKE wit
   void resolveSpeak;
 });
 
-test("Escape, new question, new chat, typing, and voice replies off stop speaking in page.tsx", () => {
+test("Escape, new question, new chat, typing, and voice replies off stop speaking in KyrWorkspace.tsx", () => {
   const pageSrc = fs.readFileSync(
-    path.join(process.cwd(), "src/app/page.tsx"),
+    path.join(process.cwd(), "src/components/KyrWorkspace.tsx"),
     "utf8"
   );
   assert.match(pageSrc, /e\.key === "Escape"/);
@@ -227,9 +227,9 @@ test("startBrowserSpeechRecognition enforces single active instance", () => {
   }
 });
 
-test("cyber handled branch in page.tsx guards TTS with !options?.fromHandsFree", () => {
+test("cyber handled branch in KyrWorkspace.tsx guards TTS with !options?.fromHandsFree", () => {
   const pageSrc = fs.readFileSync(
-    path.join(process.cwd(), "src/app/page.tsx"),
+    path.join(process.cwd(), "src/components/KyrWorkspace.tsx"),
     "utf8"
   );
   assert.match(pageSrc, /if \(!options\?\.fromHandsFree && settings\.voiceReplies && speakLine\.trim\(\)\)/);

@@ -27,6 +27,7 @@ interface SettingsPanelProps {
   ui: UiStrings;
   settings: KyrSettings;
   wakeEngineTier: WakeEngineTier | null;
+  vertexLiveConfigured?: boolean;
   handsFreeActive: boolean;
   onToggleSpokenReplies: () => void;
   onChangeVoiceGender: (gender: VoiceGender) => void;
@@ -49,6 +50,7 @@ export default function SettingsPanel({
   ui,
   settings,
   wakeEngineTier,
+  vertexLiveConfigured = false,
   handsFreeActive,
   onToggleSpokenReplies,
   onChangeVoiceGender,
@@ -75,7 +77,7 @@ export default function SettingsPanel({
     typeof window !== "undefined" && window.location.search.includes("debug=1");
   const systemDefaultCand = scoredCandidates.find((c) => c.isSystemDefault);
 
-  const handsFreeUnsupported = wakeEngineTier === "none";
+  const handsFreeUnsupported = !vertexLiveConfigured && wakeEngineTier === "none";
   const selectedCand = selectedMicId
     ? scoredCandidates.find((c) => c.deviceId === selectedMicId)
     : scoredCandidates.find((c) => c.isSystemDefault) ?? scoredCandidates[0];
@@ -310,7 +312,7 @@ export default function SettingsPanel({
           <div className="flex items-start justify-between gap-4 py-4 first:pt-2 last:pb-2">
             <div className="min-w-0">
               <h3 className="text-[16px] font-semibold text-[#0F172A]">
-                {ui.listenForWake}
+                {vertexLiveConfigured ? t("liveVoice.title") : ui.listenForWake}
               </h3>
               {handsFreeUnsupported ? (
                 <p className="mt-0.5 text-[14px] font-medium text-[#92400E]">
@@ -318,21 +320,23 @@ export default function SettingsPanel({
                 </p>
               ) : (
                 <p className="mt-0.5 text-[14px] leading-relaxed text-[#475569]">
-                  {ui.handsFreeExplain}
+                  {vertexLiveConfigured ? t("liveVoice.subtitle") : ui.handsFreeExplain}
                 </p>
               )}
               <p className="mt-1 text-[13px] font-medium text-[#475569]">
                 {t("settings.handsFreeEngineLabel")}:{" "}
-                {t(
-                  getWakeEngineLabelKey(
-                    (wakeEngineTier === "porcupine-worker" ||
-                    wakeEngineTier === "porcupine-main"
-                      ? "picovoice"
-                      : wakeEngineTier === "speech-recognition"
-                      ? "browser"
-                      : "unavailable") as WakeEngineStatus
-                  )
-                )}
+                {vertexLiveConfigured
+                  ? t("liveVoice.buttonLabel")
+                  : t(
+                      getWakeEngineLabelKey(
+                        (wakeEngineTier === "porcupine-worker" ||
+                        wakeEngineTier === "porcupine-main"
+                          ? "picovoice"
+                          : wakeEngineTier === "speech-recognition"
+                          ? "browser"
+                          : "unavailable") as WakeEngineStatus
+                      )
+                    )}
               </p>
             </div>
 
@@ -341,7 +345,11 @@ export default function SettingsPanel({
                 type="button"
                 role="switch"
                 aria-checked={!handsFreeUnsupported && handsFreeActive}
-                aria-label={t("settings.listenForWake")}
+                aria-label={
+                  vertexLiveConfigured
+                    ? t("liveVoice.title")
+                    : t("settings.listenForWake")
+                }
                 disabled={handsFreeUnsupported}
                 onClick={onToggleHandsFree}
                 className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F3A8A] disabled:cursor-not-allowed disabled:opacity-50"

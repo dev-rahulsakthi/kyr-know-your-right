@@ -866,5 +866,24 @@ export const taCatalog: TranslationCatalog = {
     resultsCount: "{count} முடிவுகள்",
     close: "மூடு",
   },
+  liveVoice: {
+    buttonLabel: "நேரடி குரல்",
+    title: "நேரடி குரல் உரையாடல்",
+    subtitle: "Gemini உதவியுடன் நேரடி இருவழி குரல் உரையாடல்",
+    connecting: "இணைகிறது...",
+    listening: "கேட்கிறது...",
+    speaking: "பேசுகிறது...",
+    muted: "ஒலிவாங்கி நிறுத்தப்பட்டுள்ளது",
+    mute: "ஒலி நிறுத்து",
+    unmute: "ஒலி இயக்கு",
+    endSession: "அமர்வை முடி",
+    youSaid: "நீங்கள்",
+    assistantSaid: "KYR",
+    fallbackNotice:
+      "நேரடி குரல் தற்போது கிடைக்கவில்லை. சாதாரண குரல் முறைக்கு மாற்றப்பட்டது.",
+    micError: "ஒலிவாங்கியை அணுக முடியவில்லை. அனுமதிகளைச் சரிபார்க்கவும்.",
+    disclaimer:
+      "பொது சட்ட தகவல் மட்டுமே — சட்ட ஆலோசனை அல்ல. இலவச சட்ட உதவிக்கு NALSA 15100 அழைக்கவும்.",
+  },
   cyber: cyberTa,
 };

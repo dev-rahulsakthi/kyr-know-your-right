@@ -594,5 +594,22 @@ export interface TranslationCatalog {
     resultsCount: string;
     close: string;
   };
+  liveVoice: {
+    buttonLabel: string;
+    title: string;
+    subtitle: string;
+    connecting: string;
+    listening: string;
+    speaking: string;
+    muted: string;
+    mute: string;
+    unmute: string;
+    endSession: string;
+    youSaid: string;
+    assistantSaid: string;
+    fallbackNotice: string;
+    micError: string;
+    disclaimer: string;
+  };
   cyber: CyberCatalog;
 }

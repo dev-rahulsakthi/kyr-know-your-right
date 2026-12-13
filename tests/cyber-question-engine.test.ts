@@ -119,6 +119,28 @@ test("isRecentLossText detects recent-loss phrasing", () => {
   assert.equal(isRecentLossText("It happened last month"), false);
 });
 
+test("demo OTP question: 'tricked me into sharing an OTP' is not asked again", () => {
+  const otp =
+    "Someone tricked me into sharing an OTP and stole ₹25,000 from my UPI account 20 minutes ago. What should I do?";
+  const res = extractFieldsFromText(otp, "en-IN", new Date("2026-12-13T10:00:00Z"));
+  assert.equal(res.category, "otp_sim_swap");
+  assert.equal(res.answers.callerAction?.value, "Shared OTP");
+  assert.equal(getNextQuestion(res.category, res.answers)?.field, "fromBankOrApp");
+  assert.deepEqual(getProgressCounts(res.category, res.answers), { answered: 3, total: 5 });
+
+  const bankCall = extractFieldsFromText(
+    "Yesterday someone called from fake SBI KYC and I shared the OTP, lost Rs 25,000",
+    "en-IN",
+    new Date("2026-12-13T10:00:00Z")
+  );
+  assert.equal(bankCall.category, "fake_bank_call");
+  assert.equal(bankCall.answers.callerAction?.value, "Share OTP");
+
+  // No action mentioned: still asked.
+  const none = extractFieldsFromText("I lost Rs 2000 to OTP fraud today", "en-IN");
+  assert.equal(none.answers.callerAction, undefined);
+});
+
 test("demo questions: OTP theft opens the fraud flow; salary and defective-phone questions stay in chat", () => {
   const otp =
     "Someone tricked me into sharing an OTP and stole ₹25,000 from my UPI account 20 minutes ago. What should I do?";

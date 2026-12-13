@@ -6,6 +6,7 @@
 
 # next.js
 /.next/
+/.next-dev/
 /out/
 
 # production
@@ -28,6 +29,7 @@ test-results/
 # typescript test build
 .test-dist/
 tests/accuracy/results/
+tests/eval/last-run.json
 src/**/*.js
 
 # env files (never commit .env)

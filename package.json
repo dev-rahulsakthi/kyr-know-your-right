@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:live": "node server/vertex-live-proxy.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
@@ -12,7 +13,7 @@
     "secrets:check": "node scripts/check-secrets.mjs",
     "preflight": "node scripts/preflight.mjs",
     "accuracy": "node scripts/run-accuracy.mjs",
-    "test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/records.test.js .test-dist/tests/hands-free.test.js .test-dist/tests/i18n.test.js .test-dist/tests/hardening.test.js .test-dist/tests/small-improvements.test.js .test-dist/tests/voice-language.test.js .test-dist/tests/stop-speaking.test.js .test-dist/tests/wake-reliability.test.js .test-dist/tests/reliability.test.js .test-dist/tests/knowledge.test.js .test-dist/tests/accuracy.test.js .test-dist/tests/voice-quality.test.js .test-dist/tests/pwa.test.js .test-dist/tests/counters.test.js .test-dist/tests/search-match.test.js .test-dist/tests/fallback.test.js .test-dist/tests/voice-guided.test.js .test-dist/tests/cyber-extract.test.js .test-dist/tests/spoken-numbers.test.js .test-dist/tests/cyber-builders.test.js .test-dist/tests/cyber-flow.test.js .test-dist/tests/cyber-question-engine.test.js .test-dist/tests/sarvam-tts.test.js .test-dist/tests/topic-infer.test.js .test-dist/tests/lawyers.test.js .test-dist/tests/headset-mic.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/records.test.js .test-dist/tests/hands-free.test.js .test-dist/tests/i18n.test.js .test-dist/tests/hardening.test.js .test-dist/tests/small-improvements.test.js .test-dist/tests/voice-language.test.js .test-dist/tests/stop-speaking.test.js .test-dist/tests/wake-reliability.test.js .test-dist/tests/reliability.test.js .test-dist/tests/knowledge.test.js .test-dist/tests/accuracy.test.js .test-dist/tests/voice-quality.test.js .test-dist/tests/pwa.test.js .test-dist/tests/counters.test.js .test-dist/tests/search-match.test.js .test-dist/tests/fallback.test.js .test-dist/tests/voice-guided.test.js .test-dist/tests/cyber-extract.test.js .test-dist/tests/spoken-numbers.test.js .test-dist/tests/cyber-builders.test.js .test-dist/tests/cyber-flow.test.js .test-dist/tests/cyber-question-engine.test.js .test-dist/tests/sarvam-tts.test.js .test-dist/tests/topic-infer.test.js .test-dist/tests/lawyers.test.js .test-dist/tests/headset-mic.test.js .test-dist/tests/vertex-live.test.js",
     "eval:cyber": "node scripts/eval-cyber.mjs",
     "test:e2e": "playwright test",
     "test:a11y": "playwright test tests/e2e/a11y.spec.ts",

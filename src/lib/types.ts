@@ -187,4 +187,6 @@ export interface HealthStatus {
   aiAvailable: boolean;
   activeLlm: "groq" | "gemini" | "claude" | "none";
   countersEnabled?: boolean;
+  vertexLiveConfigured?: boolean;
+  vertexLiveWsUrl?: string | null;
 }

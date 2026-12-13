@@ -866,5 +866,24 @@ export const bnCatalog: TranslationCatalog = {
     resultsCount: "{count}টি ফলাফল",
     close: "বন্ধ করুন",
   },
+  liveVoice: {
+    buttonLabel: "লাইভ ভয়েস",
+    title: "লাইভ ভয়েস কথোপকথন",
+    subtitle: "Gemini দ্বারা পরিচালিত তাৎক্ষণিক দ্বিমুখী কথোপকথন",
+    connecting: "সংযোগ হচ্ছে...",
+    listening: "শুনছে...",
+    speaking: "বলছে...",
+    muted: "মাইক্রোফোন বন্ধ আছে",
+    mute: "মিউট করুন",
+    unmute: "আনমিউট করুন",
+    endSession: "সেশন শেষ করুন",
+    youSaid: "আপনি",
+    assistantSaid: "KYR",
+    fallbackNotice:
+      "লাইভ ভয়েস এখন উপলব্ধ নয়। সাধারণ ভয়েস মোডে পরিবর্তন করা হয়েছে।",
+    micError: "মাইক্রোফোন ব্যবহার করা যায়নি। অনুগ্রহ করে অনুমতি পরীক্ষা করুন।",
+    disclaimer:
+      "শুধুমাত্র সাধারণ আইনি তথ্য — আইনি পরামর্শ নয়। বিনামূল্যে আইনি সহায়তার জন্য NALSA 15100 নম্বরে কল করুন।",
+  },
   cyber: cyberBn,
 };

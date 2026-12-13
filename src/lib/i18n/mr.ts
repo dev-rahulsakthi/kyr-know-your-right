@@ -866,5 +866,24 @@ export const mrCatalog: TranslationCatalog = {
     resultsCount: "{count} परिणाम",
     close: "बंद करा",
   },
+  liveVoice: {
+    buttonLabel: "थेट आवाज",
+    title: "थेट आवाज संवाद",
+    subtitle: "Gemini द्वारे समर्थित जलद दुहेरी आवाज संवाद",
+    connecting: "जोडत आहे...",
+    listening: "ऐकत आहे...",
+    speaking: "बोलत आहे...",
+    muted: "माइक बंद आहे",
+    mute: "म्यूट करा",
+    unmute: "अनम्यूट करा",
+    endSession: "संवाद संपवा",
+    youSaid: "तुम्ही",
+    assistantSaid: "KYR",
+    fallbackNotice:
+      "थेट आवाज सध्या उपलब्ध नाही. सामान्य आवाज मोडवर स्विच केले आहे.",
+    micError: "मायक्रोफोन उपलब्ध झाला नाही. कृपया परवानग्या तपासा.",
+    disclaimer:
+      "फक्त सामान्य कायदेशीर माहिती — कायदेशीर सल्ला नाही. मोफत कायदेशीर मदतीसाठी NALSA 15100 वर कॉल करा.",
+  },
   cyber: cyberMr,
 };

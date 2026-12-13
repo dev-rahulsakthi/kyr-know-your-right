@@ -866,5 +866,24 @@ export const hiCatalog: TranslationCatalog = {
     resultsCount: "{count} परिणाम",
     close: "बंद करें",
   },
+  liveVoice: {
+    buttonLabel: "लाइव आवाज़",
+    title: "लाइव आवाज़ बातचीत",
+    subtitle: "Gemini द्वारा संचालित त्वरित दो-तरफ़ा बातचीत",
+    connecting: "जुड़ रहा है...",
+    listening: "सुन रहा है...",
+    speaking: "बोल रहा है...",
+    muted: "माइक बंद है",
+    mute: "म्यूट करें",
+    unmute: "अनम्यूट करें",
+    endSession: "बातचीत समाप्त करें",
+    youSaid: "आप",
+    assistantSaid: "KYR",
+    fallbackNotice:
+      "लाइव आवाज़ अभी उपलब्ध नहीं है। सामान्य आवाज़ मोड पर स्विच किया गया है।",
+    micError: "माइक्रोफ़ोन तक पहुँच नहीं मिली। कृपया अनुमतियाँ जांचें।",
+    disclaimer:
+      "केवल सामान्य कानूनी जानकारी — कानूनी सलाह नहीं। मुफ्त कानूनी मदद के लिए NALSA 15100 पर कॉल करें।",
+  },
   cyber: cyberHi,
 };

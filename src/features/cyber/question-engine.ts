@@ -604,6 +604,35 @@ export function validateQuestionAnswer(
   return { valid: fmt.valid, formatted: fmt.value };
 }
 
+/**
+ * Reads what the person already said they did ("tricked me into sharing an
+ * OTP"), so the callerAction question is not asked again. Values match the
+ * quick chips of the question each category asks.
+ */
+function detectCallerAction(text: string, category: CyberCategoryId): string | null {
+  const sharedOtp =
+    /\b(shar(?:e|ed|ing)|gave|give|giving|told|tell|sent|send|entered|typed|read out)\b[^.]{0,40}\botp\b/i.test(text) ||
+    /\botp\b[^.]{0,20}\b(shared|given|told|sent)\b/i.test(text) ||
+    /(ओटीपी|otp)\s*(बताया|बता\s*दिया|दे\s*दिया|शेयर)/i.test(text);
+  const simSwap = /\b(sim\s*swap|sim\s+(?:stopped|blocked|deactivated)|lost\s+(?:mobile\s+)?(?:network|signal))\b/i.test(text);
+  const remoteApp = /\b(anydesk|teamviewer|quick\s*support|screen[-\s]?shar(?:e|ing))\b/i.test(text);
+  const upiRequest = /\b(approv(?:e|ed)|accept(?:ed)?)\b[^.]{0,30}\b(upi\s+)?(collect\s+)?request\b/i.test(text);
+  const clickedLink = /\b(click(?:ed)?|open(?:ed)?|tapp?ed)\b[^.]{0,20}\blink\b/i.test(text);
+
+  if (category === "otp_sim_swap") {
+    if (simSwap) return "Lost mobile signal (SIM swap)";
+    if (sharedOtp) return "Shared OTP";
+    return null;
+  }
+  if (category === "fake_bank_call") {
+    if (sharedOtp) return "Share OTP";
+    if (remoteApp) return "Install an app (AnyDesk)";
+    if (upiRequest) return "Approve a UPI request";
+    if (clickedLink) return "Click a link";
+  }
+  return null;
+}
+
 export function extractFieldsFromText(
   rawText: string,
   lang: LanguageCode = "en-IN",
@@ -661,6 +690,16 @@ export function extractFieldsFromText(
       field: "utr",
       label: "UTR / Transaction ID",
       value: formatUtrGrouped(utr),
+      status: "answered",
+    };
+  }
+  const callerAction = detectCallerAction(clean, category);
+  if (callerAction) {
+    answers.callerAction = {
+      field: "callerAction",
+      label:
+        category === "otp_sim_swap" ? "What happened to your phone/account" : "What they asked you to do",
+      value: callerAction,
       status: "answered",
     };
   }

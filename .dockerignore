@@ -16,3 +16,5 @@ samples
 *.md
 
 data/counters/
+.next-dev
+*.zip

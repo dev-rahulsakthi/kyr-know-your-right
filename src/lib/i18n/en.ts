@@ -881,5 +881,24 @@ export const enCatalog: TranslationCatalog = {
     resultsCount: "{count} results",
     close: "Close",
   },
+  liveVoice: {
+    buttonLabel: "Live voice",
+    title: "Live Voice Conversation",
+    subtitle: "Real-time two-way audio powered by Gemini",
+    connecting: "Connecting...",
+    listening: "Listening...",
+    speaking: "Speaking...",
+    muted: "Microphone muted",
+    mute: "Mute",
+    unmute: "Unmute",
+    endSession: "End session",
+    youSaid: "You",
+    assistantSaid: "KYR",
+    fallbackNotice:
+      "Live voice is unavailable right now. Switched to standard voice mode.",
+    micError: "Could not access the microphone. Please check permissions.",
+    disclaimer:
+      "General legal information only — not legal advice. Call NALSA 15100 for free legal aid.",
+  },
   cyber: cyberEn,
 };

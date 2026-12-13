@@ -151,6 +151,7 @@ test("uiLanguage stays unchanged after a Tamil voice turn and nothing references
     "src/lib/settings.ts",
     "src/components/SettingsPanel.tsx",
     "src/app/page.tsx",
+    "src/components/KyrWorkspace.tsx",
     "src/lib/voice-language.ts",
     "src/app/api/stt/route.ts",
   ];
@@ -220,9 +221,9 @@ test("chatLanguage persists across typed follow-ups, clears on New chat, and swi
   assert.equal(uiLanguage, "hi-IN");
   assert.equal(chatLanguage, null);
 
-  // Verify wiring in page.tsx
+  // Verify wiring in KyrWorkspace.tsx
   const pageSrc = fs.readFileSync(
-    path.join(process.cwd(), "src/app/page.tsx"),
+    path.join(process.cwd(), "src/components/KyrWorkspace.tsx"),
     "utf8"
   );
   assert.match(pageSrc, /setChatLanguage\(null\)/);

@@ -1,8 +1,12 @@
+import { GoogleGenAI } from "@google/genai";
 import { NextRequest, NextResponse } from "next/server";
 import { LanguageCode } from "../../../lib/types";
 import { isSupportedVoiceLanguage } from "../../../lib/voice-language";
 import { HttpClientError, outboundFetch } from "../../../lib/http";
 import { recordCounterEvent } from "../../../lib/counters";
+import {
+  getVertexLiveConfig,
+} from "../../../lib/vertex-live";
 import {
   SARVAM_STT_ENDPOINT,
   SARVAM_STT_MODEL,
@@ -143,9 +147,126 @@ async function handleWisprFlowStt(req: NextRequest) {
   }
 }
 
+const DEFAULT_VERTEX_STT_MODEL = "gemini-3-flash-preview";
+const DEFAULT_VERTEX_STT_LOCATION = "global";
+
+async function handleVertexStt(req: NextRequest) {
+  const { project } = getVertexLiveConfig();
+  if (!project) {
+    return NextResponse.json(
+      {
+        error: "GOOGLE_CLOUD_PROJECT is not configured.",
+        reason: "missing_project",
+        fallback: true,
+      },
+      { status: 503 }
+    );
+  }
+
+  try {
+    const incomingForm = await req.formData();
+    const file = incomingForm.get("file");
+    const rawLang = (
+      (incomingForm.get("language_code") as string) || "en-IN"
+    ).trim();
+    const isAutoDetect = rawLang === "unknown" || rawLang === "auto";
+
+    if (!file || !(file instanceof Blob)) {
+      return NextResponse.json(
+        { error: "Audio file is required.", reason: "invalid_params" },
+        { status: 400 }
+      );
+    }
+
+    const audioBase64 = Buffer.from(await file.arrayBuffer()).toString("base64");
+    const mimeType =
+      file.type && file.type.startsWith("audio/") ? file.type : "audio/wav";
+    const sttLocation =
+      process.env.VERTEX_STT_LOCATION?.trim() || DEFAULT_VERTEX_STT_LOCATION;
+    const model =
+      process.env.VERTEX_STT_MODEL?.trim() || DEFAULT_VERTEX_STT_MODEL;
+
+    const ai = new GoogleGenAI({
+      vertexai: true,
+      project,
+      location: sttLocation,
+    });
+
+    const langHint = isAutoDetect
+      ? "Detect the spoken language (choose one of: en-IN, hi-IN, mr-IN, ta-IN, bn-IN, or null if unclear)."
+      : `The expected spoken language is ${rawLang}.`;
+
+    const response = await ai.models.generateContent({
+      model,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: `Transcribe the spoken audio verbatim in its original script without translating or answering. If there is no clear speech or only silence/noise, return an empty transcript string. ${langHint} Return JSON matching {"transcript": string, "language_code": string | null}.`,
+            },
+            {
+              inlineData: {
+                mimeType,
+                data: audioBase64,
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        temperature: 0,
+        maxOutputTokens: 300,
+        responseMimeType: "application/json",
+      },
+    });
+
+    const rawText = (response.text || "").trim();
+    let transcript = "";
+    let parsedLang: unknown = null;
+    try {
+      const parsed = JSON.parse(rawText) as {
+        transcript?: unknown;
+        language_code?: unknown;
+      };
+      if (typeof parsed.transcript === "string") {
+        transcript = parsed.transcript.trim();
+      }
+      parsedLang = parsed.language_code ?? null;
+    } catch {
+      transcript = rawText;
+    }
+
+    const detectedLanguage =
+      isAutoDetect && isSupportedVoiceLanguage(parsedLang) ? parsedLang : null;
+
+    recordCounterEvent("stt_request");
+    return NextResponse.json({
+      transcript,
+      detectedLanguage,
+      languageProbability: detectedLanguage ? 0.9 : null,
+    });
+  } catch (err) {
+    recordCounterEvent("error_5xx");
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`[vertex:stt] error="${msg}"`);
+    return NextResponse.json(
+      {
+        error: "Vertex AI voice recognition is unavailable. Falling back to typing.",
+        fallback: true,
+      },
+      { status: 502 }
+    );
+  }
+}
+
 export async function POST(req: NextRequest) {
   if (isWisprFlowEnabled()) {
     return handleWisprFlowStt(req);
+  }
+
+  if (process.env.GOOGLE_CLOUD_PROJECT?.trim()) {
+    return handleVertexStt(req);
   }
 
   logSarvamStartupStatus();
